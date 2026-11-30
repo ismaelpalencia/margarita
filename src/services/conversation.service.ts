@@ -287,14 +287,14 @@ export class ConversationService {
     /** Total de mensajes sin leer, para el aviso del encabezado. */
     static async countUnread(params: {
         workspaceId: string;
-        whatsappNumberId?: string;
+        whatsappNumberId?: string | null;
         assignedUserId?: string;
     }): Promise<number> {
         const result = await prisma.conversation.aggregate({
             where: {
                 workspaceId: params.workspaceId,
-                ...(params.whatsappNumberId
-                    ? { whatsappNumberId: params.whatsappNumberId }
+                ...(params.whatsappNumberId !== undefined
+                    ? { whatsappNumberId: params.whatsappNumberId ?? { in: [] } }
                     : {}),
                 ...(params.assignedUserId
                     ? { assignedUserId: params.assignedUserId }
@@ -900,12 +900,18 @@ export class ConversationService {
     }
 
     /** Conversaciones abiertas sin dueño (para el badge «Sin asignar»). */
-    static async countUnassigned(workspaceId: string): Promise<number> {
+    static async countUnassigned(
+        workspaceId: string,
+        whatsappNumberId?: string | null
+    ): Promise<number> {
         return prisma.conversation.count({
             where: {
                 workspaceId,
                 assignedUserId: null,
-                status: ConversationStatus.OPEN
+                status: ConversationStatus.OPEN,
+                ...(whatsappNumberId !== undefined
+                    ? { whatsappNumberId: whatsappNumberId ?? { in: [] } }
+                    : {})
             }
         });
     }

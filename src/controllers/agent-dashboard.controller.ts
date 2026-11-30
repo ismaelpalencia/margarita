@@ -9,14 +9,16 @@ export class AgentDashboardController {
     static async index(req: Request, res: Response) {
         const dashboard = await DashboardService.getAgentDashboard(
             req.user!.workspaceId,
-            req.user!.id
+            req.user!.id,
+            req.activeNumber?.id ?? null
         );
 
         return res.render("pages/agent/dashboard", {
             user: req.user,
             dashboard,
             unassignedCount: await ConversationService.countUnassigned(
-                req.user!.workspaceId
+                req.user!.workspaceId,
+                req.activeNumber?.id ?? null
             ),
             success: req.query.success || null,
             error: req.query.error || null
@@ -27,9 +29,10 @@ export class AgentDashboardController {
         const [dashboard, unassignedCount] = await Promise.all([
             DashboardService.getAgentDashboard(
                 req.user!.workspaceId,
-                req.user!.id
+                req.user!.id,
+                req.activeNumber?.id ?? null
             ),
-            ConversationService.countUnassigned(req.user!.workspaceId)
+            ConversationService.countUnassigned(req.user!.workspaceId, req.activeNumber?.id ?? null)
         ]);
 
         return res.json({

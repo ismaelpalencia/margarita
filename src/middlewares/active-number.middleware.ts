@@ -70,11 +70,12 @@ export async function activeNumberMiddleware(
             try {
                 res.locals.unassignedCount =
                     await ConversationService.countUnassigned(
-                        req.user!.workspaceId
+                        req.user!.workspaceId,
+                        active?.id ?? null
                     );
                 res.locals.unreadTotal = await ConversationService.countUnread({
                     workspaceId: req.user!.workspaceId,
-                    whatsappNumberId: active?.id,
+                    whatsappNumberId: active?.id ?? null,
                     assignedUserId:
                         req.user!.role === UserRole.AGENT
                             ? req.user!.id

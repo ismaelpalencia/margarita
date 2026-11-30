@@ -121,23 +121,25 @@ export class AdminConversationsController {
         const archivedOnly = req.query.archived === "1";
         const tagId = typeof req.query.tagId === "string" ? req.query.tagId : "";
         const [conversations, tags, agents] = await Promise.all([
-            ConversationService.listForAdmin(
-                req.user!.workspaceId,
-                req.activeNumber?.id,
-                {
-                    status: status || undefined,
-                    search: search || undefined,
-                    assignedTo:
-                        assigned === "unassigned"
-                            ? null
-                            : assigned === "mine"
-                              ? req.user!.id
-                              : undefined,
-                    onlyUnread,
-                    tagId: tagId || undefined,
-                    archivedOnly
-                }
-            ),
+            req.activeNumber
+                ? ConversationService.listForAdmin(
+                      req.user!.workspaceId,
+                      req.activeNumber.id,
+                      {
+                          status: status || undefined,
+                          search: search || undefined,
+                          assignedTo:
+                              assigned === "unassigned"
+                                  ? null
+                                  : assigned === "mine"
+                                    ? req.user!.id
+                                    : undefined,
+                          onlyUnread,
+                          tagId: tagId || undefined,
+                          archivedOnly
+                      }
+                  )
+                : Promise.resolve([]),
             TagService.listTags(req.user!.workspaceId),
             UserService.listActiveAgents(req.user!.workspaceId)
         ]);
@@ -192,21 +194,23 @@ export class AdminConversationsController {
             typeof req.query.assigned === "string" ? req.query.assigned : "";
         const onlyUnread = req.query.unread === "1";
 
-        const conversations = await ConversationService.listForAdmin(
-            req.user!.workspaceId,
-            req.activeNumber?.id,
-            {
-                status: status || undefined,
-                search: search || undefined,
-                assignedTo:
-                    assigned === "unassigned"
-                        ? null
-                        : assigned === "mine"
-                          ? req.user!.id
-                          : undefined,
-                onlyUnread
-            }
-        );
+        const conversations = req.activeNumber
+            ? await ConversationService.listForAdmin(
+                  req.user!.workspaceId,
+                  req.activeNumber.id,
+                  {
+                      status: status || undefined,
+                      search: search || undefined,
+                      assignedTo:
+                          assigned === "unassigned"
+                              ? null
+                              : assigned === "mine"
+                                ? req.user!.id
+                                : undefined,
+                      onlyUnread
+                  }
+              )
+            : [];
 
         /**
          * Al empezar el día, cuál número conviene usar para las conversaciones
@@ -324,13 +328,14 @@ export class AdminConversationsController {
         /** Recalcula los contadores de la página que se está pintando. */
         res.locals.unreadTotal = await ConversationService.countUnread({
             workspaceId: req.user!.workspaceId,
-            whatsappNumberId: req.activeNumber?.id,
+            whatsappNumberId: conversation.whatsappNumberId,
             assignedUserId:
                 req.user!.role === "AGENT" ? req.user!.id : undefined
         }).catch(() => res.locals.unreadTotal);
         res.locals.unassignedCount =
             await ConversationService.countUnassigned(
-                req.user!.workspaceId
+                req.user!.workspaceId,
+                conversation.whatsappNumberId
             ).catch(() => res.locals.unassignedCount);
 
         const timezone = await SendPolicyService.timezoneFor(

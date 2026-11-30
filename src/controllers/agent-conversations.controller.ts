@@ -338,12 +338,13 @@ export class AgentConversationsController {
         /** Recalcula los contadores de la página que se está pintando. */
         res.locals.unreadTotal = await ConversationService.countUnread({
             workspaceId: req.user!.workspaceId,
-            whatsappNumberId: req.activeNumber?.id,
+            whatsappNumberId: conversation.whatsappNumberId,
             assignedUserId: req.user!.id
         }).catch(() => res.locals.unreadTotal);
         res.locals.unassignedCount =
             await ConversationService.countUnassigned(
-                req.user!.workspaceId
+                req.user!.workspaceId,
+                conversation.whatsappNumberId
             ).catch(() => res.locals.unassignedCount);
 
         const timezone = await SendPolicyService.timezoneFor(

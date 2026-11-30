@@ -69,7 +69,7 @@ export class App {
   private readonly isMobile = this.isIos || (typeof navigator !== 'undefined' && /android/i.test(navigator.userAgent));
   private readonly isStandalone = typeof window !== 'undefined' && (window.matchMedia?.('(display-mode: standalone)').matches || (navigator as Navigator & { standalone?: boolean }).standalone === true);
   private socket: ReturnType<NonNullable<Window['io']>> | null = null;
-  private latestBadges: { dashboardUnread: number; unassigned: number; unreadByNumber: Record<string, number> } | null = null;
+  private latestBadges: { dashboardUnread: number; unassigned: number; unreadByNumber: Record<string, number>; unassignedByNumber: Record<string, number> } | null = null;
   private soundNotifications = false;
   private notificationSoundType: NotificationSoundType = 'classic';
   private browserNotifications = false;
@@ -241,7 +241,7 @@ export class App {
       this.shell.set(this.latestBadges ? {
         ...data,
         unreadTotal: this.latestBadges.dashboardUnread,
-        unassignedCount: this.latestBadges.unassigned,
+        unassignedCount: this.latestBadges.unassignedByNumber[data.activeNumberId || ''] ?? data.unassignedCount,
         numbers: data.numbers.map((number) => ({ ...number, unreadCount: this.latestBadges?.unreadByNumber[number.id] ?? number.unreadCount }))
       } : data);
       this.updateDocumentTitle(this.latestBadges?.dashboardUnread ?? data.unreadTotal ?? 0);
@@ -268,11 +268,12 @@ export class App {
 
   private updateBadges(payload: unknown): void {
     if (!payload || typeof payload !== 'object') return;
-    const badges = payload as { dashboardUnread?: number; unassigned?: number; unreadByNumber?: Record<string, number> };
+    const badges = payload as { dashboardUnread?: number; unassigned?: number; unreadByNumber?: Record<string, number>; unassignedByNumber?: Record<string, number> };
     this.latestBadges = {
       dashboardUnread: Number(badges.dashboardUnread) || 0,
       unassigned: Number(badges.unassigned) || 0,
-      unreadByNumber: badges.unreadByNumber || {}
+      unreadByNumber: badges.unreadByNumber || {},
+      unassignedByNumber: badges.unassignedByNumber || {}
     };
     this.updateDocumentTitle(this.latestBadges.dashboardUnread);
     const current = this.shell();
@@ -280,7 +281,7 @@ export class App {
     this.shell.set({
       ...current,
       unreadTotal: this.latestBadges.dashboardUnread,
-      unassignedCount: this.latestBadges.unassigned,
+      unassignedCount: this.latestBadges.unassignedByNumber[current.activeNumberId || ''] ?? current.unassignedCount,
       numbers: current.numbers.map((number) => ({ ...number, unreadCount: this.latestBadges?.unreadByNumber[number.id] ?? number.unreadCount }))
     });
   }

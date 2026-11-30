@@ -12,16 +12,18 @@ import { SendPolicyService } from "./send-policy.service";
 import { ReportService } from "./report.service";
 
 export class DashboardService {
-    static async getAdminDashboard(workspaceId: string, numberId?: string) {
+    static async getAdminDashboard(workspaceId: string, numberId?: string | null) {
         /**
          * El dashboard es **por número**: al cambiarlo en el encabezado, las
          * conversaciones, los mensajes y los conteos cambian con él. Los
          * contactos siguen siendo de la empresa (uno por deudor).
          */
-        const porNumero = numberId ? { whatsappNumberId: numberId } : {};
-        const mensajesDelNumero = numberId
-            ? { conversation: { whatsappNumberId: numberId } }
-            : {};
+        const porNumero = numberId === undefined
+            ? {}
+            : { whatsappNumberId: numberId ?? { in: [] } };
+        const mensajesDelNumero = numberId === undefined
+            ? {}
+            : { conversation: { whatsappNumberId: numberId ?? { in: [] } } };
         const [
             openConversations,
             unassignedConversations,
@@ -180,7 +182,17 @@ export class DashboardService {
         };
     }
 
-    static async getAgentDashboard(workspaceId: string, userId: string) {
+    static async getAgentDashboard(
+        workspaceId: string,
+        userId: string,
+        numberId?: string | null
+    ) {
+        const porNumero = numberId === undefined
+            ? {}
+            : { whatsappNumberId: numberId ?? { in: [] } };
+        const mensajesDelNumero = numberId === undefined
+            ? {}
+            : { conversation: { whatsappNumberId: numberId ?? { in: [] } } };
         const [
             currentAgent,
             assignedOpenConversations,
@@ -206,7 +218,8 @@ export class DashboardService {
                 where: {
                     workspaceId,
                     assignedUserId: userId,
-                    status: ConversationStatus.OPEN
+                    status: ConversationStatus.OPEN,
+                    ...porNumero
                 }
             }),
 
@@ -215,7 +228,8 @@ export class DashboardService {
                     workspaceId,
                     assignedUserId: userId,
                     status: ConversationStatus.OPEN,
-                    operationalStatus: ConversationOperationalStatus.IN_PROGRESS
+                    operationalStatus: ConversationOperationalStatus.IN_PROGRESS,
+                    ...porNumero
                 }
             }),
 
@@ -224,7 +238,8 @@ export class DashboardService {
                     workspaceId,
                     deletedAt: null,
                     conversation: {
-                        assignedUserId: userId
+                        assignedUserId: userId,
+                        ...porNumero
                     }
                 },
                 include: {
@@ -244,7 +259,8 @@ export class DashboardService {
                 where: {
                     workspaceId,
                     assignedUserId: userId,
-                    status: ConversationStatus.OPEN
+                    status: ConversationStatus.OPEN,
+                    ...porNumero
                 },
                 include: {
                     contact: true,

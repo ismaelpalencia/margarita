@@ -9,16 +9,16 @@ async function getDashboardData(req: Request) {
     const workspaceId = req.user!.workspaceId;
     const dashboard = await DashboardService.getAdminDashboard(
         workspaceId,
-        req.activeNumber?.id
+        req.activeNumber?.id ?? null
     );
 
     /** El dashboard de handoffs respeta el número activo, igual que el EJS. */
     const numberFilter = req.activeNumber
         ? { whatsappNumberId: req.activeNumber.id }
-        : {};
+        : { whatsappNumberId: { in: [] } };
 
     const [unassignedCount, handoffs, handoffCount] = await Promise.all([
-        ConversationService.countUnassigned(workspaceId),
+        ConversationService.countUnassigned(workspaceId, req.activeNumber?.id ?? null),
         prisma.conversation.findMany({
             where: {
                 workspaceId,

@@ -1,7 +1,7 @@
 # Auditoría del panel
 
 **Estado:** primera pasada en curso
-**Última revisión:** 2026-11-28
+**Última revisión:** 2026-11-30
 
 Esta auditoría revisa los recorridos de agentes y administradores, la navegación, los estados de carga/error/vacío, la legibilidad y el comportamiento responsive. Se anotan solo problemas confirmados en código o pruebas; no se considera validación visual una compilación.
 
@@ -18,6 +18,7 @@ Esta auditoría revisa los recorridos de agentes y administradores, la navegaci�
 | Prioridad | Estado | Hallazgo | Evidencia / siguiente paso |
 |---|---|---|---|
 | Alta | Corregido | La lista, edición contextual y CSV de leads usaban solo el workspace; cambiar de número podía mostrar/exportar leads de otra línea. Los leads manuales sin conversación tampoco tenían número asociado. | Se añadió `Lead.whatsappNumberId`, filtro de lista/CSV/acciones por número activo y vista separada para registros ambiguos. La migración asocia leads por conversación y contactos con una sola línea. |
+| Media | Corregido | El dashboard del agente y el contador «Sin asignar» agregaban conversaciones de todas las líneas, aunque la bandeja estaba filtrada por el número activo. | Métricas y contador ahora reciben el número activo; los badges en vivo incluyen conteos por número y los agentes reciben solo los conteos de sus líneas permitidas. |
 | Media | Corregido | Una segunda regla `body` en `frontend/src/styles.css` reemplazaba la sans del panel por Times New Roman en todo el contenido. | Se retiró la declaración tipográfica duplicada; los encabezados conservan su serif. Falta confirmar visualmente en navegador. |
 | Media | Pendiente | Se conservan confirmaciones nativas del navegador en acciones de leads, usuarios, sesiones, etiquetas, flujos, plantillas, reglas y respaldos. Su presentación y accesibilidad varían entre plataformas. | Unificar por bloques con `ConfirmDialogService`, probando especialmente las acciones irreversibles. |
 | Media | Pendiente | El diálogo compartido restaura el foco al cerrarse, pero no mueve el foco inicial al abrir ni implementa un ciclo de foco dentro del diálogo. | Completar el manejo de foco y probar teclado/Escape antes de migrar confirmaciones destructivas. |
