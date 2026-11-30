@@ -2,6 +2,7 @@ import { UserRole, UserStatus } from "@prisma/client";
 
 import { prisma } from "../config/prisma";
 import { SendPolicyService } from "./send-policy.service";
+import { numberAccessWhere } from "./agent-number-access.service";
 
 export class AgentService {
     static async getAgentDashboard(userId: string) {
@@ -16,6 +17,7 @@ export class AgentService {
                 email: true,
                 status: true,
                 canSendManualMessages: true,
+                allowedNumberIds: true,
                 manualMessageLimit: true,
                 workspace: {
                     select: {
@@ -36,7 +38,9 @@ export class AgentService {
         const assignedConversations = await prisma.conversation.count({
             where: {
                 assignedUserId: userId,
-                status: "OPEN"
+                workspaceId: agent.workspaceId,
+                status: "OPEN",
+                ...numberAccessWhere(agent.allowedNumberIds)
             }
         });
 

@@ -4,6 +4,7 @@ import { UserRole } from "@prisma/client";
 import { prisma } from "../config/prisma";
 import { AiAutoReplyService } from "../services/ai/auto-reply.service";
 import { getRequiredParam } from "../utils/request";
+import { assignedAgentConversationWhere } from "../services/agent-number-access.service";
 
 /**
  * Interruptor de IA por conversación.
@@ -22,7 +23,7 @@ export class AiConversationController {
                 id: conversationId,
                 workspaceId: req.user!.workspaceId,
                 ...(req.user!.role === UserRole.AGENT
-                    ? { assignedUserId: req.user!.id }
+                    ? await assignedAgentConversationWhere(req.user!.workspaceId, req.user!.id)
                     : {})
             },
             select: { id: true }
