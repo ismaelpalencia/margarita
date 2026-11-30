@@ -19,6 +19,7 @@ import {
 } from "./media-storage.service";
 import { LogLevel, LogModule } from "@prisma/client";
 import { LogService } from "./log.service";
+import { assignedAgentConversationWhere } from "./agent-number-access.service";
 
 /** El usuario no puede ver este mensaje. */
 export class MediaAccessError extends Error {}
@@ -53,7 +54,7 @@ function filenameFromPayload(message: Message): string | null {
 export async function getAuthorizedMessage(
     user: AuthUser,
     messageId: string
-): Promise<Message & { conversation: { assignedUserId: string | null } }> {
+): Promise<Message & { conversation: { assignedUserId: string | null; whatsappNumberId: string } }> {
     const message = await prisma.message.findFirst({
         where: {
             id: messageId,
@@ -62,7 +63,8 @@ export async function getAuthorizedMessage(
         include: {
             conversation: {
                 select: {
-                    assignedUserId: true
+                    assignedUserId: true,
+                    whatsappNumberId: true
                 }
             }
         }
@@ -72,11 +74,19 @@ export async function getAuthorizedMessage(
         throw new MediaAccessError("Mensaje no encontrado.");
     }
 
-    if (
-        user.role === UserRole.AGENT &&
-        message.conversation.assignedUserId !== user.id
-    ) {
-        throw new MediaAccessError("No tienes acceso a este archivo.");
+    if (user.role === UserRole.AGENT) {
+        if (message.conversation.assignedUserId !== user.id) {
+            throw new MediaAccessError("No tienes acceso a este archivo.");
+        }
+        const accessibleConversation = await prisma.conversation.findFirst({
+            where: {
+                id: message.conversationId,
+                workspaceId: user.workspaceId,
+                ...(await assignedAgentConversationWhere(user.workspaceId, user.id))
+            },
+            select: { id: true }
+        });
+        if (!accessibleConversation) throw new MediaAccessError("No tienes acceso a este archivo.");
     }
 
     return message;

@@ -159,7 +159,7 @@ test("sin nadie, queda sin asignar y se puede reclamar", async () => {
 
     const claimer = await createUser(UserRole.AGENT, UserStatus.AVAILABLE, "Claimer");
 
-    await ConversationService.claim(fixture.workspaceId, conversation.id, claimer.id);
+    await ConversationService.claim(fixture.workspaceId, conversation.id, claimer.id, UserRole.AGENT);
 
     const claimed = await prisma.conversation.findUniqueOrThrow({
         where: { id: conversation.id }
@@ -172,6 +172,66 @@ test("sin nadie, queda sin asignar y se puede reclamar", async () => {
     });
 
     assert.ok(log, "queda auditado como HANDOFF_CLAIMED");
+});
+
+test("un agente no puede reclamar un hilo de un número fuera de su permiso", async () => {
+    const conversation = await createConversation();
+    const agent = await createUser(UserRole.AGENT, UserStatus.AVAILABLE, "Agente restringido");
+    await prisma.user.update({
+        where: { id: agent.id },
+        data: { allowedNumberIds: ["another-number"] }
+    });
+
+    await assert.rejects(
+        ConversationService.claim(fixture.workspaceId, conversation.id, agent.id, UserRole.AGENT),
+        /disponible para reclamar/
+    );
+    const unchanged = await prisma.conversation.findUniqueOrThrow({ where: { id: conversation.id } });
+    assert.equal(unchanged.assignedUserId, null);
+});
+
+test("reclamar solo permite conversaciones abiertas sin asignar y gana una sola reclamación concurrente", async () => {
+    const conversation = await createConversation();
+    const first = await createUser(UserRole.AGENT, UserStatus.AVAILABLE, "Primer agente");
+    const second = await createUser(UserRole.AGENT, UserStatus.AVAILABLE, "Segundo agente");
+
+    const claims = await Promise.allSettled([
+        ConversationService.claim(fixture.workspaceId, conversation.id, first.id, UserRole.AGENT),
+        ConversationService.claim(fixture.workspaceId, conversation.id, second.id, UserRole.AGENT)
+    ]);
+    assert.equal(claims.filter((result) => result.status === "fulfilled").length, 1);
+    const updated = await prisma.conversation.findUniqueOrThrow({ where: { id: conversation.id } });
+    assert.ok([first.id, second.id].includes(updated.assignedUserId || ""));
+
+    await assert.rejects(
+        ConversationService.claim(fixture.workspaceId, conversation.id, first.id, UserRole.AGENT),
+        /disponible para reclamar/
+    );
+});
+
+test("un agente asignado sin permiso actual del número no puede cerrar ni archivar el hilo", async () => {
+    const conversation = await createConversation();
+    const agent = await createUser(UserRole.AGENT, UserStatus.AVAILABLE, "Agente sin permiso");
+    await prisma.user.update({
+        where: { id: agent.id },
+        data: { allowedNumberIds: ["another-number"] }
+    });
+    await prisma.conversation.update({
+        where: { id: conversation.id },
+        data: { assignedUserId: agent.id }
+    });
+
+    await assert.rejects(
+        ConversationService.closeConversation(fixture.workspaceId, conversation.id, agent.id, "AGENT"),
+        /no encontrada/
+    );
+    await assert.rejects(
+        ConversationService.setArchived(fixture.workspaceId, conversation.id, true, agent.id, "AGENT"),
+        /no encontrada/
+    );
+    const unchanged = await prisma.conversation.findUniqueOrThrow({ where: { id: conversation.id } });
+    assert.equal(unchanged.status, "OPEN");
+    assert.equal(unchanged.archivedAt, null);
 });
 
 test("escala una conversación sin asignar pasados los minutos", async () => {

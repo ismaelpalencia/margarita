@@ -23,6 +23,8 @@ Esta auditoría revisa los recorridos de agentes y administradores, la navegaci�
 | Media | Pendiente | Se conservan confirmaciones nativas del navegador en acciones de leads, usuarios, sesiones, etiquetas, flujos, plantillas, reglas y respaldos. Su presentación y accesibilidad varían entre plataformas. | Unificar por bloques con `ConfirmDialogService`, probando especialmente las acciones irreversibles. |
 | Media | Pendiente | El diálogo compartido restaura el foco al cerrarse, pero no mueve el foco inicial al abrir ni implementa un ciclo de foco dentro del diálogo. | Completar el manejo de foco y probar teclado/Escape antes de migrar confirmaciones destructivas. |
 | Alta | Pendiente de cobertura | No hay pruebas E2E de Angular que recorran tareas del panel a 390, 768 y 1440 px, ambos temas y tamaños de letra. | La suite Angular actual cubre seis archivos y 18 pruebas; `screens.integration.test.ts` prueba respuestas HTTP/rutas legacy, no interacciones del SPA. No se encontró Playwright o Cypress configurado. |
+| Alta | Corregido en esta pasada | Un agente podía reclamar una conversación de un número no permitido; dos agentes podían reclamar simultáneamente el mismo hilo. Cierre/archivo y moderación de mensajes no revalidaban el permiso vigente después de reasignar o cambiar los números permitidos. | La reclamación ahora filtra por número y usa compare-and-set; cierre, archivo y moderación consultan asignación y permisos actuales. Se añadieron pruebas de integración para acceso ajeno, carrera de reclamación y permiso revocado. |
+| Alta | Corregido en esta pasada | Historial/detalle de llamadas y descarga de medios comprobaban workspace/asignación, pero no el permiso vigente del agente sobre el número. | Las consultas ahora exigen conversación asignada y número permitido mediante la regla compartida del servidor. |
 
 ## Validaciones de esta pasada
 
@@ -33,6 +35,7 @@ Esta auditoría revisa los recorridos de agentes y administradores, la navegaci�
 - `npx prisma validate` y `npx prisma generate`: aprobados después de añadir la asociación de leads con número.
 - `npm run typecheck:all`: aprobado.
 - Prueba de integración añadida para lista y CSV por número, pero pendiente de ejecución porque necesita base de datos disponible.
+- Pruebas de integración añadidas para reclamación por número, concurrencia y revocación de permiso; pendientes de ejecución porque requieren PostgreSQL desechable. La autorización de llamadas y archivos está corregida, pero aún necesita cobertura de integración específica.
 - `git diff --check`: aprobado.
 - `npm run test:integration`: no ejecutado; requiere una base de datos desechable y escribe/elimina datos de prueba.
 - Prueba visual en navegador: no realizada en esta pasada; no hay navegador/E2E configurado en el repositorio.

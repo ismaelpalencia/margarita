@@ -50,6 +50,7 @@ import {
 import { emitToWorkspaceAndUsers } from "../sockets";
 import { LogService } from "./log.service";
 import { SendPolicyService } from "./send-policy.service";
+import { assignedAgentConversationWhere } from "./agent-number-access.service";
 import { AiAutoReplyService } from "./ai/auto-reply.service";
 import { uploadMediaToMeta } from "./media.service";
 import {
@@ -1466,22 +1467,19 @@ export class MessageService {
         conversationId: string,
         actor: { id: string; role: UserRole }
     ) {
+        const agentScope = actor.role === UserRole.AGENT
+            ? await assignedAgentConversationWhere(workspaceId, actor.id)
+            : {};
         const conversation = await prisma.conversation.findFirst({
             where: {
                 id: conversationId,
-                workspaceId
+                workspaceId,
+                ...agentScope
             }
         });
 
         if (!conversation) {
             throw new Error("Conversación no encontrada.");
-        }
-
-        if (
-            actor.role === UserRole.AGENT &&
-            conversation.assignedUserId !== actor.id
-        ) {
-            throw new Error("No puedes modificar esta conversación.");
         }
 
         return conversation;

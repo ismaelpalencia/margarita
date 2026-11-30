@@ -489,7 +489,8 @@ export class AgentConversationsController {
             await ConversationService.claim(
                 req.user!.workspaceId,
                 conversationId,
-                req.user!.id
+                req.user!.id,
+                req.user!.role
             );
         } catch {
             return res.redirect(

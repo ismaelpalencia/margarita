@@ -1,6 +1,6 @@
 # Margarita: alcance de producto y producción
 
-**Revisión:** 26 de noviembre de 2026. Este documento describe el estado del código del repositorio; no verifica el estado de un despliegue concreto. La disponibilidad de WhatsApp, llamadas, IA y almacenamiento depende de las cuentas y servicios configurados en cada instalación.
+**Revisión:** 30 de noviembre de 2026. Este documento describe el estado del código del repositorio; no verifica el estado de un despliegue concreto. La disponibilidad de WhatsApp, llamadas, IA y almacenamiento depende de las cuentas y servicios configurados en cada instalación.
 
 Los precios y límites comerciales se mantienen en [`precios.md`](precios.md). Para dar de alta un negocio usa [`configuracion-por-negocio.md`](configuracion-por-negocio.md).
 
@@ -23,6 +23,7 @@ La aplicación puede recibir mensajes y estados desde el webhook firmado de Meta
 - Administración de WhatsApp Flows de Meta desde la configuración de WhatsApp: consulta, creación de borradores y publicación; consulta de catálogos y productos.
 - El selector de número muestra los mensajes sin leer de cada número. Los avisos en vivo y push identifican el número asociado para distinguirlos cuando el usuario trabaja con varias líneas.
 - La bandeja, exportación CSV y borrado masivo de leads se limitan al número activo. Los registros históricos sin número inferible se conservan en una vista separada para no atribuirlos a una línea incorrecta.
+- Cada agente puede tener números permitidos; el servidor comprueba asignación y permiso vigente al reclamar conversaciones y consultar llamadas o medios. La lista vacía conserva el acceso a todos los números del espacio.
 - Los indicadores de «Sin asignar» y los dashboards del agente siguen el número activo; los contadores enviados en vivo se desglosan por línea y respetan los números permitidos al agente.
 - Las notificaciones push se envían a suscripciones vinculadas al usuario activo: administradores reciben rutas de administración y agentes reciben mensajes de conversaciones asignadas, respetando sus números permitidos. El historial de la campana del panel queda aislado por usuario y rol; no es un historial compartido en el navegador.
 - Las bandejas de admin y agente muestran de forma compacta si sigue abierta la ventana de 24 horas y permiten filtrar por ese estado. La selección múltiple permite enviar respuestas rápidas activas a los chats elegibles; las conversaciones fuera de ventana se omiten y necesitan una plantilla aprobada.
@@ -69,7 +70,7 @@ La IA existente permite configurar proveedor/modelo, conocimiento de negocio, in
 - La app no crea/aprueba plantillas ni sustituye Meta Business Manager.
 - Los WhatsApp Flows de Meta todavía no se envían desde el compositor de conversaciones ni se procesan sus respuestas para guardarlas estructuradamente en contactos. El botón de ejemplo del panel solo completa el JSON del formulario; crear el borrador requiere una acción explícita y Meta sigue validando su contenido. Publicar hace que el Flow quede inmutable en Meta. Los flujos guiados del módulo de IA son una funcionalidad separada.
 - No es CRM/ERP, facturación, pasarela de pago, agenda externa ni almacenamiento documental RAG.
-- La autorización por roles se aplica al ámbito soportado por el código; no prometas permisos configurables por número si la instalación no los tiene.
+- Los roles operan en el espacio; los números permitidos se configuran por agente. No hay una matriz independiente de permisos por acción.
 - Las preferencias de sonido y avisos push/navegador son globales por usuario; aún no existe una preferencia para silenciar un número individual sin silenciar los demás.
 - Algunos campos cifrados permiten búsqueda exacta, no búsqueda parcial general.
 - Campañas requieren base legal/consentimiento, plantillas aprobadas, exclusiones y supervisión humana.
@@ -116,7 +117,7 @@ Vender solo si el caso encaja en atención por WhatsApp, el número/cuenta de Me
 
 ## Criterios para no vender o pausar el alta
 
-No vender ni activar si el cliente requiere RAG operativo hoy, grabación/transcripción, soporte 24/7, uso ilimitado, permisos por número no soportados, CRM/ERP/agenda/pasarela no implementados o mensajes sin consentimiento. Pausar si Meta rechaza el número/app, no hay pago/permiso, no se puede validar webhook HTTPS, falta responsable, no existen backups verificables o los costes/proveedores no están aceptados.
+No vender ni activar si el cliente requiere RAG operativo hoy, grabación/transcripción, soporte 24/7, uso ilimitado, permisos granulares por acción, CRM/ERP/agenda/pasarela no implementados o mensajes sin consentimiento. Pausar si Meta rechaza el número/app, no hay pago/permiso, no se puede validar webhook HTTPS, falta responsable, no existen backups verificables o los costes/proveedores no están aceptados.
 
 ## Verificación del repositorio
 

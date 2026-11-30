@@ -11,6 +11,7 @@ import { PushService } from "../services/push.service";
 import { logger } from "../config/logger";
 import { decideCallReception } from "../utils/call-reception";
 import { Prisma } from "@prisma/client";
+import { assignedAgentConversationWhere } from "../services/agent-number-access.service";
 
 const activeStatuses = ["RINGING", "CONNECTING", "ACTIVE"];
 const finalStatuses = new Set(["COMPLETED", "MISSED", "REJECTED", "FAILED"]);
@@ -101,7 +102,13 @@ export class CallsController {
     static async history(req: Request, res: Response) {
         const conversationId = req.params.conversationId;
         const conversation = await prisma.conversation.findFirst({
-            where: { id: conversationId, workspaceId: req.user!.workspaceId, ...(req.user!.role === UserRole.AGENT ? { assignedUserId: req.user!.id } : {}) },
+            where: {
+                id: conversationId,
+                workspaceId: req.user!.workspaceId,
+                ...(req.user!.role === UserRole.AGENT
+                    ? await assignedAgentConversationWhere(req.user!.workspaceId, req.user!.id)
+                    : {})
+            },
             select: { id: true }
         });
         if (!conversation) return res.sendStatus(404);
@@ -112,9 +119,20 @@ export class CallsController {
     static async detail(req: Request, res: Response) {
         const call = await prisma.call.findFirst({
             where: { id: req.params.id, workspaceId: req.user!.workspaceId },
-            include: { conversation: { select: { assignedUserId: true } } }
+            include: { conversation: { select: { id: true, assignedUserId: true } } }
         });
         if (!call || !canReadCall(req, call)) return res.sendStatus(404);
+        if (req.user!.role === UserRole.AGENT) {
+            const accessibleConversation = await prisma.conversation.findFirst({
+                where: {
+                    id: call.conversationId,
+                    workspaceId: req.user!.workspaceId,
+                    ...(await assignedAgentConversationWhere(req.user!.workspaceId, req.user!.id))
+                },
+                select: { id: true }
+            });
+            if (!accessibleConversation) return res.sendStatus(404);
+        }
         return res.json({ call: publicCall(call) });
     }
 

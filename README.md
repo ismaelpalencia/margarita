@@ -17,6 +17,7 @@ Centraliza conversaciones que antes se atendían desde teléfonos o cuentas indi
 - Respuesta automática configurable cuando no hay personal disponible para el número, con activación manual para ausencias planificadas; es independiente del horario y tiene mensaje e intervalo propios.
 - Selector de número con contadores de mensajes sin leer por número; los avisos en pantalla y push identifican el número que recibió el mensaje.
 - Bandeja y exportación de leads limitadas al número activo; los leads históricos sin número identificable permanecen disponibles en una vista separada.
+- El acceso de cada agente puede limitarse a números permitidos. El servidor vuelve a comprobar número y asignación al reclamar/editar conversaciones y al consultar llamadas o archivos.
 - Indicadores de conversaciones sin asignar y métricas de dashboard por número activo; los avisos en vivo conservan contadores por línea.
 - Notificaciones en vivo y push separadas por usuario y rol: administradores reciben enlaces de administración; agentes, solo avisos de conversaciones asignadas y accesibles.
 - Bandejas de admin y agente con selección múltiple, filtro de ventana de 24 horas y envío de respuestas rápidas a las conversaciones elegibles; las que requieren plantilla se identifican y se omiten del envío libre.
@@ -34,7 +35,7 @@ Las llamadas requieren que la PWA esté abierta, el agente disponible y la conve
 - Las llamadas dependen de configuración externa, permisos Meta, micrófono, conectividad y servicio Calls. No se contestan con la PWA cerrada; no se graban ni transcriben.
 - Meta factura por separado mensajes y llamadas. Cloudflare TURN e IA pueden generar cargos por uso; no se promete consumo ilimitado.
 - Margarita no es un CRM/ERP, pasarela de pagos, servicio de reservas ni herramienta de envío sin consentimiento. No crea ni aprueba las plantillas de Meta.
-- Roles aplican al espacio/instalación; no prometas una matriz configurable de permisos por número si no está implementada.
+- Los roles operan dentro del espacio/instalación y los agentes pueden tener una lista de números permitidos. Esto no equivale a una matriz independiente de permisos por acción.
 - Las preferencias de sonido y avisos del navegador son generales por usuario. Los avisos siguen llegando para todos los números que le corresponden; el selector los distingue por número y contador, pero todavía no permite silenciar cada número por separado.
 
 ## Arquitectura

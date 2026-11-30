@@ -16,6 +16,7 @@ import { BadgeService } from "./badge.service";
 import { describeMetaError } from "../utils/meta-error";
 import { LogService } from "./log.service";
 import { deleteStoredMedia } from "./media-storage.service";
+import { agentNumberWhere, assignedAgentConversationWhere } from "./agent-number-access.service";
 
 type ListConversationsParams = {
     workspaceId: string;
@@ -429,20 +430,11 @@ export class ConversationService {
         userId: string,
         conversationId: string
     ) {
-        const me = await prisma.user.findUnique({
-            where: { id: userId },
-            select: { allowedNumberIds: true }
-        });
-        const allowedNumberIds = me?.allowedNumberIds ?? [];
-
         const conversation = await prisma.conversation.findFirst({
             where: {
                 id: conversationId,
                 workspaceId,
-                assignedUserId: userId,
-                ...(allowedNumberIds.length > 0
-                    ? { whatsappNumberId: { in: allowedNumberIds } }
-                    : {})
+                ...(await assignedAgentConversationWhere(workspaceId, userId))
             },
             include: {
                 whatsappNumber: {
@@ -651,15 +643,14 @@ export class ConversationService {
         userId: string,
         role: "ADMIN" | "AGENT"
     ) {
+        const agentScope = role === "AGENT"
+            ? await assignedAgentConversationWhere(workspaceId, userId)
+            : {};
         const conversation = await prisma.conversation.findFirst({
             where: {
                 id: conversationId,
                 workspaceId,
-                ...(role === "AGENT"
-                    ? {
-                          assignedUserId: userId
-                      }
-                    : {})
+                ...agentScope
             }
         });
 
@@ -716,11 +707,14 @@ export class ConversationService {
         userId: string,
         role: "ADMIN" | "AGENT"
     ) {
+        const agentScope = role === "AGENT"
+            ? await assignedAgentConversationWhere(workspaceId, userId)
+            : {};
         const conversation = await prisma.conversation.findFirst({
             where: {
                 id: conversationId,
                 workspaceId,
-                ...(role === "AGENT" ? { assignedUserId: userId } : {})
+                ...agentScope
             },
             select: { id: true }
         });
@@ -922,25 +916,47 @@ export class ConversationService {
     static async claim(
         workspaceId: string,
         conversationId: string,
-        userId: string
+        userId: string,
+        role: UserRole = UserRole.ADMIN
     ) {
+        const numberScope = role === UserRole.AGENT
+            ? await agentNumberWhere(workspaceId, userId)
+            : {};
         const conversation = await prisma.conversation.findFirst({
-            where: { id: conversationId, workspaceId },
+            where: {
+                id: conversationId,
+                workspaceId,
+                status: ConversationStatus.OPEN,
+                assignedUserId: null,
+                ...numberScope
+            },
             select: { id: true, assignedUserId: true }
         });
 
         if (!conversation) {
-            throw new Error("Conversación no encontrada.");
+            throw new Error("La conversación ya no está disponible para reclamar.");
         }
 
-        const updated = await prisma.conversation.update({
-            where: { id: conversationId },
+        const updateResult = await prisma.conversation.updateMany({
+            where: {
+                id: conversationId,
+                workspaceId,
+                status: ConversationStatus.OPEN,
+                assignedUserId: null,
+                ...numberScope
+            },
             data: {
                 assignedUserId: userId,
                 operationalStatus: ConversationOperationalStatus.ASSIGNED,
                 status: ConversationStatus.OPEN,
                 closedAt: null
             }
+        });
+        if (updateResult.count !== 1) {
+            throw new Error("La conversación ya fue reclamada por otra persona.");
+        }
+        const updated = await prisma.conversation.findUniqueOrThrow({
+            where: { id: conversationId }
         });
 
         await prisma.assignmentHistory.create({
