@@ -16,6 +16,7 @@ Centraliza conversaciones que antes se atendían desde teléfonos o cuentas indi
 - Preferencia de tamaño de letra Normal, Grande y Muy grande con escalado perceptible del texto operativo (incluidos mensajes y compositor) sin ampliar imágenes ni medios. El hilo de conversación aprovecha más altura disponible y los controles para grabar/enviar audio ocupan menos espacio; la vista previa permanece anclada al viewport aunque la bandeja esté desplazada.
 - Respuesta automática configurable cuando no hay personal disponible para el número, con activación manual para ausencias planificadas; es independiente del horario y tiene mensaje e intervalo propios.
 - Selector de número con contadores de mensajes sin leer por número; los avisos en pantalla y push identifican el número que recibió el mensaje.
+- Bandeja y exportación de leads limitadas al número activo; los leads históricos sin número identificable permanecen disponibles en una vista separada.
 - Notificaciones en vivo y push separadas por usuario y rol: administradores reciben enlaces de administración; agentes, solo avisos de conversaciones asignadas y accesibles.
 - Bandejas de admin y agente con selección múltiple, filtro de ventana de 24 horas y envío de respuestas rápidas a las conversaciones elegibles; las que requieren plantilla se identifican y se omiten del envío libre.
 - Flujos guiados y módulos de IA configurables: conocimiento, sugerencias y respuestas automáticas con límites/handoff según configuración.
@@ -128,6 +129,7 @@ El índice y estado de la documentación están en [`docs/README.md`](docs/READM
 - [`docs/alcance-produccion.md`](docs/alcance-produccion.md): estado funcional, arquitectura, límites y operación.
 - [`docs/configuracion-por-negocio.md`](docs/configuracion-por-negocio.md): checklist de alta.
 - [`docs/precios.md`](docs/precios.md): fuente de verdad comercial.
+- [`docs/auditoria-panel.md`](docs/auditoria-panel.md): hallazgos y cobertura de la revisión funcional y de interfaz del panel.
 - [`services/calls/README.md`](services/calls/README.md): arquitectura y configuración de llamadas.
 - [`frontend/README.md`](frontend/README.md): aplicación Angular.
 

@@ -13,6 +13,7 @@ type CaptureInput = {
     workspaceId: string;
     contactId?: string | null;
     conversationId?: string | null;
+    whatsappNumberId?: string | null;
     name?: string | null;
     phone?: string | null;
     email?: string | null;
@@ -22,19 +23,33 @@ type CaptureInput = {
     source: string;
 };
 
+type LeadScope = { whatsappNumberId?: string; unassigned?: boolean };
+
+function leadScopeWhere(scope: LeadScope): Prisma.LeadWhereInput {
+    if (scope.unassigned) return { whatsappNumberId: null };
+    return scope.whatsappNumberId
+        ? { whatsappNumberId: scope.whatsappNumberId }
+        : {};
+}
+
 function sign(secret: string, body: string): string {
     return "sha256=" + crypto.createHmac("sha256", secret).update(body, "utf8").digest("hex");
 }
 
 export class LeadService {
-    static async list(workspaceId: string, status?: string) {
+    static async list(workspaceId: string, status?: string, scope: LeadScope = {}) {
         return prisma.lead.findMany({
             where: {
                 workspaceId,
+                ...leadScopeWhere(scope),
                 ...(status && status !== "ALL" ? { status: status as LeadStatus } : {})
             },
             orderBy: { createdAt: "desc" }
         });
+    }
+
+    static async countUnassigned(workspaceId: string) {
+        return prisma.lead.count({ where: { workspaceId, whatsappNumberId: null } });
     }
 
     static async updateDetails(
@@ -75,9 +90,9 @@ export class LeadService {
         });
     }
 
-    static async delete(workspaceId: string, leadId: string) {
+    static async delete(workspaceId: string, leadId: string, scope: LeadScope = {}) {
         const lead = await prisma.lead.findFirst({
-            where: { id: leadId, workspaceId },
+            where: { id: leadId, workspaceId, ...leadScopeWhere(scope) },
             select: { id: true, name: true, phone: true }
         });
 
@@ -99,9 +114,9 @@ export class LeadService {
         return lead;
     }
 
-    static async deleteAll(workspaceId: string) {
+    static async deleteAll(workspaceId: string, scope: LeadScope = {}) {
         const result = await prisma.lead.deleteMany({
-            where: { workspaceId }
+            where: { workspaceId, ...leadScopeWhere(scope) }
         });
 
         await LogService.create({
@@ -109,18 +124,23 @@ export class LeadService {
             level: LogLevel.WARN,
             module: LogModule.CONTACT,
             action: "LEADS_DELETED_ALL",
-            message: "Se eliminaron todos los leads del workspace.",
-            payload: { count: result.count }
+            message: "Se eliminaron los leads del alcance seleccionado.",
+            payload: {
+                count: result.count,
+                whatsappNumberId: scope.whatsappNumberId ?? null,
+                unassigned: Boolean(scope.unassigned)
+            }
         }).catch(() => undefined);
 
         return result.count;
     }
 
-    static async updateStatus(workspaceId: string, leadId: string, status: LeadStatus) {
-        await prisma.lead.updateMany({
-            where: { id: leadId, workspaceId },
+    static async updateStatus(workspaceId: string, leadId: string, status: LeadStatus, scope: LeadScope = {}) {
+        const result = await prisma.lead.updateMany({
+            where: { id: leadId, workspaceId, ...leadScopeWhere(scope) },
             data: { status }
         });
+        if (result.count === 0) throw new Error("Lead no encontrado en el número seleccionado.");
     }
 
     /**
@@ -131,6 +151,14 @@ export class LeadService {
     static async capture(input: CaptureInput) {
         const email = input.email?.trim().toLowerCase() || null;
         const emailHash = email ? emailIndex(email) : null;
+        const conversation = input.conversationId
+            ? await prisma.conversation.findFirst({
+                  where: { id: input.conversationId, workspaceId: input.workspaceId },
+                  select: { whatsappNumberId: true }
+              })
+            : null;
+        const whatsappNumberId =
+            input.whatsappNumberId ?? conversation?.whatsappNumberId ?? null;
 
         const existing = await prisma.lead.findFirst({
             where: {
@@ -145,6 +173,7 @@ export class LeadService {
             const lead = await prisma.lead.update({
                 where: { id: existing.id },
                 data: {
+                    ...(whatsappNumberId ? { whatsappNumberId } : {}),
                     ...(input.name ? { name: input.name.trim() } : {}),
                     ...(input.phone ? { phone: input.phone.trim() } : {}),
                     ...(input.interest
@@ -165,6 +194,7 @@ export class LeadService {
                 workspaceId: input.workspaceId,
                 contactId: input.contactId ?? null,
                 conversationId: input.conversationId ?? null,
+                whatsappNumberId,
                 name: input.name?.trim() || null,
                 phone: input.phone?.trim() || null,
                 email,
@@ -386,15 +416,25 @@ export class LeadService {
         }
     }
 
-    static async retry(workspaceId: string, leadId: string) {
+    static async retry(workspaceId: string, leadId: string, scope: LeadScope = {}) {
+        const lead = await prisma.lead.findFirst({
+            where: { id: leadId, workspaceId, ...leadScopeWhere(scope) },
+            select: { id: true }
+        });
+        if (!lead) throw new Error("Lead no encontrado en el número seleccionado.");
         await LeadService.deliverWebhook(workspaceId, leadId);
     }
 
     static async exportCsv(
         workspaceId: string,
-        options: { columns?: LeadCsvColumn[]; includeFields?: boolean } = {}
+        options: {
+            columns?: LeadCsvColumn[];
+            includeFields?: boolean;
+            whatsappNumberId?: string;
+            unassigned?: boolean;
+        } = {}
     ): Promise<string> {
-        const leads = await LeadService.list(workspaceId);
+        const leads = await LeadService.list(workspaceId, undefined, options);
 
         return buildLeadsCsv(leads, options);
     }

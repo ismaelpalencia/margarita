@@ -69,7 +69,7 @@ after(async () => {
     await prisma.$disconnect();
 });
 
-async function createConversation() {
+async function createConversation(numberId = fixture.numberId) {
     const contact = await prisma.contact.create({
         data: {
             workspaceId: fixture.workspaceId,
@@ -82,7 +82,7 @@ async function createConversation() {
         data: {
             workspaceId: fixture.workspaceId,
             contactId: contact.id,
-            whatsappNumberId: fixture.numberId,
+            whatsappNumberId: numberId,
             source: "INBOUND"
         }
     });
@@ -183,6 +183,66 @@ test("sin webhook configurado no falla nada", async () => {
 
     assert.equal(result.created, true);
     assert.equal(requests.length, before, "sin URL no se llama al webhook");
+});
+
+test("lista y exporta leads por número y conserva aparte los no asignados", async () => {
+    const secondNumber = await prisma.whatsAppNumber.create({
+        data: {
+            whatsappAccountId: fixture.accountId,
+            phoneNumberId: `pnid-${randomId()}`,
+            displayName: "Segundo número",
+            phoneNumber: testPhone(),
+            isActive: true
+        }
+    });
+    const firstConversation = await createConversation(fixture.numberId);
+    const secondConversation = await createConversation(secondNumber.id);
+
+    await LeadService.capture({
+        workspaceId: fixture.workspaceId,
+        conversationId: firstConversation.conversation.id,
+        name: "Lead del primer número",
+        phone: firstConversation.contact.phone,
+        source: "INBOUND"
+    });
+    await LeadService.capture({
+        workspaceId: fixture.workspaceId,
+        conversationId: secondConversation.conversation.id,
+        name: "Lead del segundo número",
+        phone: secondConversation.contact.phone,
+        source: "INBOUND"
+    });
+    await LeadService.capture({
+        workspaceId: fixture.workspaceId,
+        name: "Lead histórico sin número",
+        phone: testPhone(),
+        source: "MANUAL"
+    });
+
+    const firstLeads = await LeadService.list(fixture.workspaceId, "ALL", {
+        whatsappNumberId: fixture.numberId
+    });
+    const secondLeads = await LeadService.list(fixture.workspaceId, "ALL", {
+        whatsappNumberId: secondNumber.id
+    });
+    const unassignedLeads = await LeadService.list(fixture.workspaceId, "ALL", {
+        unassigned: true
+    });
+    const firstCsv = await LeadService.exportCsv(fixture.workspaceId, {
+        whatsappNumberId: fixture.numberId
+    });
+    const unassignedCsv = await LeadService.exportCsv(fixture.workspaceId, {
+        unassigned: true
+    });
+
+    assert.ok(firstLeads.some((lead) => lead.name === "Lead del primer número"));
+    assert.ok(!firstLeads.some((lead) => lead.name === "Lead del segundo número"));
+    assert.ok(secondLeads.some((lead) => lead.name === "Lead del segundo número"));
+    assert.equal(unassignedLeads.length, 1);
+    assert.match(firstCsv, /Lead del primer número/);
+    assert.ok(!firstCsv.includes("Lead del segundo número"));
+    assert.ok(!firstCsv.includes("Lead histórico sin número"));
+    assert.match(unassignedCsv, /Lead histórico sin número/);
 });
 
 test("el CSV solo trae los leads del workspace", async () => {

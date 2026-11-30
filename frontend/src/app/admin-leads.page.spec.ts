@@ -12,6 +12,9 @@ const leadsResponse = {
   }],
   statuses: ['NUEVO', 'CONTACTADO', 'CONVERTIDO', 'DESCARTADO'],
   currentStatus: 'ALL',
+  scope: 'number' as const,
+  activeNumber: { id: 'number-1', displayName: 'Ventas', phoneNumber: '+5215550000000' },
+  unassignedLeadCount: 0,
   settings: { leadsEnabled: true, leadWebhookUrl: '', hasWebhookSecret: false, leadSheetsWebhookUrl: '', hasSheetsSecret: false },
   contacts: [],
   csvColumns: ['nombre', 'telefono', 'email', 'interes', 'notas', 'origen', 'estado', 'creado', 'id'],
@@ -72,5 +75,46 @@ describe('AdminLeadsPage column selector', () => {
     expect(persistedEmailToggle.checked).toBe(false);
     expect((reloaded.nativeElement as HTMLElement).querySelector('thead [data-lead-column="email"]')?.hasAttribute('hidden')).toBe(true);
     reloaded.destroy();
+  });
+});
+
+describe('AdminLeadsPage number scope', () => {
+  beforeEach(() => vi.restoreAllMocks());
+
+  it('shows the active number and scopes export and bulk deletion to its leads', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue({
+      ok: true,
+      json: async () => ({ ...leadsResponse, unassignedLeadCount: 2 }),
+    } as Response);
+    await TestBed.configureTestingModule({ imports: [AdminLeadsPage] }).compileComponents();
+    const fixture = TestBed.createComponent(AdminLeadsPage);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const page = fixture.nativeElement as HTMLElement;
+    expect(page.querySelector('.leads-number-scope')?.textContent).toContain('Ventas');
+    expect(page.querySelector('form[action="/admin/leads/export"]')).toBeTruthy();
+    expect(page.querySelector('form[action="/admin/leads/delete-all"] input[name="scope"]')?.getAttribute('value')).toBe('number');
+    expect(page.querySelector('.lead-status-filter a[href="/panel/admin/leads?scope=unassigned"]')?.textContent).toContain('2');
+    fixture.destroy();
+  });
+
+  it('keeps historical leads without a number available in a separate export scope', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue({
+      ok: true,
+      json: async () => ({ ...leadsResponse, scope: 'unassigned', unassignedLeadCount: 1 }),
+    } as Response);
+    vi.stubGlobal('location', { search: '?scope=unassigned' });
+    await TestBed.configureTestingModule({ imports: [AdminLeadsPage] }).compileComponents();
+    const fixture = TestBed.createComponent(AdminLeadsPage);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const page = fixture.nativeElement as HTMLElement;
+    expect(page.querySelector('form[action="/admin/leads/export?scope=unassigned"]')).toBeTruthy();
+    expect(page.querySelector('form[action="/admin/leads/delete-all"] input[name="scope"]')?.getAttribute('value')).toBe('unassigned');
+    expect(page.querySelector('.leads-number-scope')?.textContent).toContain('sin número asignado');
+    fixture.destroy();
+    vi.unstubAllGlobals();
   });
 });

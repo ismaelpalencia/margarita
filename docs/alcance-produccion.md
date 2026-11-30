@@ -22,6 +22,7 @@ La aplicación puede recibir mensajes y estados desde el webhook firmado de Meta
 - Llamadas entrantes y salientes de WhatsApp, sujetas a activación y configuración de Meta, Margarita, Call Service y TURN.
 - Administración de WhatsApp Flows de Meta desde la configuración de WhatsApp: consulta, creación de borradores y publicación; consulta de catálogos y productos.
 - El selector de número muestra los mensajes sin leer de cada número. Los avisos en vivo y push identifican el número asociado para distinguirlos cuando el usuario trabaja con varias líneas.
+- La bandeja, exportación CSV y borrado masivo de leads se limitan al número activo. Los registros históricos sin número inferible se conservan en una vista separada para no atribuirlos a una línea incorrecta.
 - Las notificaciones push se envían a suscripciones vinculadas al usuario activo: administradores reciben rutas de administración y agentes reciben mensajes de conversaciones asignadas, respetando sus números permitidos. El historial de la campana del panel queda aislado por usuario y rol; no es un historial compartido en el navegador.
 - Las bandejas de admin y agente muestran de forma compacta si sigue abierta la ventana de 24 horas y permiten filtrar por ese estado. La selección múltiple permite enviar respuestas rápidas activas a los chats elegibles; las conversaciones fuera de ventana se omiten y necesitan una plantilla aprobada.
 
@@ -106,6 +107,7 @@ Antes de habilitar clientes, completa [`configuracion-por-negocio.md`](configura
 - Definir/pactar límites de IA, llamadas/minutos y política de consumo de cada cuenta.
 - Verificar backup/restore y retención en un entorno no productivo de cada cliente.
 - Mantener identificadas las rutas EJS aún activas junto con las rutas Angular; no eliminar vistas por no aparecer en el router Angular.
+- Completar la auditoría funcional y responsive del panel; el estado y la cobertura actual están en [`auditoria-panel.md`](auditoria-panel.md). La compilación y las pruebas de componentes no sustituyen las pruebas visuales en navegador.
 
 ## Criterios para vender
 

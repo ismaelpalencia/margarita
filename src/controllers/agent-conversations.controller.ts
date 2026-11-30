@@ -316,7 +316,8 @@ export class AgentConversationsController {
         const existingLead = await prisma.lead.findFirst({
             where: {
                 workspaceId,
-                contactId: conversation.contactId
+                contactId: conversation.contactId,
+                whatsappNumberId: conversation.whatsappNumberId
             },
             select: {
                 id: true,

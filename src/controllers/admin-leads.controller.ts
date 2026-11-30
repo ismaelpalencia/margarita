@@ -12,8 +12,13 @@ export class AdminLeadsController {
     static async index(req: Request, res: Response) {
         const requestedStatus = typeof req.query.status === "string" ? req.query.status : "ALL";
         const status = requestedStatus === "ALL" || (STATUSES as readonly string[]).includes(requestedStatus) ? requestedStatus : "ALL";
-        const [leads, flags, contacts] = await Promise.all([
-            LeadService.list(req.user!.workspaceId, status),
+        const unassigned = req.query.scope === "unassigned";
+        const scope = unassigned
+            ? { unassigned: true }
+            : { whatsappNumberId: req.activeNumber?.id };
+        const [leads, unassignedLeadCount, flags, contacts] = await Promise.all([
+            LeadService.list(req.user!.workspaceId, status, scope),
+            LeadService.countUnassigned(req.user!.workspaceId),
             prisma.workspace.findUniqueOrThrow({
                 where: { id: req.user!.workspaceId },
                 select: {
@@ -28,7 +33,11 @@ export class AdminLeadsController {
                 where: {
                     workspaceId: req.user!.workspaceId,
                     isActive: true,
-                    conversations: { some: {} }
+                    conversations: {
+                        some: req.activeNumber
+                            ? { whatsappNumberId: req.activeNumber.id }
+                            : {}
+                    }
                 },
                 select: {
                     id: true,
@@ -36,6 +45,9 @@ export class AdminLeadsController {
                     customName: true,
                     phone: true,
                     conversations: {
+                        where: req.activeNumber
+                            ? { whatsappNumberId: req.activeNumber.id }
+                            : {},
                         select: { id: true },
                         orderBy: { lastMessageAt: "desc" },
                         take: 1
@@ -45,10 +57,6 @@ export class AdminLeadsController {
                 take: 200
             })
         ]);
-
-        const leadContactIds = new Set(
-            leads.map((lead) => lead.contactId).filter(Boolean)
-        );
 
         if (req.accepts("json") && !req.accepts("html")) {
             return res.json({
@@ -62,13 +70,22 @@ export class AdminLeadsController {
                     leadSheetsWebhookUrl: flags.leadSheetsWebhookUrl ?? "",
                     hasSheetsSecret: Boolean(flags.leadSheetsWebhookSecret)
                 },
+                activeNumber: req.activeNumber
+                    ? {
+                          id: req.activeNumber.id,
+                          displayName: req.activeNumber.displayName,
+                          phoneNumber: req.activeNumber.phoneNumber
+                      }
+                    : null,
+                scope: unassigned ? "unassigned" : "number",
+                unassignedLeadCount,
                 contacts: contacts.map((contact) => ({
                     id: contact.id,
                     profileName: contact.profileName,
                     customName: contact.customName,
                     phone: contact.phone,
                     conversationId: contact.conversations[0]?.id ?? null,
-                    hasLead: leadContactIds.has(contact.id)
+                    hasLead: leads.some((lead) => lead.contactId === contact.id)
                 })),
                 csvColumns: LEAD_CSV_COLUMNS
             });
@@ -121,13 +138,22 @@ export class AdminLeadsController {
 
         if (contactId) {
             const contact = await prisma.contact.findFirst({
-                where: { id: contactId, workspaceId: req.user!.workspaceId },
+                where: {
+                    id: contactId,
+                    workspaceId: req.user!.workspaceId,
+                    ...(req.activeNumber
+                        ? { conversations: { some: { whatsappNumberId: req.activeNumber.id } } }
+                        : {})
+                },
                 select: {
                     id: true,
                     profileName: true,
                     customName: true,
                     phone: true,
                     conversations: {
+                        where: req.activeNumber
+                            ? { whatsappNumberId: req.activeNumber.id }
+                            : {},
                         select: { id: true },
                         orderBy: { lastMessageAt: "desc" },
                         take: 1
@@ -142,7 +168,10 @@ export class AdminLeadsController {
             const existing = await prisma.lead.findFirst({
                 where: {
                     workspaceId: req.user!.workspaceId,
-                    contactId: contact.id
+                    contactId: contact.id,
+                    ...(req.activeNumber
+                        ? { whatsappNumberId: req.activeNumber.id }
+                        : {})
                 },
                 select: { id: true }
             });
@@ -167,6 +196,7 @@ export class AdminLeadsController {
         try {
             await LeadService.capture({
                 workspaceId: req.user!.workspaceId,
+                whatsappNumberId: req.activeNumber?.id ?? null,
                 contactId: contactId || null,
                 conversationId,
                 name,
@@ -191,7 +221,18 @@ export class AdminLeadsController {
             return res.redirect("/panel/admin/leads?error=status");
         }
 
-        await LeadService.updateStatus(req.user!.workspaceId, id, status);
+        try {
+            await LeadService.updateStatus(
+                req.user!.workspaceId,
+                id,
+                status,
+                req.body?.scope === "unassigned"
+                    ? { unassigned: true }
+                    : { whatsappNumberId: req.activeNumber?.id }
+            );
+        } catch {
+            return res.redirect("/panel/admin/leads?error=status");
+        }
 
         return res.redirect("/panel/admin/leads?success=status");
     }
@@ -204,7 +245,12 @@ export class AdminLeadsController {
         }
 
         try {
-            const count = await LeadService.deleteAll(req.user!.workspaceId);
+            const count = await LeadService.deleteAll(
+                req.user!.workspaceId,
+                req.body?.scope === "unassigned"
+                    ? { unassigned: true }
+                    : { whatsappNumberId: req.activeNumber?.id }
+            );
             return res.redirect(
                 `/panel/admin/leads?success=deleted_all&count=${count}`
             );
@@ -217,7 +263,13 @@ export class AdminLeadsController {
         const id = getRequiredParam(req, "id");
 
         try {
-            await LeadService.delete(req.user!.workspaceId, id);
+            await LeadService.delete(
+                req.user!.workspaceId,
+                id,
+                req.body?.scope === "unassigned"
+                    ? { unassigned: true }
+                    : { whatsappNumberId: req.activeNumber?.id }
+            );
             return res.redirect("/panel/admin/leads?success=deleted");
         } catch {
             return res.redirect("/panel/admin/leads?error=delete");
@@ -228,7 +280,13 @@ export class AdminLeadsController {
         const id = getRequiredParam(req, "id");
 
         try {
-            await LeadService.retry(req.user!.workspaceId, id);
+            await LeadService.retry(
+                req.user!.workspaceId,
+                id,
+                req.body?.scope === "unassigned"
+                    ? { unassigned: true }
+                    : { whatsappNumberId: req.activeNumber?.id }
+            );
 
             return res.redirect("/panel/admin/leads?success=retry");
         } catch {
@@ -249,7 +307,10 @@ export class AdminLeadsController {
 
         const csv = await LeadService.exportCsv(req.user!.workspaceId, {
             columns: columns.length > 0 ? columns : undefined,
-            includeFields: req.query.fields === "1"
+            includeFields: req.query.fields === "1",
+            ...(req.query.scope === "unassigned"
+                ? { unassigned: true }
+                : { whatsappNumberId: req.activeNumber?.id })
         });
 
         res.setHeader("content-type", "text/csv; charset=utf-8");

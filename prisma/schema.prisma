@@ -478,6 +478,8 @@ model Lead {
   contact        Contact?      @relation(fields: [contactId], references: [id], onDelete: SetNull)
   conversationId String?
   conversation   Conversation? @relation(fields: [conversationId], references: [id], onDelete: SetNull)
+  whatsappNumberId String?
+  whatsappNumber   WhatsAppNumber? @relation(fields: [whatsappNumberId], references: [id], onDelete: SetNull)
 
   name      String?
   phone     String?
@@ -501,6 +503,7 @@ model Lead {
   updatedAt DateTime @updatedAt
 
   @@unique([workspaceId, conversationId, emailHash])
+  @@index([whatsappNumberId, createdAt])
   @@index([workspaceId, status])
   @@index([workspaceId, createdAt])
 }
@@ -738,6 +741,7 @@ model WhatsAppNumber {
 
   conversations Conversation[]
   campaigns     Campaign[]
+  leads         Lead[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
