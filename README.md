@@ -11,6 +11,7 @@ Centraliza conversaciones que antes se atendían desde teléfonos o cuentas indi
 - Bandeja compartida, asignación, historial, notas internas, etiquetas y acciones masivas.
 - Contactos, consentimiento declarado, bajas y bloqueos operativos.
 - Mensajes de texto y medios, plantillas aprobadas por Meta, respuestas rápidas, botones y listas.
+- Gestión administrativa de respuestas rápidas: crear, editar, activar, desactivar y eliminar con confirmación; eliminar una respuesta no altera los mensajes ya enviados.
 - Campañas con plantillas, cola, pausa y reintentos sujetos a las reglas de Meta.
 - Paneles de administración y agente, equipo, sesiones, reportes, bitácora y respaldos.
 - Preferencia de tamaño de letra Normal, Grande y Muy grande con escalado perceptible del texto operativo (incluidos mensajes y compositor) sin ampliar imágenes ni medios. El hilo de conversación aprovecha más altura disponible y los controles para grabar/enviar audio ocupan menos espacio; la vista previa permanece anclada al viewport aunque la bandeja esté desplazada.

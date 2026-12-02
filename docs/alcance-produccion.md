@@ -15,6 +15,7 @@ La aplicación puede recibir mensajes y estados desde el webhook firmado de Meta
 - Bandeja de administración/agente, conversación, asignación, toma/cierre, notas internas y eventos en vivo.
 - Contactos, etiquetas, bajas, consentimiento declarado, bloqueo y acciones masivas.
 - Mensajes de texto y multimedia, plantillas aprobadas por Meta, botones/listas cuando corresponden, respuestas rápidas y campañas controladas.
+- Las respuestas rápidas se pueden crear, editar, activar, desactivar y eliminar desde administración. El borrado afecta la plantilla guardada del espacio, no mensajes ya enviados.
 - Usuarios, roles de administrador/agente, sesiones, auditoría, reportes, configuración y respaldos.
 - Preferencia Normal/Grande/Muy grande con escala más perceptible en mensajes y controles de escritura, sin escalar imágenes. El panel de conversación usa más altura disponible y los controles para grabar/revisar audio se mantienen compactos; las vistas previas usan el alto visible de la pantalla.
 - Respuesta automática opcional cuando no hay agentes habilitados para el número en estado disponible/en atención ni administradores con sesión activa, con activación manual para ausencias planificadas. Tiene mensaje y límite de repetición separados del horario comercial; si la regla de fuera de horario ya respondió, se evita duplicar mensajes.

@@ -173,4 +173,26 @@ export class QuickReplyService {
             }
         });
     }
+
+    static async delete(workspaceId: string, quickReplyId: string) {
+        const result = await prisma.quickReply.deleteMany({
+            where: {
+                id: quickReplyId,
+                workspaceId
+            }
+        });
+
+        if (result.count === 0) {
+            throw new Error("Respuesta rápida no encontrada.");
+        }
+
+        await LogService.create({
+            workspaceId,
+            level: LogLevel.WARN,
+            module: LogModule.SYSTEM,
+            action: "QUICK_REPLY_DELETED",
+            message: "Se eliminó una respuesta rápida.",
+            payload: { quickReplyId }
+        }).catch(() => undefined);
+    }
 }

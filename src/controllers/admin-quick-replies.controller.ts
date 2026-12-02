@@ -135,4 +135,30 @@ export class AdminQuickRepliesController {
             `/admin/quick-replies?success=${isActive ? "activated" : "deactivated"}`
         );
     }
+
+    static async delete(req: Request, res: Response) {
+        const id = getRequiredParam(req, "id");
+
+        try {
+            await QuickReplyService.delete(req.user!.workspaceId, id);
+        } catch (error) {
+            const notFound =
+                error instanceof Error &&
+                error.message === "Respuesta rápida no encontrada.";
+            if (AdminQuickRepliesController.wantsJson(req)) {
+                return res.status(notFound ? 404 : 500).json({
+                    error: notFound
+                        ? "Respuesta rápida no encontrada."
+                        : "No se pudo eliminar la respuesta."
+                });
+            }
+            return res.redirect("/admin/quick-replies?error=delete");
+        }
+
+        if (AdminQuickRepliesController.wantsJson(req)) {
+            return res.json({ ok: true });
+        }
+
+        return res.redirect("/admin/quick-replies?success=deleted");
+    }
 }
