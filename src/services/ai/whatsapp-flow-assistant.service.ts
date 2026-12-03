@@ -86,7 +86,7 @@ export class WhatsAppFlowAssistantService {
         return {
             ...parsed.data,
             screens: parsed.data.screens.map((screen, screenIndex) => ({
-                id: `SCREEN_${screenIndex + 1}`,
+                id: `SCREEN_${String.fromCharCode(65 + screenIndex)}`,
                 title: screen.title,
                 buttonLabel: screenIndex === parsed.data.screens.length - 1 ? "Enviar" : "Continuar",
                 fields: screen.fields.map((field, fieldIndex) => ({

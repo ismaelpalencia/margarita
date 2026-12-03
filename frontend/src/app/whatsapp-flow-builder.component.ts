@@ -28,7 +28,7 @@ const FIELD_TYPE_LABELS: Record<FlowFieldType, string> = {
 
 function sampleScreens(): BuilderScreen[] {
   return [{
-    id: 'SCREEN_1', title: 'Tu solicitud', buttonLabel: 'Enviar solicitud',
+    id: 'SCREEN_A', title: 'Tu solicitud', buttonLabel: 'Enviar solicitud',
     fields: [
       { id: 'field_1', key: 'name', label: 'Nombre', type: 'text', required: true, sensitive: false, options: [] },
       { id: 'field_2', key: 'phone', label: 'Teléfono', type: 'phone', required: true, sensitive: false, options: [] },
@@ -37,8 +37,19 @@ function sampleScreens(): BuilderScreen[] {
   }];
 }
 
+function alphabeticId(index: number): string {
+  let value = index + 1;
+  let letters = '';
+  while (value > 0) {
+    const remainder = (value - 1) % 26;
+    letters = String.fromCharCode(65 + remainder) + letters;
+    value = Math.floor((value - 1) / 26);
+  }
+  return letters;
+}
+
 function optionsForField(field: BuilderField): Array<{ id: string; title: string }> {
-  return field.options.map((title, index) => ({ id: `OPTION_${index + 1}`, title }));
+  return field.options.map((title, index) => ({ id: `OPTION_${alphabeticId(index)}`, title }));
 }
 
 function toFlowJson(screens: BuilderScreen[]): Record<string, unknown> {
@@ -74,7 +85,7 @@ function toFlowJson(screens: BuilderScreen[]): Record<string, unknown> {
     const data: Record<string, { type: string; __example__: string | string[]; items?: { type: string } }> = {};
     for (const field of previousFields) {
       data[field.key] = field.type === 'multiple-choice'
-        ? { type: 'array', items: { type: 'string' }, __example__: ['OPTION_1'] }
+        ? { type: 'array', items: { type: 'string' }, __example__: ['OPTION_A'] }
         : { type: 'string', __example__: 'Respuesta' };
     }
     const serializedScreen: Record<string, unknown> = {
@@ -98,7 +109,11 @@ function validateScreens(screens: BuilderScreen[]): string[] {
   const errors: string[] = [];
   if (!screens.length) return ['Agrega por lo menos una pantalla.'];
   const keys = new Set<string>();
+  const screenIds = new Set<string>();
   for (const [screenIndex, screen] of screens.entries()) {
+    if (!/^[A-Za-z_]+$/.test(screen.id)) errors.push(`El identificador de la pantalla ${screenIndex + 1} debe contener sólo letras y guion bajo.`);
+    if (screenIds.has(screen.id)) errors.push(`El identificador de pantalla “${screen.id}” está repetido.`);
+    screenIds.add(screen.id);
     const title = screen.title.trim();
     if (!title) errors.push(`La pantalla ${screenIndex + 1} necesita un título.`);
     if (title.length > 20) errors.push(`El título de la pantalla ${screenIndex + 1} no puede pasar de 20 caracteres.`);
@@ -230,7 +245,7 @@ export class WhatsAppFlowBuilderComponent {
   protected addScreen(): void {
     if (this.screens().length >= 5) return;
     const index = this.nextScreenId++;
-    this.screens.update((screens) => [...screens, { id: `SCREEN_${index}`, title: `Pantalla ${index}`, buttonLabel: 'Continuar', fields: [] }]);
+    this.screens.update((screens) => [...screens, { id: `SCREEN_${alphabeticId(index - 1)}`, title: `Pantalla ${index}`, buttonLabel: 'Continuar', fields: [] }]);
     this.activeScreenIndex.set(this.screens().length - 1);
   }
   protected removeScreen(id: string): void {
