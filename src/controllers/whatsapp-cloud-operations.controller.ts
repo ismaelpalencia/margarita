@@ -15,6 +15,14 @@ function operationErrorMessage(error: unknown): string {
     return error instanceof Error ? error.message : "request_failed";
 }
 
+function usesUnsupportedFlowEndpoint(value: unknown): boolean {
+    if (Array.isArray(value)) return value.some(usesUnsupportedFlowEndpoint);
+    if (!value || typeof value !== "object") return false;
+    const record = value as Record<string, unknown>;
+    if (record["name"] === "data_exchange" || "endpoint_uri" in record || "data_channel_uri" in record) return true;
+    return Object.values(record).some(usesUnsupportedFlowEndpoint);
+}
+
 async function authorizedConversation(req: Request) {
     const id = getRequiredParam(req, "id");
     return req.user!.role === "AGENT"
@@ -31,6 +39,7 @@ export class WhatsAppCloudOperationsController {
             const flowJson = req.body?.flowJson;
             if (name.length < 1 || name.length > 60 || !categories.length || categories.some((category: string) => !["SIGN_UP", "SIGN_IN", "APPOINTMENT_BOOKING", "LEAD_GENERATION", "CONTACT_US", "CUSTOMER_SUPPORT", "SURVEY", "OTHER"].includes(category))) return res.status(400).json({ error: "Revisa el nombre y las categorías del Flow." });
             if (flowJson !== undefined && (!flowJson || typeof flowJson !== "object" || Array.isArray(flowJson) || Buffer.byteLength(JSON.stringify(flowJson), "utf8") > 1_000_000)) return res.status(400).json({ error: "El JSON del Flow debe ser un objeto válido de hasta 1 MB." });
+            if (flowJson !== undefined && usesUnsupportedFlowEndpoint(flowJson)) return res.status(400).json({ error: "Los Flows con intercambio de datos o endpoints aún no son compatibles con Margarita." });
             return res.status(201).json(await WhatsAppCloudOperationsService.createFlow(req.user!.workspaceId, { name, categories, ...(flowJson ? { flowJson } : {}), publish: req.body?.publish === true }));
         } catch (error) { return res.status(502).json({ error: operationErrorMessage(error) }); }
     }

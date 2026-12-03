@@ -1,4 +1,5 @@
 import { Component, signal } from '@angular/core';
+import { WhatsAppFlowBuilderComponent } from './whatsapp-flow-builder.component';
 
 interface Usage { numberId: string; service: { used: number; limit: number; remaining: number; percent: number }; utility: { used: number; cost: number }; marketing: { used: number; cost: number }; otherTemplates: number; estimatedCost: number; currency: string; alert: boolean }
 interface NumberRow { id: string; displayName: string | null; phoneNumber: string; phoneNumberId: string; isActive: boolean; aiEnabled: boolean; flowsEnabled: boolean; guidedFlowsEnabled: boolean; status: string; qualityRating: string | null }
@@ -10,7 +11,7 @@ interface MetaAnalytics { currency: string; pricing: { points: number; volume: n
 interface MetaRows { data?: Array<Record<string, unknown>>; error?: string }
 
 @Component({
-  selector: 'app-admin-whatsapp-page', standalone: true,
+  selector: 'app-admin-whatsapp-page', standalone: true, imports: [WhatsAppFlowBuilderComponent],
   template: `
     @if (loading()) { <p class="wa-loading">Cargando configuración de WhatsApp…</p> }
     @else {
@@ -25,10 +26,10 @@ interface MetaRows { data?: Array<Record<string, unknown>>; error?: string }
           @if (analyticsLoading()) { <p class="wa-muted">Consultando analítica de Meta…</p> } @if (analytics(); as metrics) { <div class="wa-analytics-grid"><article><small>Mensajes reportados</small><b>{{ metrics.pricing?.volume ?? '—' }}</b><span>Costo {{ metrics.currency || '' }} {{ metrics.pricing ? metrics.pricing.cost.toFixed(2) : '—' }}</span>@if (metrics.pricingError) { <small class="wa-insight-error">{{ metrics.pricingError }}</small> }</article><article><small>Llamadas reportadas</small><b>{{ metrics.calls?.count ?? '—' }}</b><span>Duración promedio {{ formatDuration(metrics.calls?.averageDurationSeconds || 0) }} · costo {{ metrics.currency || '' }} {{ metrics.calls ? metrics.calls.cost.toFixed(2) : '—' }}</span>@if (metrics.callsError) { <small class="wa-insight-error">{{ metrics.callsError }}</small> }</article></div> } @if (!analytics() && !analyticsLoading()) { <button type="button" class="secondary" (click)="loadAnalytics(30)">Consultar analítica</button> }
         </section>
         <section class="wa-card wa-flows-card"><header class="wa-card-heading"><div><span class="wa-eyebrow">HERRAMIENTAS DE CONVERSACIÓN</span><h2>Flows y catálogo</h2><p>Administra los formularios nativos de WhatsApp y consulta productos conectados a tu WABA.</p></div><div class="wa-actions"><button type="button" class="secondary" [disabled]="metaAssetsLoading()" (click)="loadMetaAssets()">{{ metaAssetsLoading() ? 'Consultando…' : 'Actualizar' }}</button></div></header>
-          <aside class="wa-flow-note"><strong>Qué puedes hacer aquí</strong><p>Consultar Flows de Meta, crear borradores y publicar. Publicar un Flow lo deja inmutable en Meta. Desde Margarita todavía no se envían estos Flows en un chat ni se guardan sus respuestas estructuradas en contactos.</p><p>Los <b>flujos guiados</b> de Margarita son otra función y se configuran en el módulo de IA.</p></aside>
+          <aside class="wa-flow-note"><strong>Crea y revisa tus formularios</strong><p>Diseña Flows con varias pantallas, campos y una vista previa; el editor genera el JSON de Meta. Después puedes revisar validaciones y administrar la publicación desde aquí o WhatsApp Manager.</p><p>Los Flows publicados compatibles se pueden enviar desde una conversación abierta. Las respuestas quedan dentro del mensaje y todavía no se convierten automáticamente en campos del contacto o de leads. Los Flows con endpoints de intercambio de datos aún no son compatibles.</p><p>Los <b>flujos guiados</b> de Margarita son otra función y se configuran en el módulo de IA.</p></aside>
           <details class="wa-flow-section"><summary><span>Flows de WhatsApp</span><span class="wa-section-hint">Borradores y publicados</span></summary>
-            <form class="wa-grid" (submit)="createFlow($event)"><label>Nombre del Flow<input name="name" required maxlength="60" placeholder="Solicitud de información"></label><label>Categoría<select name="category"><option value="APPOINTMENT_BOOKING">Reservar cita</option><option value="LEAD_GENERATION">Captar prospectos</option><option value="CUSTOMER_SUPPORT">Atención al cliente</option><option value="SURVEY">Encuesta</option><option value="OTHER">Otro</option></select></label><label class="wa-flow-json">JSON del Flow (opcional)<textarea name="flowJson" rows="7" placeholder="Pega aquí el JSON validado por Meta" spellcheck="false"></textarea><small>El ejemplo es un punto de partida; confirma compatibilidad y publicación en Meta.</small></label><div class="wa-form-actions"><button type="button" class="secondary" (click)="loadFlowExample($event)">Cargar ejemplo de contacto</button><button [disabled]="flowSaving()">{{ flowSaving() ? 'Creando…' : 'Crear borrador en Meta' }}</button></div></form>
-            @if (flows()?.data?.length) { <div class="wa-meta-list">@for (flow of flows()?.data || []; track flow['id']) { <article><b>{{ metaValue(flow, 'name') }}</b><span>{{ metaValue(flow, 'status') }} · {{ metaValue(flow, 'id') }}</span>@if (flow['validation_errors']) { <small>Meta reporta validaciones pendientes.</small> }@if (metaValue(flow, 'status') === 'DRAFT') { @if (flowToPublish() === metaValue(flow, 'id')) { <small>Al publicar, Meta deja el Flow inmutable. <button type="button" class="secondary" (click)="publishFlow(metaValue(flow, 'id'))">Confirmar publicación</button><button type="button" class="secondary" (click)="flowToPublish.set('')">Cancelar</button></small> } @else { <button type="button" class="secondary" (click)="flowToPublish.set(metaValue(flow, 'id'))">Publicar…</button> } }</article> }</div> } @else if (flows()) { <p class="wa-muted">No hay Flows o Meta no devolvió resultados.</p> }
+            <app-whatsapp-flow-builder (created)="onFlowCreated()"></app-whatsapp-flow-builder>
+            @if (flows()?.data?.length) { <div class="wa-meta-list">@for (flow of flows()?.data || []; track flow['id']) { <article><b>{{ metaValue(flow, 'name') }}</b><span>{{ metaValue(flow, 'status') }} · {{ metaValue(flow, 'id') }}</span>@if (flowValidationErrors(flow).length) { <small>Validaciones de Meta: {{ flowValidationErrors(flow).join(' · ') }}</small> }@if (metaValue(flow, 'status') === 'DRAFT') { @if (flowToPublish() === metaValue(flow, 'id')) { <small>Meta permite seguir editando Flows publicados desde WhatsApp Manager o la API. Revisa las validaciones antes de publicar. <button type="button" class="secondary" (click)="publishFlow(metaValue(flow, 'id'))">Confirmar publicación</button><button type="button" class="secondary" (click)="flowToPublish.set('')">Cancelar</button></small> } @else { <button type="button" class="secondary" (click)="flowToPublish.set(metaValue(flow, 'id'))">Publicar…</button> } }</article> }</div> } @else if (flows()) { <p class="wa-muted">No hay Flows o Meta no devolvió resultados.</p> }
           </details>
           <details class="wa-flow-section"><summary><span>Catálogos conectados</span><span class="wa-section-hint">Productos de Meta</span></summary>@if (catalogs()?.data?.length) { <div class="wa-meta-list">@for (catalog of catalogs()?.data || []; track catalog['id']) { <article><b>{{ metaValue(catalog, 'name') }}</b><span>ID {{ metaValue(catalog, 'id') }} · {{ metaValue(catalog, 'vertical') }}</span><button type="button" class="secondary" (click)="loadCatalogProducts(metaValue(catalog, 'id'))">Ver productos</button>@if (products()[metaValue(catalog, 'id')]; as items) { <ul>@for (product of items; track product['id']) { <li>{{ metaValue(product, 'name') }} · SKU {{ metaValue(product, 'retailer_id') }} · {{ metaValue(product, 'price') }} {{ metaValue(product, 'currency') }}</li> }</ul> }</article> }</div> } @else if (catalogs()) { <p class="wa-muted">No hay catálogos conectados a esta WABA.</p> }</details>
         </section>
@@ -63,7 +64,7 @@ export class AdminWhatsAppPage {
   protected readonly profiles = signal<Record<string, ProfileData>>({});
   protected readonly profileSaving = signal<Record<string, boolean>>({});
   protected readonly blockLists = signal<Record<string, unknown>>({});
-  protected readonly metaAssetsLoading = signal(false); protected readonly flowSaving = signal(false);
+  protected readonly metaAssetsLoading = signal(false);
   protected readonly flows = signal<MetaRows | null>(null); protected readonly catalogs = signal<MetaRows | null>(null);
   protected readonly products = signal<Record<string, Array<Record<string, unknown>>>>({});
   protected readonly flowToPublish = signal('');
@@ -135,62 +136,20 @@ export class AdminWhatsAppPage {
     } catch (reason) { this.error.set(reason instanceof Error ? reason.message : 'No se pudieron consultar los recursos de Meta.'); }
     finally { this.metaAssetsLoading.set(false); }
   }
-  protected loadFlowExample(event: Event): void {
-    const button = event.currentTarget as HTMLButtonElement;
-    const form = button.closest('form');
-    if (!form) return;
-    const name = form.elements.namedItem('name') as HTMLInputElement | null;
-    const category = form.elements.namedItem('category') as HTMLSelectElement | null;
-    const json = form.elements.namedItem('flowJson') as HTMLTextAreaElement | null;
-    if (name && !name.value.trim()) name.value = 'Solicitud de información';
-    if (category) category.value = 'LEAD_GENERATION';
-    if (json) json.value = JSON.stringify({
-      version: '7.3',
-      data_api_version: '3.0',
-      routing_model: { CONTACT: [] },
-      screens: [{
-        id: 'CONTACT',
-        title: 'Solicita información',
-        terminal: true,
-        data: {},
-        layout: {
-          type: 'SingleColumnLayout',
-          children: [{
-            type: 'Form',
-            name: 'contact_form',
-            children: [
-              { type: 'TextInput', name: 'name', label: 'Nombre', required: true },
-              { type: 'TextInput', name: 'phone', label: 'Teléfono', 'input-type': 'phone', required: true },
-              { type: 'TextArea', name: 'message', label: '¿En qué podemos ayudarte?', required: true },
-              {
-                type: 'Footer',
-                label: 'Enviar solicitud',
-                'on-click-action': {
-                  name: 'complete',
-                  payload: { name: '${form.name}', phone: '${form.phone}', message: '${form.message}' }
-                }
-              }
-            ]
-          }]
-        }
-      }]
-    }, null, 2);
-    json?.focus();
-    this.message.set('Ejemplo cargado. Revísalo antes de crear el borrador en Meta.');
-    this.error.set('');
+  protected async onFlowCreated(): Promise<void> {
+    this.message.set('Borrador creado en Meta. Revisa sus validaciones antes de publicarlo.');
+    await this.loadMetaAssets();
   }
-  protected async createFlow(event: Event): Promise<void> {
-    event.preventDefault(); const form = event.currentTarget as HTMLFormElement; const values = new FormData(form);
-    const flowJsonText = String(values.get('flowJson') || '').trim(); let flowJson: Record<string, unknown> | undefined;
-    if (flowJsonText) { try { const parsed: unknown = JSON.parse(flowJsonText); if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error(); flowJson = parsed as Record<string, unknown>; } catch { this.error.set('El JSON debe ser un objeto válido.'); return; } }
-    this.flowSaving.set(true);
-    try {
-      const response = await fetch('/admin/whatsapp/flows', { method: 'POST', credentials: 'same-origin', headers: { Accept: 'application/json', 'Content-Type': 'application/json' }, body: JSON.stringify({ name: String(values.get('name') || ''), categories: [String(values.get('category') || 'OTHER')], ...(flowJson ? { flowJson } : {}) }) });
-      const result = await response.json() as { error?: string };
-      if (!response.ok) throw new Error(result.error || 'No se pudo crear el Flow en Meta.');
-      form.reset(); this.message.set('Borrador de Flow creado en Meta.'); this.error.set(''); await this.loadMetaAssets();
-    } catch (reason) { this.error.set(reason instanceof Error ? reason.message : 'No se pudo crear el Flow.'); }
-    finally { this.flowSaving.set(false); }
+  protected flowValidationErrors(flow: Record<string, unknown>): string[] {
+    const errors = flow['validation_errors'];
+    if (!Array.isArray(errors)) return [];
+    return errors.map((item) => {
+      if (typeof item === 'string') return item;
+      if (!item || typeof item !== 'object') return '';
+      const row = item as Record<string, unknown>;
+      const message = [row['error'], row['message'], row['field']].filter((part): part is string => typeof part === 'string' && part.length > 0);
+      return message.join(': ');
+    }).filter(Boolean);
   }
   protected async publishFlow(flowId: string): Promise<void> {
     try { const response = await fetch(`/admin/whatsapp/flows/${encodeURIComponent(flowId)}/publish`, { method: 'POST', credentials: 'same-origin', headers: { Accept: 'application/json' } }); const result = await response.json() as { error?: string }; if (!response.ok) throw new Error(result.error || 'No se pudo publicar el Flow.'); this.flowToPublish.set(''); this.message.set('Flow publicado en Meta.'); await this.loadMetaAssets(); }

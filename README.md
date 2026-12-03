@@ -23,7 +23,7 @@ Centraliza conversaciones que antes se atendían desde teléfonos o cuentas indi
 - Notificaciones en vivo y push separadas por usuario y rol: administradores reciben enlaces de administración; agentes, solo avisos de conversaciones asignadas y accesibles.
 - Bandejas de admin y agente con selección múltiple, filtro de ventana de 24 horas y envío de respuestas rápidas a las conversaciones elegibles; las que requieren plantilla se identifican y se omiten del envío libre.
 - Flujos guiados y módulos de IA configurables: conocimiento, sugerencias y respuestas automáticas con límites/handoff según configuración.
-- Administración de WhatsApp Flows de Meta: consulta, creación y publicación; envío de Flows publicados compatibles desde conversaciones abiertas y recepción de sus respuestas estructuradas en el historial cifrado del mensaje.
+- Administración de WhatsApp Flows de Meta: editor visual de pantallas y campos, modo JSON avanzado, consulta, creación y publicación; envío de Flows publicados compatibles desde conversaciones abiertas y recepción de sus respuestas estructuradas en el historial cifrado del mensaje.
 - Llamadas entrantes y salientes de WhatsApp cuando se configura el Call Service, Meta Calling y Cloudflare TURN. El audio viaja por WebRTC/SRTP entre navegador y Meta; TURN solo retransmite cuando hace falta.
 
 Las llamadas requieren que la PWA esté abierta, el agente disponible y la conversación accesible. No hay grabación ni transcripción.
