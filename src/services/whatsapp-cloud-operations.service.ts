@@ -66,6 +66,68 @@ export class WhatsAppCloudOperationsService {
         return this.accountGraphRequest<{ data?: unknown[] }>(workspaceId, "GET", `${await this.requireAccountId(workspaceId)}/flows`, undefined, { fields: "id,name,categories,status,health_status,validation_errors,endpoint_uri,updated_time" });
     }
 
+    private static async getFlowMeta(workspaceId: string, flowId: string) {
+        return this.accountGraphRequest<{ id: string; name?: string; categories?: string[]; status: string; validation_errors?: unknown[] }>(
+            workspaceId, "GET", encodeURIComponent(flowId), undefined, { fields: "id,name,categories,status,validation_errors,updated_time" }
+        );
+    }
+
+    static async getEditableFlow(workspaceId: string, flowId: string) {
+        const flow = await this.getFlowMeta(workspaceId, flowId);
+        if (flow.status !== "DRAFT") throw new Error("Solo se pueden editar borradores desde este panel.");
+        const assets = await this.accountGraphRequest<{ data?: Array<{ asset_type?: string; download_url?: string }> }>(
+            workspaceId, "GET", `${encodeURIComponent(flowId)}/assets`
+        );
+        const asset = assets.data?.find((candidate) => candidate.asset_type === "FLOW_JSON" && candidate.download_url);
+        if (!asset?.download_url) throw new Error("Meta no devolvió el diseño de este borrador.");
+        const downloadUrl = new URL(asset.download_url);
+        const allowedHost = ["fbsbx.com", "fbcdn.net", "facebook.com"].some((domain) => downloadUrl.hostname === domain || downloadUrl.hostname.endsWith(`.${domain}`));
+        if (downloadUrl.protocol !== "https:" || !allowedHost) throw new Error("La dirección del archivo del Flow no es válida.");
+        const response = await axios.get<Record<string, unknown>>(downloadUrl.toString(), { timeout: 15000, maxRedirects: 0 });
+        return { id: flow.id, name: flow.name || "Flow sin nombre", categories: flow.categories || [], flowJson: response.data };
+    }
+
+    static async updateDraftFlow(workspaceId: string, flowId: string, input: { name: string; categories: string[]; flowJson: Record<string, unknown> }) {
+        const flow = await this.getFlowMeta(workspaceId, flowId);
+        if (flow.status !== "DRAFT") throw new Error("Meta solo permite editar un borrador.");
+        const serialized = JSON.stringify(input.flowJson);
+        if (Buffer.byteLength(serialized, "utf8") > 1_000_000) throw new Error("El diseño del Flow supera el límite de 1 MB.");
+        const account = await prisma.whatsAppAccount.findUnique({ where: { workspaceId } });
+        if (!account) throw new Error("No hay cuenta de WhatsApp configurada.");
+        const token = decryptSecret(account.accessToken);
+        const form = new FormData();
+        form.set("file", new Blob([serialized], { type: "application/json" }), "flow.json");
+        form.set("name", "flow.json");
+        form.set("asset_type", "FLOW_JSON");
+        const uploaded = await axios.post<{ validation_errors?: unknown[]; success?: boolean }>(
+            `${appConfig.graphBaseUrl}/${account.apiVersion}/${encodeURIComponent(flowId)}/assets`, form,
+            { headers: { Authorization: `Bearer ${token}` }, timeout: 25000, maxBodyLength: 1_500_000 }
+        );
+        await this.accountGraphRequest(workspaceId, "POST", encodeURIComponent(flowId), { name: input.name, categories: input.categories });
+        return { ...uploaded.data, flowId };
+    }
+
+    static async deleteDraftFlow(workspaceId: string, flowId: string) {
+        const flow = await this.getFlowMeta(workspaceId, flowId);
+        if (flow.status !== "DRAFT") throw new Error("Meta solo permite eliminar borradores. Para dejar de usar un publicado, retíralo.");
+        return this.accountGraphRequest(workspaceId, "DELETE", encodeURIComponent(flowId));
+    }
+
+    static async clonePublishedFlow(workspaceId: string, flowId: string) {
+        const source = await this.getFlowMeta(workspaceId, flowId);
+        if (source.status !== "PUBLISHED") throw new Error("Solo puedes duplicar Flows publicados.");
+        const name = `Copia de ${source.name || "Flow"}`.slice(0, 60);
+        return this.accountGraphRequest(workspaceId, "POST", `${await this.requireAccountId(workspaceId)}/flows`, {
+            name, categories: source.categories?.length ? source.categories : ["OTHER"], clone_flow_id: flowId
+        });
+    }
+
+    static async deprecatePublishedFlow(workspaceId: string, flowId: string) {
+        const flow = await this.getFlowMeta(workspaceId, flowId);
+        if (flow.status !== "PUBLISHED") throw new Error("Solo puedes retirar un Flow publicado.");
+        return this.accountGraphRequest(workspaceId, "DELETE", `${encodeURIComponent(flowId)}/deprecate`);
+    }
+
     static async listPublishedFlows(workspaceId: string): Promise<PublishedWhatsAppFlow[]> {
         const result = await this.listFlows(workspaceId);
         return (result.data ?? []).flatMap((value) => {

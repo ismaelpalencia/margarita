@@ -1,4 +1,4 @@
-import { Component, EventEmitter, computed, signal } from '@angular/core';
+import { Component, computed, effect, input, output, signal } from '@angular/core';
 
 type FlowFieldType = 'text' | 'email' | 'phone' | 'textarea' | 'single-choice' | 'multiple-choice';
 
@@ -20,6 +20,7 @@ interface BuilderScreen {
 }
 
 interface FlowSuggestion { name: string; category: string; screens: BuilderScreen[] }
+export interface EditableWhatsAppFlow { id: string; name: string; categories: string[]; flowJson: Record<string, unknown> }
 
 const FIELD_TYPE_LABELS: Record<FlowFieldType, string> = {
   text: 'Texto corto', email: 'Correo', phone: 'Teléfono', textarea: 'Texto largo',
@@ -50,6 +51,59 @@ function alphabeticId(index: number): string {
 
 function optionsForField(field: BuilderField): Array<{ id: string; title: string }> {
   return field.options.map((title, index) => ({ id: `OPTION_${alphabeticId(index)}`, title }));
+}
+
+function parseEditableFlow(flow: EditableWhatsAppFlow): { screens: BuilderScreen[]; category: string } | null {
+  const rawScreens = flow.flowJson['screens'];
+  if (!Array.isArray(rawScreens) || rawScreens.length < 1 || rawScreens.length > 5) return null;
+  const usedKeys = new Set<string>();
+  const screens: BuilderScreen[] = [];
+  let fieldId = 1;
+  for (const [screenIndex, candidate] of rawScreens.entries()) {
+    if (!candidate || typeof candidate !== 'object') return null;
+    const screen = candidate as Record<string, unknown>;
+    const layout = screen['layout'] as Record<string, unknown> | undefined;
+    const layoutChildren = Array.isArray(layout?.['children']) ? layout['children'] as unknown[] : [];
+    if (layoutChildren.length !== 1 || !layoutChildren[0] || typeof layoutChildren[0] !== 'object') return null;
+    const form = layoutChildren[0] as Record<string, unknown>;
+    if (form['type'] !== 'Form' || !Array.isArray(form['children'])) return null;
+    const sensitiveKeys = Array.isArray(screen['sensitive']) ? screen['sensitive'].filter((key): key is string => typeof key === 'string') : [];
+    const fields: BuilderField[] = [];
+    let buttonLabel = 'Continuar';
+    for (const rawComponent of form['children']) {
+      if (!rawComponent || typeof rawComponent !== 'object') return null;
+      const component = rawComponent as Record<string, unknown>;
+      const type = component['type'];
+      if (type === 'Footer') {
+        buttonLabel = typeof component['label'] === 'string' ? component['label'] : 'Continuar';
+        continue;
+      }
+      const name = typeof component['name'] === 'string' ? component['name'] : '';
+      const label = typeof component['label'] === 'string' ? component['label'] : '';
+      if (!name || !label) return null;
+      const normalized = name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9]+/g, '_').replace(/^_|_$/g, '').toLowerCase().slice(0, 32) || `campo_${fieldId}`;
+      let key = /^[a-z]/.test(normalized) ? normalized : `campo_${normalized}`;
+      let suffix = 2;
+      while (usedKeys.has(key)) key = `${normalized.slice(0, 27)}_${suffix++}`;
+      usedKeys.add(key);
+      let fieldType: FlowFieldType;
+      let options: string[] = [];
+      if (type === 'TextInput') {
+        const inputType = component['input-type'];
+        fieldType = inputType === 'email' ? 'email' : inputType === 'phone' ? 'phone' : 'text';
+      } else if (type === 'TextArea') fieldType = 'textarea';
+      else if (type === 'RadioButtonsGroup' || type === 'CheckboxGroup') {
+        fieldType = type === 'RadioButtonsGroup' ? 'single-choice' : 'multiple-choice';
+        const source = Array.isArray(component['data-source']) ? component['data-source'] : [];
+        options = source.flatMap((option) => option && typeof option === 'object' && typeof (option as Record<string, unknown>)['title'] === 'string' ? [(option as Record<string, unknown>)['title'] as string] : []);
+      } else return null;
+      fields.push({ id: `field_${fieldId++}`, key, label, type: fieldType, required: component['required'] === true, sensitive: sensitiveKeys.includes(name), options });
+    }
+    if (!fields.length || fields.length > 10 || typeof screen['title'] !== 'string' || screen['title'].length > 20) return null;
+    screens.push({ id: `SCREEN_${alphabeticId(screenIndex)}`, title: screen['title'], buttonLabel, fields });
+  }
+  const category = flow.categories.find((value) => ['SIGN_UP', 'SIGN_IN', 'APPOINTMENT_BOOKING', 'LEAD_GENERATION', 'CONTACT_US', 'CUSTOMER_SUPPORT', 'SURVEY', 'OTHER'].includes(value)) || 'OTHER';
+  return { screens, category };
 }
 
 function toFlowJson(screens: BuilderScreen[]): Record<string, unknown> {
@@ -146,8 +200,8 @@ function validateScreens(screens: BuilderScreen[]): string[] {
   template: `
     <section class="builder" aria-labelledby="flow-builder-title">
       <header class="builder-head">
-        <div><span class="builder-eyebrow">CREADOR DE WHATSAPP FLOWS</span><h3 id="flow-builder-title">Crea un formulario para WhatsApp</h3><p>Describe lo que necesitas o edita las pantallas directamente. No necesitas conocer el formato de Meta.</p></div>
-        <button type="button" class="builder-reset" (click)="resetBuilder()">Nuevo Flow</button>
+        <div><span class="builder-eyebrow">{{ editingFlowId() ? 'EDITAR BORRADOR' : 'CREADOR DE WHATSAPP FLOWS' }}</span><h3 id="flow-builder-title">{{ editingFlowId() ? 'Edita el formulario' : 'Crea un formulario para WhatsApp' }}</h3><p>Describe lo que necesitas o edita las pantallas directamente. No necesitas conocer el formato de Meta.</p></div>
+        <button type="button" class="builder-reset" (click)="editingFlowId() ? cancelEdit() : resetBuilder()">{{ editingFlowId() ? 'Cancelar edición' : 'Nuevo Flow' }}</button>
       </header>
       <ol class="builder-steps" aria-label="Pasos para crear el Flow"><li><b>1</b> Diseña</li><li><b>2</b> Revisa</li><li><b>3</b> Crea borrador</li></ol>
       <details class="ai-assistant">
@@ -195,10 +249,11 @@ function validateScreens(screens: BuilderScreen[]): string[] {
           </aside>
       </div>
       </fieldset>
-      @if (validationErrors().length) { <section class="validation-box" aria-live="polite"><strong>Revisa estos puntos antes de crear</strong><ul>@for (issue of validationErrors(); track issue) { <li>{{ issue }}</li> }</ul></section> }
+      @if (validationErrors().length) { <section class="validation-box" aria-live="polite"><strong>Revisa estos puntos antes de guardar</strong><ul>@for (issue of validationErrors(); track issue) { <li>{{ issue }}</li> }</ul></section> }
       @if (saveError()) { <p class="save-error" role="alert">{{ saveError() }}</p> }
       @if (saveNotice()) { <p class="save-notice" role="status">{{ saveNotice() }}</p> }
-      <footer class="builder-actions"><p>Esto crea un borrador en Meta. La publicación y sus requisitos se revisan después.</p><button type="button" [disabled]="saving()" (click)="createDraft()">{{ saving() ? 'Creando borrador…' : 'Crear borrador en Meta' }}</button></footer>
+      @if (unsupportedDraft()) { <p class="save-error" role="alert">Este borrador contiene componentes que el editor visual no puede representar. No se guardará ningún cambio para proteger el diseño original. Modifícalo en WhatsApp Manager.</p> }
+      <footer class="builder-actions"><p>{{ editingFlowId() ? 'Los cambios se guardan en el borrador de Meta. La publicación sigue siendo un paso separado.' : 'Esto crea un borrador en Meta. La publicación y sus requisitos se revisan después.' }}</p><button type="button" [disabled]="saving() || validationErrors().length > 0 || unsupportedDraft()" (click)="createDraft()">{{ saving() ? 'Guardando…' : editingFlowId() ? 'Guardar cambios' : 'Crear borrador en Meta' }}</button></footer>
     </section>
   `,
   styles: [`
@@ -210,7 +265,11 @@ function validateScreens(screens: BuilderScreen[]): string[] {
     `],
 })
 export class WhatsAppFlowBuilderComponent {
-  readonly created = new EventEmitter<void>();
+  readonly saved = output<'created' | 'updated'>();
+  readonly draft = input<EditableWhatsAppFlow | null>(null);
+  readonly cancelEditing = output<void>();
+  protected readonly editingFlowId = signal('');
+  protected readonly unsupportedDraft = signal(false);
   protected readonly name = signal('Solicitud de información');
   protected readonly category = signal('LEAD_GENERATION');
   protected readonly screens = signal(sampleScreens());
@@ -233,6 +292,33 @@ export class WhatsAppFlowBuilderComponent {
   protected readonly fieldTypes = Object.entries(FIELD_TYPE_LABELS).map(([value, label]) => ({ value, label }));
   private nextFieldId = 4;
   private nextScreenId = 2;
+  private loadedDraftId = '';
+
+  constructor() {
+    effect(() => {
+      const draft = this.draft();
+      if (!draft) { this.loadedDraftId = ''; return; }
+      if (draft.id === this.loadedDraftId) return;
+      this.loadedDraftId = draft.id;
+      this.unsupportedDraft.set(false);
+      const parsed = parseEditableFlow(draft);
+      if (!parsed) {
+        this.editingFlowId.set(draft.id);
+        this.unsupportedDraft.set(true);
+        this.saveError.set('Este borrador usa componentes que Margarita no puede editar visualmente. Ábrelo en WhatsApp Manager para modificarlo.');
+        return;
+      }
+      this.editingFlowId.set(draft.id);
+      this.name.set(draft.name);
+      this.category.set(parsed.category);
+      this.screens.set(parsed.screens);
+      this.activeScreenIndex.set(0);
+      this.nextScreenId = parsed.screens.length + 1;
+      this.nextFieldId = parsed.screens.reduce((total, screen) => total + screen.fields.length, 0) + 1;
+      this.saveError.set('');
+      this.saveNotice.set('Estás editando un borrador. Los publicados no se modifican desde este editor.');
+    });
+  }
 
   protected setName(event: Event): void { this.name.set((event.target as HTMLInputElement).value); }
   protected setCategory(event: Event): void { this.category.set((event.target as HTMLSelectElement).value); }
@@ -297,10 +383,12 @@ export class WhatsAppFlowBuilderComponent {
     } : screen));
   }
   protected resetBuilder(): void {
+    this.editingFlowId.set(''); this.unsupportedDraft.set(false); this.loadedDraftId = '';
     this.name.set('Solicitud de información'); this.category.set('LEAD_GENERATION'); this.screens.set(sampleScreens());
     this.activeScreenIndex.set(0); this.assistantPrompt.set(''); this.aiError.set(''); this.aiNotice.set('');
     this.saveError.set(''); this.saveNotice.set(''); this.nextFieldId = 4; this.nextScreenId = 2;
   }
+  protected cancelEdit(): void { this.editingFlowId.set(''); this.loadedDraftId = ''; this.resetBuilder(); this.cancelEditing.emit(); }
   protected async generateWithAi(): Promise<void> {
     this.aiError.set(''); this.aiNotice.set('');
     if (this.assistantPrompt().trim().length < 15) { this.aiError.set('Describe qué quieres recopilar con al menos 15 caracteres.'); return; }
@@ -328,19 +416,25 @@ export class WhatsAppFlowBuilderComponent {
   }
   protected async createDraft(): Promise<void> {
     this.saveError.set(''); this.saveNotice.set('');
+    if (this.unsupportedDraft()) { this.saveError.set('Este borrador no es compatible con el editor visual y no se puede guardar aquí.'); return; }
     if (this.validationErrors().length) { this.saveError.set(this.validationErrors()[0]); return; }
     const flowJson = toFlowJson(this.screens());
+    const editing = Boolean(this.editingFlowId());
     this.saving.set(true);
     try {
-      const response = await fetch('/admin/whatsapp/flows', {
+      const endpoint = editing ? `/admin/whatsapp/flows/${encodeURIComponent(this.editingFlowId())}/edit` : '/admin/whatsapp/flows';
+      const response = await fetch(endpoint, {
         method: 'POST', credentials: 'same-origin',
         headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
         body: JSON.stringify({ name: this.name().trim(), categories: [this.category()], flowJson }),
       });
-      const result = await response.json() as { error?: string };
+      const result = await response.json() as { error?: string; validation_errors?: unknown[] };
       if (!response.ok) throw new Error(result.error || 'Meta no pudo crear el borrador. Revisa los campos y vuelve a intentarlo.');
-      this.saveNotice.set('Borrador creado en Meta. Revisa el estado y los errores de validación antes de publicarlo.');
-      this.created.emit();
+      if (result.validation_errors?.length) {
+        this.saveError.set('Meta guardó el Flow, pero encontró validaciones: ' + result.validation_errors.map((entry) => typeof entry === 'object' && entry && 'message' in entry ? String((entry as { message: unknown }).message) : String(entry)).join(' · '));
+      } else this.saveNotice.set(editing ? 'Borrador actualizado. Revisa sus validaciones antes de publicarlo.' : 'Borrador creado en Meta. Revisa el estado y los errores de validación antes de publicarlo.');
+      this.saved.emit(editing ? 'updated' : 'created');
+      if (editing) this.editingFlowId.set('');
     } catch (reason) {
       this.saveError.set(reason instanceof Error ? reason.message : 'No se pudo crear el Flow.');
     } finally { this.saving.set(false); }
