@@ -377,6 +377,21 @@ app-whatsapp-flow-builder .builder-meta :is(input,select),app-whatsapp-flow-buil
 app-whatsapp-flow-builder .field-editor { padding:13px; border-radius:10px; }
 app-whatsapp-flow-builder .field-editor header strong,app-whatsapp-flow-builder .screen-editor-head h4 { font-size:13px; }
 app-whatsapp-flow-builder .field-grid label,app-whatsapp-flow-builder .options-label { color:#40574a; font-size:12px; }
+app-whatsapp-flow-builder .add-elements { display:flex; flex-wrap:wrap; gap:7px; }
+app-whatsapp-flow-builder .element-editor>header { gap:8px; }
+app-whatsapp-flow-builder .element-actions { display:flex; gap:5px; }
+app-whatsapp-flow-builder .element-actions button { min-width:30px; min-height:29px; padding:4px 7px; border:1px solid #dfe8e2; border-radius:6px; color:#52685b; background:#f8faf8; font-size:12px; }
+app-whatsapp-flow-builder .element-actions button:disabled { opacity:.4; }
+app-whatsapp-flow-builder .element-actions button:focus-visible,app-whatsapp-flow-builder .add-elements button:focus-visible { outline:3px solid #d09a38; outline-offset:2px; }
+app-whatsapp-flow-builder .element-actions button:hover:not(:disabled),app-whatsapp-flow-builder .add-elements button:hover:not(:disabled) { filter:brightness(.97); }
+app-whatsapp-flow-builder .element-editor>label { display:grid; gap:5px; color:#52675b; font-size:11px; font-weight:650; }
+app-whatsapp-flow-builder .element-editor textarea { resize:vertical; }
+app-whatsapp-flow-builder .element-editor label small { color:#78867f; font-size:10px; font-weight:450; }
+app-whatsapp-flow-builder .markdown-toggle { display:flex!important; align-items:center; gap:7px!important; }
+app-whatsapp-flow-builder .markdown-toggle input { accent-color:#2b7652; }
+app-whatsapp-flow-builder .preview-text-heading { display:block; color:#28483a; font-size:14px; line-height:1.35; }
+app-whatsapp-flow-builder .preview-text-body { margin:0; color:#52675b; font-size:11px; line-height:1.5; white-space:pre-wrap; overflow-wrap:anywhere; }
+app-whatsapp-flow-builder .preview-text-caption { color:#78867f; font-size:9px; line-height:1.45; white-space:pre-wrap; overflow-wrap:anywhere; }
 app-whatsapp-flow-builder .field-flags label { font-size:12px; }
 app-whatsapp-flow-builder .validation-box,app-whatsapp-flow-builder .save-error,app-whatsapp-flow-builder .save-notice { font-size:13px; line-height:1.5; }
 @media(max-width:760px) {
