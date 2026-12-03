@@ -301,3 +301,39 @@ app-agent-conversation-page .flow-response dl { display: grid; gap: 6px; margin:
 app-agent-conversation-page .flow-response dl > div { display: grid; gap: 2px; }
 app-agent-conversation-page .flow-response dt { color: #84938a; font-size: 8px; text-transform: capitalize; }
 app-agent-conversation-page .flow-response dd { overflow-wrap: anywhere; margin: 0; color: inherit; font-size: 9px; }
+
+/* WhatsApp Flows: make the path from design to sending explicit and scannable. */
+app-admin-whatsapp-page .wa-flow-steps { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; }
+app-admin-whatsapp-page .wa-flow-steps article { display:flex; align-items:flex-start; gap:11px; min-width:0; padding:15px; border:1px solid #e2eae4; border-radius:12px; background:linear-gradient(145deg,#fff,#f6faf6); }
+app-admin-whatsapp-page .wa-flow-steps article>b { display:grid; width:28px; height:28px; flex:none; place-items:center; border-radius:50%; color:#fff; background:#17664d; font-size:13px; }
+app-admin-whatsapp-page .wa-flow-steps article>span { display:grid; gap:5px; }
+app-admin-whatsapp-page .wa-flow-steps strong { color:#28483a; font-size:14px; }
+app-admin-whatsapp-page .wa-flow-steps small { color:#687970; font-size:12px; line-height:1.5; }
+app-admin-whatsapp-page .wa-flows-card .wa-flow-note { border-radius:10px; }
+app-admin-whatsapp-page .wa-flows-card .wa-flow-note p { max-width:1000px; }
+app-admin-whatsapp-page .wa-meta-list article { margin-top:8px; padding:15px; border:1px solid #e4ebe5; border-radius:11px; background:#fbfdfb; }
+app-admin-whatsapp-page .wa-meta-list article>b { color:#293f34; font-size:15px; }
+app-admin-whatsapp-page .wa-meta-list article>span { color:#687970; font-variant-numeric:tabular-nums; }
+app-admin-whatsapp-page .wa-meta-list article>small { line-height:1.5; }
+app-whatsapp-flow-builder .builder { gap:17px; padding:20px; border:1px solid #e2eae4; border-radius:14px; background:#fff; box-shadow:0 5px 20px #193d2b0a; }
+app-whatsapp-flow-builder .builder-head h3 { color:#243a31; font-size:21px; }
+app-whatsapp-flow-builder .builder-head p { color:#66776e; font-size:13px; line-height:1.55; }
+app-whatsapp-flow-builder .builder-steps { gap:22px; padding:12px 15px; font-size:12px; }
+app-whatsapp-flow-builder .ai-assistant { border-radius:11px; }
+app-whatsapp-flow-builder .ai-assistant summary { min-height:52px; }
+app-whatsapp-flow-builder .ai-assistant summary strong { font-size:14px; }
+app-whatsapp-flow-builder .builder-meta label,app-whatsapp-flow-builder .builder-label,app-whatsapp-flow-builder .screen-editor-foot label { color:#40574a; font-size:12px; }
+app-whatsapp-flow-builder .builder-meta :is(input,select),app-whatsapp-flow-builder .builder-label input,app-whatsapp-flow-builder .field-grid :is(input,select),app-whatsapp-flow-builder .screen-editor-foot input,app-whatsapp-flow-builder .field-editor textarea { min-height:40px; border-radius:8px; font-size:13px; }
+app-whatsapp-flow-builder .field-editor { padding:13px; border-radius:10px; }
+app-whatsapp-flow-builder .field-editor header strong,app-whatsapp-flow-builder .screen-editor-head h4 { font-size:13px; }
+app-whatsapp-flow-builder .field-grid label,app-whatsapp-flow-builder .options-label { color:#40574a; font-size:12px; }
+app-whatsapp-flow-builder .field-flags label { font-size:12px; }
+app-whatsapp-flow-builder .validation-box,app-whatsapp-flow-builder .save-error,app-whatsapp-flow-builder .save-notice { font-size:13px; line-height:1.5; }
+@media(max-width:760px) {
+  app-admin-whatsapp-page .wa-flow-steps { grid-template-columns:1fr; }
+  app-whatsapp-flow-builder .builder { padding:14px; }
+  app-whatsapp-flow-builder .builder-steps { justify-content:space-between; gap:7px; font-size:10px; }
+}
+@media(prefers-reduced-motion:reduce) {
+  app-whatsapp-flow-builder *,app-admin-whatsapp-page .wa-flow-steps * { scroll-behavior:auto!important; transition:none!important; }
+}

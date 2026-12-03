@@ -86,7 +86,9 @@ export class WhatsAppCloudOperationsService {
 
     static async createFlow(workspaceId: string, input: { name: string; categories: string[]; flowJson?: Record<string, unknown>; publish?: boolean }) {
         const body: Record<string, unknown> = { name: input.name, categories: input.categories };
-        if (input.flowJson) body.flow_json = input.flowJson;
+        // Meta's Graph API defines `flow_json` as a string parameter, even
+        // when the request itself uses a JSON body.
+        if (input.flowJson) body.flow_json = JSON.stringify(input.flowJson);
         if (input.publish) body.publish = true;
         return this.accountGraphRequest(workspaceId, "POST", `${await this.requireAccountId(workspaceId)}/flows`, body);
     }

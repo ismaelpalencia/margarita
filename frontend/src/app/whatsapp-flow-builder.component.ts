@@ -28,7 +28,7 @@ const FIELD_TYPE_LABELS: Record<FlowFieldType, string> = {
 
 function sampleScreens(): BuilderScreen[] {
   return [{
-    id: 'SCREEN_1', title: 'Cuéntanos qué necesitas', buttonLabel: 'Enviar solicitud',
+    id: 'SCREEN_1', title: 'Tu solicitud', buttonLabel: 'Enviar solicitud',
     fields: [
       { id: 'field_1', key: 'name', label: 'Nombre', type: 'text', required: true, sensitive: false, options: [] },
       { id: 'field_2', key: 'phone', label: 'Teléfono', type: 'phone', required: true, sensitive: false, options: [] },
