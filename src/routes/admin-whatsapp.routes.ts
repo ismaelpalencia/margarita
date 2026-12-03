@@ -19,6 +19,7 @@ router.post("/numbers/:numberId/test", AdminWhatsAppController.testConnection);
 router.get("/account-health", WhatsAppCloudOperationsController.accountHealth);
 router.get("/analytics", WhatsAppCloudOperationsController.accountAnalytics);
 router.get("/flows", WhatsAppCloudOperationsController.flows);
+router.post("/flows/assist", WhatsAppCloudOperationsController.assistFlow);
 router.post("/flows", WhatsAppCloudOperationsController.flows);
 router.post("/flows/:flowId/publish", WhatsAppCloudOperationsController.publishFlow);
 router.get("/catalogs", WhatsAppCloudOperationsController.catalogs);

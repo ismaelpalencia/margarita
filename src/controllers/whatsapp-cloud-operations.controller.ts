@@ -7,6 +7,7 @@ import { getRequiredParam } from "../utils/request";
 import { deleteStoredMedia } from "../services/media-storage.service";
 import { describeMetaError } from "../utils/meta-error";
 import { blindIndex } from "../utils/crypto";
+import { WhatsAppFlowAssistantError, WhatsAppFlowAssistantService } from "../services/ai/whatsapp-flow-assistant.service";
 
 function operationErrorMessage(error: unknown): string {
     if (axios.isAxiosError(error) && error.response?.data) {
@@ -31,6 +32,19 @@ async function authorizedConversation(req: Request) {
 }
 
 export class WhatsAppCloudOperationsController {
+    static async assistFlow(req: Request, res: Response) {
+        try {
+            const suggestion = await WhatsAppFlowAssistantService.generate({
+                workspaceId: req.user!.workspaceId,
+                description: typeof req.body?.description === "string" ? req.body.description : ""
+            });
+            return res.json(suggestion);
+        } catch (error) {
+            if (error instanceof WhatsAppFlowAssistantError) return res.status(400).json({ error: error.message });
+            return res.status(502).json({ error: "No se pudo generar la propuesta con IA. Intenta de nuevo." });
+        }
+    }
+
     static async flows(req: Request, res: Response) {
         try {
             if (req.method === "GET") return res.json(await WhatsAppCloudOperationsService.listFlows(req.user!.workspaceId));
