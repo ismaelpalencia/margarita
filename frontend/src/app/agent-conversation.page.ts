@@ -32,9 +32,9 @@ interface SharedContactCard {
 interface QuickReply {
   id: string;
   title: string;
-  type: 'TEXT' | 'BUTTONS' | 'LIST';
+  type: 'TEXT' | 'BUTTONS' | 'LIST' | 'FLOW';
   body: string;
-  interactiveData: { footer?: string; buttons?: string[]; buttonLabel?: string; sectionTitle?: string; rows?: Array<{ title: string; description?: string }> } | null;
+  interactiveData: { footer?: string; buttons?: string[]; buttonLabel?: string; sectionTitle?: string; rows?: Array<{ title: string; description?: string }>; flowId?: string; flowName?: string; cta?: string } | null;
 }
 
 interface AgentConversationDetail {
@@ -171,9 +171,9 @@ interface WhatsAppFlowOption { id: string; name: string; }
               <p class="composer-warning">Esta conversación está cerrada.</p>
             } @else if (model.hasOpenWindow) {
               @if (model.quickReplies.length > 0) {
-                <div class="quick-replies"><span>Respuestas rápidas</span>@for (reply of model.quickReplies; track reply.id) { @if (reply.type !== 'LIST' || model.interactiveListsEnabled) { <button type="button" (click)="useQuickReply(reply)">{{ reply.title }}@if (reply.type !== 'TEXT') { <small>{{ reply.type === 'BUTTONS' ? ' · botones' : ' · lista' }}</small> }</button> } }</div>
+                <div class="quick-replies"><span>Respuestas rápidas</span>@for (reply of model.quickReplies; track reply.id) { @if (reply.type !== 'LIST' || model.interactiveListsEnabled) { <button type="button" (click)="useQuickReply(reply)">{{ reply.title }}@if (reply.type !== 'TEXT') { <small>{{ reply.type === 'BUTTONS' ? ' · botones' : reply.type === 'LIST' ? ' · lista' : ' · Flow' }}</small> }</button> } }</div>
               }
-              @if (selectedQuickReply(); as selected) { @if (selected.type === 'BUTTONS') { <form [action]="interactiveUrl(model)" method="post" class="quick-reply-send"><strong>{{ selected.title }}</strong><p>{{ selected.body }}</p><div class="quick-reply-preview">@for (button of selected.interactiveData?.buttons || []; track $index) { <span>{{ button }}</span> }</div><input type="hidden" name="body" [value]="selected.body"><input type="hidden" name="footer" [value]="selected.interactiveData?.footer || ''">@for (button of selected.interactiveData?.buttons || []; track $index) { <input type="hidden" [name]="'button' + ($index + 1)" [value]="button"> }<button type="submit">Enviar botones</button><button type="button" class="quick-reply-cancel" (click)="selectedQuickReply.set(null)">Cancelar</button></form> } @else if (selected.type === 'LIST') { <form [action]="interactiveListUrl(model)" method="post" class="quick-reply-send"><strong>{{ selected.title }}</strong><p>{{ selected.body }}</p><div class="quick-reply-preview"><span>{{ selected.interactiveData?.buttonLabel }}</span><small>{{ selected.interactiveData?.rows?.length || 0 }} opciones</small></div><input type="hidden" name="body" [value]="selected.body"><input type="hidden" name="footer" [value]="selected.interactiveData?.footer || ''"><input type="hidden" name="buttonLabel" [value]="selected.interactiveData?.buttonLabel || ''"><input type="hidden" name="sectionTitle" [value]="selected.interactiveData?.sectionTitle || ''">@for (row of selected.interactiveData?.rows || []; track $index) { <input type="hidden" name="rowTitle" [value]="row.title"><input type="hidden" name="rowDescription" [value]="row.description || ''"> }<button type="submit">Enviar lista</button><button type="button" class="quick-reply-cancel" (click)="selectedQuickReply.set(null)">Cancelar</button></form> } }
+              @if (selectedQuickReply(); as selected) { @if (selected.type === 'BUTTONS') { <form [action]="interactiveUrl(model)" method="post" class="quick-reply-send"><strong>{{ selected.title }}</strong><p>{{ selected.body }}</p><div class="quick-reply-preview">@for (button of selected.interactiveData?.buttons || []; track $index) { <span>{{ button }}</span> }</div><input type="hidden" name="body" [value]="selected.body"><input type="hidden" name="footer" [value]="selected.interactiveData?.footer || ''">@for (button of selected.interactiveData?.buttons || []; track $index) { <input type="hidden" [name]="'button' + ($index + 1)" [value]="button"> }<button type="submit">Enviar botones</button><button type="button" class="quick-reply-cancel" (click)="selectedQuickReply.set(null)">Cancelar</button></form> } @else if (selected.type === 'LIST') { <form [action]="interactiveListUrl(model)" method="post" class="quick-reply-send"><strong>{{ selected.title }}</strong><p>{{ selected.body }}</p><div class="quick-reply-preview"><span>{{ selected.interactiveData?.buttonLabel }}</span><small>{{ selected.interactiveData?.rows?.length || 0 }} opciones</small></div><input type="hidden" name="body" [value]="selected.body"><input type="hidden" name="footer" [value]="selected.interactiveData?.footer || ''"><input type="hidden" name="buttonLabel" [value]="selected.interactiveData?.buttonLabel || ''"><input type="hidden" name="sectionTitle" [value]="selected.interactiveData?.sectionTitle || ''">@for (row of selected.interactiveData?.rows || []; track $index) { <input type="hidden" name="rowTitle" [value]="row.title"><input type="hidden" name="rowDescription" [value]="row.description || ''"> }<button type="submit">Enviar lista</button><button type="button" class="quick-reply-cancel" (click)="selectedQuickReply.set(null)">Cancelar</button></form> } @else if (selected.type === 'FLOW') { <form class="quick-reply-send" (submit)="sendQuickReplyFlow($event, selected, model)"><strong>{{ selected.title }}</strong><p>{{ selected.body }}</p><div class="quick-reply-preview"><span>WhatsApp Flow · {{ selected.interactiveData?.flowName || 'referencia guardada' }}</span><small>Botón: {{ selected.interactiveData?.cta || 'Continuar' }}</small></div>@if (quickReplyFlowError()) { <p class="flow-notice" role="alert">{{ quickReplyFlowError() }}</p> }<button type="submit" [disabled]="sendingQuickReplyFlow()">{{ sendingQuickReplyFlow() ? 'Enviando Flow…' : 'Enviar Flow' }}</button><button type="button" class="quick-reply-cancel" [disabled]="sendingQuickReplyFlow()" (click)="selectedQuickReply.set(null)">Cancelar</button></form> } }
               <form [action]="messageUrl(model)" method="post" class="send-form">
                 <textarea name="body" required maxlength="4000" rows="3" [value]="draft()" (input)="setDraft($event)" placeholder="Escribe un mensaje" aria-label="Mensaje para el contacto"></textarea>
                 <button type="submit">Enviar mensaje</button>
@@ -285,6 +285,8 @@ export class AgentConversationPage implements OnDestroy {
   protected readonly callHistoryLoading = signal(false);
   protected readonly callHistoryError = signal('');
   protected readonly selectedQuickReply = signal<QuickReply | null>(null);
+  protected readonly sendingQuickReplyFlow = signal(false);
+  protected readonly quickReplyFlowError = signal('');
   protected readonly whatsappFlows = signal<WhatsAppFlowOption[]>([]);
   protected readonly selectedWhatsAppFlowId = signal('');
   protected readonly flowComposerOpen = signal(false);
@@ -391,9 +393,31 @@ export class AgentConversationPage implements OnDestroy {
 
   protected useQuickReply(reply: QuickReply): void {
     if (reply.type === 'TEXT') { this.draft.set(reply.body); this.selectedQuickReply.set(null); return; }
+    if (reply.type === 'FLOW' && (!reply.interactiveData?.flowId || !reply.interactiveData.cta)) { this.operationNotice.set('Esta respuesta rápida no tiene una referencia válida a un Flow. Pide a administración que la revise.'); return; }
     if (reply.type === 'LIST' && this.data() && !this.data()?.interactiveListsEnabled) { this.operationNotice.set('Las listas interactivas están desactivadas para este espacio.'); return; }
     this.operationNotice.set('');
+    this.quickReplyFlowError.set('');
     this.selectedQuickReply.set(reply);
+  }
+  protected async sendQuickReplyFlow(event: Event, reply: QuickReply, model: AgentConversationDetail): Promise<void> {
+    event.preventDefault();
+    const data = reply.interactiveData;
+    if (reply.type !== 'FLOW' || !data?.flowId || !data.cta) { this.quickReplyFlowError.set('La respuesta rápida no tiene un Flow válido.'); return; }
+    this.sendingQuickReplyFlow.set(true);
+    this.quickReplyFlowError.set('');
+    try {
+      const response = await fetch(`${this.routeBase()}/${encodeURIComponent(model.conversation.id)}/messages/whatsapp-flow`, {
+        method: 'POST', credentials: 'same-origin',
+        headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+        body: JSON.stringify({ flowId: data.flowId, body: reply.body, cta: data.cta, footer: data.footer || '' })
+      });
+      const result = await response.json() as { error?: string };
+      if (!response.ok) throw new Error(result.error || 'No se pudo enviar el WhatsApp Flow.');
+      this.selectedQuickReply.set(null);
+      this.operationNotice.set('Respuesta rápida con Flow enviada.');
+      await this.load(false);
+    } catch (reason) { this.quickReplyFlowError.set(reason instanceof Error ? reason.message : 'No se pudo enviar el WhatsApp Flow.'); }
+    finally { this.sendingQuickReplyFlow.set(false); }
   }
   protected async toggleWhatsAppFlows(model: AgentConversationDetail): Promise<void> {
     if (this.flowComposerOpen()) { this.flowComposerOpen.set(false); return; }

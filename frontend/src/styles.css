@@ -233,6 +233,8 @@ html[data-theme="dark"] * { scrollbar-color: #53645a #18211c; }
 .quick-reply-preview { display: flex; gap: 5px; margin: 7px 0; }
 .quick-reply-preview span { padding: 4px 7px; border: 1px solid #d8e6dc; border-radius: 6px; background: #fff; }
 .quick-reply-send button { margin: 4px 5px 0 0; padding: 6px 9px; border: 0; border-radius: 7px; color: #fff; background: #2f725b; cursor: pointer; }
+.quick-reply-send button:disabled { opacity:.6; cursor:wait; }
+.quick-reply-send .flow-notice { margin:7px 0; padding:8px 10px; border-radius:7px; color:#8d4037; background:#fff0ed; font-size:12px; line-height:1.45; }
 .quick-reply-send .quick-reply-cancel { border: 1px solid #dfe7e1; color: #5d6d63; background: #fff; }
 html[data-theme="dark"] .quick-reply-send { border-color: var(--surface-border); background: var(--surface-raised); }
 html[data-theme="dark"] .quick-reply-preview span { border-color: var(--surface-border); color: var(--text-primary); background: var(--surface-card); }

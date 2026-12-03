@@ -25,6 +25,7 @@ export class ConversationBulkQuickReplyController {
         const replies = await QuickReplyService.listActive(req.user!.workspaceId);
         return res.json({
             quickReplies: replies
+                .filter((reply) => reply.type !== "FLOW")
                 .filter((reply) => reply.type !== "LIST" || Boolean(res.locals.interactiveListsEnabled))
                 .map(({ id, title, type, body }) => ({ id, title, type, body }))
         });
@@ -40,6 +41,9 @@ export class ConversationBulkQuickReplyController {
         if (!reply) return res.status(400).json({ error: "La respuesta rápida ya no está activa o no pertenece a este espacio." });
         if (reply.type === "LIST" && !res.locals.interactiveListsEnabled) {
             return res.status(400).json({ error: "Las listas interactivas están apagadas para este espacio." });
+        }
+        if (reply.type === "FLOW") {
+            return res.status(400).json({ error: "Los WhatsApp Flows no se pueden enviar como acción masiva." });
         }
 
         const data = objectValue(reply.interactiveData);

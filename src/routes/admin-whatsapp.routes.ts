@@ -18,6 +18,7 @@ router.post("/numbers/:numberId/guided-flows", AdminWhatsAppController.toggleNum
 router.post("/numbers/:numberId/test", AdminWhatsAppController.testConnection);
 router.get("/account-health", WhatsAppCloudOperationsController.accountHealth);
 router.get("/analytics", WhatsAppCloudOperationsController.accountAnalytics);
+router.get("/flows/published", WhatsAppCloudOperationsController.publishedFlows);
 router.get("/flows", WhatsAppCloudOperationsController.flows);
 router.post("/flows/assist", WhatsAppCloudOperationsController.assistFlow);
 router.post("/flows", WhatsAppCloudOperationsController.flows);

@@ -6,9 +6,11 @@ import {
     UpdateQuickReplyInput
 } from "../validations/quick-reply.validation";
 import { LogService } from "./log.service";
+import { WhatsAppCloudOperationsService } from "./whatsapp-cloud-operations.service";
 
 function quickReplyContent(input: CreateQuickReplyInput | UpdateQuickReplyInput) {
     if (input.type === "TEXT") return { type: input.type, body: input.body, interactiveData: Prisma.DbNull };
+    if (input.type === "FLOW") return { type: input.type, body: input.body, interactiveData: Prisma.DbNull };
     if (input.type === "BUTTONS") {
         return { type: input.type, body: input.body, interactiveData: { footer: input.footer, buttons: input.buttons } as Prisma.InputJsonValue };
     }
@@ -20,6 +22,23 @@ function quickReplyContent(input: CreateQuickReplyInput | UpdateQuickReplyInput)
             buttonLabel: input.buttonLabel,
             sectionTitle: input.sectionTitle,
             rows: input.rows
+        } as Prisma.InputJsonValue
+    };
+}
+
+async function contentFor(workspaceId: string, input: CreateQuickReplyInput | UpdateQuickReplyInput) {
+    if (input.type !== "FLOW") return quickReplyContent(input);
+    const flow = (await WhatsAppCloudOperationsService.listPublishedFlows(workspaceId))
+        .find(({ id }) => id === input.flowId);
+    if (!flow) throw new Error("El WhatsApp Flow ya no está publicado o no pertenece a esta cuenta.");
+    return {
+        type: input.type,
+        body: input.body,
+        interactiveData: {
+            flowId: flow.id,
+            flowName: flow.name,
+            cta: input.cta,
+            footer: input.footer
         } as Prisma.InputJsonValue
     };
 }
@@ -79,6 +98,7 @@ export class QuickReplyService {
         userId: string,
         input: CreateQuickReplyInput
     ) {
+        const content = await contentFor(workspaceId, input);
         const existing = await prisma.quickReply.findUnique({
             where: {
                 workspaceId_title: {
@@ -95,7 +115,8 @@ export class QuickReplyService {
                     id: existing.id
                 },
                 data: {
-                    ...quickReplyContent(input),
+                    title: input.title,
+                    ...content,
                     isActive: true
                 }
             });
@@ -105,7 +126,7 @@ export class QuickReplyService {
             data: {
                 workspaceId,
                 title: input.title,
-                ...quickReplyContent(input),
+                ...content,
                 createdById: userId,
                 isActive: true
             }
@@ -132,6 +153,7 @@ export class QuickReplyService {
         input: UpdateQuickReplyInput
     ) {
         await this.getById(workspaceId, quickReplyId);
+        const content = await contentFor(workspaceId, input);
 
         const clash = await prisma.quickReply.findUnique({
             where: {
@@ -152,7 +174,7 @@ export class QuickReplyService {
             },
             data: {
                 title: input.title,
-                ...quickReplyContent(input)
+                ...content
             }
         });
     }

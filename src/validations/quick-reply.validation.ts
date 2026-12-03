@@ -26,7 +26,16 @@ const listReplySchema = z.object({
     if (new Set(ids).size !== ids.length) context.addIssue({ code: "custom", path: ["rows"], message: "Dos opciones generan el mismo identificador; cambia sus textos." });
 });
 
-export const createQuickReplySchema = z.union([textReplySchema, buttonsReplySchema, listReplySchema]);
+const flowReplySchema = z.object({
+    type: z.literal("FLOW"),
+    title: titleField,
+    body: interactiveBody,
+    flowId: z.string().trim().regex(/^\d{1,40}$/, "Selecciona un WhatsApp Flow publicado."),
+    cta: z.string().trim().min(1, "Escribe el texto del botón del Flow.").max(30, "El botón del Flow no puede pasar de 30 caracteres."),
+    footer: footerField
+});
+
+export const createQuickReplySchema = z.union([textReplySchema, buttonsReplySchema, listReplySchema, flowReplySchema]);
 export const updateQuickReplySchema = createQuickReplySchema;
 
 export type CreateQuickReplyInput = z.infer<typeof createQuickReplySchema>;

@@ -336,7 +336,7 @@
                             </summary>
 
                             <div class="mt-2 flex flex-wrap gap-2">
-                                <% quickReplies.forEach((quickReply) => { %>
+                                <% quickReplies.filter((quickReply) => quickReply.type !== "FLOW").forEach((quickReply) => { %>
                                     <button
                                         type="button"
                                         data-quick-reply="<%= quickReply.body %>"

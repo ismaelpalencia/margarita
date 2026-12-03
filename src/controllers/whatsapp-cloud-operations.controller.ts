@@ -58,6 +58,11 @@ export class WhatsAppCloudOperationsController {
         } catch (error) { return res.status(502).json({ error: operationErrorMessage(error) }); }
     }
 
+    static async publishedFlows(req: Request, res: Response) {
+        try { return res.json({ flows: await WhatsAppCloudOperationsService.listPublishedFlows(req.user!.workspaceId) }); }
+        catch (error) { return res.status(502).json({ error: operationErrorMessage(error) }); }
+    }
+
     static async publishFlow(req: Request, res: Response) {
         const flowId = getRequiredParam(req, "flowId");
         if (!/^[0-9]+$/.test(flowId)) return res.status(400).json({ error: "El identificador del Flow no es válido." });
