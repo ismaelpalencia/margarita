@@ -12,6 +12,7 @@ import { ConversationTagController } from "../controllers/conversation-tag.contr
 import { ConversationBulkTagController } from "../controllers/conversation-bulk-tag.controller";
 import { ConversationBulkActionController } from "../controllers/conversation-bulk-action.controller";
 import { ConversationBulkQuickReplyController } from "../controllers/conversation-bulk-quick-reply.controller";
+import { ConversationWhatsAppFlowController } from "../controllers/conversation-whatsapp-flow.controller";
 
 const router = Router();
 
@@ -48,6 +49,8 @@ router.post("/:id/reactions", WhatsAppCloudOperationsController.react);
 /** Botones dentro de la ventana de 24 horas. */
 router.post("/:id/messages/interactive", AdminConversationsController.sendInteractiveMessage);
 router.post("/:id/messages/interactive-list", AdminConversationsController.sendInteractiveList);
+router.get("/:id/whatsapp-flows", ConversationWhatsAppFlowController.list);
+router.post("/:id/messages/whatsapp-flow", ConversationWhatsAppFlowController.send);
 router.post("/:id/feedback", AdminConversationsController.recordFeedback);
 router.post("/:id/claim", AdminConversationsController.claim);
 router.post(

@@ -120,6 +120,11 @@ export type MetaWebhookMessage = {
      */
     interactive?: {
         type?: string;
+        nfm_reply?: {
+            name?: string;
+            response_json?: string | Record<string, unknown>;
+            body?: string;
+        };
         button_reply?: {
             id?: string;
             title?: string;

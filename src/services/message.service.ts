@@ -57,6 +57,7 @@ import {
     NumberCredentials,
     WhatsAppNumberService
 } from "./whatsapp-number.service";
+import { WhatsAppCloudOperationsService } from "./whatsapp-cloud-operations.service";
 import {
     buildMediaRelativePath,
     extensionFromMime,
@@ -1350,6 +1351,104 @@ export class MessageService {
             );
 
             throw new Error("No se pudo enviar la respuesta del flujo a Meta.");
+        }
+    }
+
+    static async sendWhatsAppFlowMessage(params: {
+        workspaceId: string;
+        conversationId: string;
+        userId: string;
+        role: UserRole;
+        input: { flowId: string; body: string; cta: string; footer?: string };
+    }) {
+        const conversation = await this.getConversationForSending(
+            params.workspaceId,
+            params.conversationId,
+            params.userId,
+            params.role
+        );
+        await SendPolicyService.assertCanSendManually({
+            userId: params.userId,
+            role: params.role,
+            contact: conversation.contact
+        });
+        if (conversation.whatsappBlockedAt) throw new Error("Este contacto está bloqueado para mensajes de WhatsApp.");
+        if (!isConversationWindowOpen(conversation.lastIncomingMessageAt)) {
+            throw new Error("La ventana de 24 horas está cerrada. Usa una plantilla aprobada.");
+        }
+
+        const [credentials, publishedFlows] = await Promise.all([
+            this.getSendingCredentials(conversation),
+            WhatsAppCloudOperationsService.listPublishedFlows(params.workspaceId)
+        ]);
+        const flow = publishedFlows.find(({ id }) => id === params.input.flowId);
+        if (!flow) throw new Error("El Flow ya no está publicado o no pertenece a esta cuenta de WhatsApp.");
+
+        const body = params.input.body.trim();
+        const cta = params.input.cta.trim();
+        const footer = params.input.footer?.trim();
+        if (!body || !cta) throw new Error("Completa el texto del mensaje y el botón.");
+        const payload = {
+            messaging_product: "whatsapp",
+            recipient_type: "individual",
+            to: conversation.contact.phone,
+            type: "interactive",
+            interactive: {
+                type: "flow",
+                ...(footer ? { footer: { text: footer } } : {}),
+                body: { text: body },
+                action: {
+                    name: "flow",
+                    parameters: {
+                        flow_message_version: "3",
+                        flow_id: flow.id,
+                        flow_cta: cta
+                    }
+                }
+            }
+        };
+        const localMessage = await prisma.message.create({
+            data: {
+                workspaceId: params.workspaceId,
+                conversationId: conversation.id,
+                sentByUserId: params.userId,
+                direction: MessageDirection.OUT,
+                type: MessageType.INTERACTIVE,
+                status: MessageStatus.SENDING,
+                source: MessageSource.MANUAL,
+                body,
+                interactiveType: "flow",
+                metaPayload: toPrismaJson({ flowId: flow.id, flowName: flow.name, payload })
+            }
+        });
+
+        try {
+            const response = await axios.post(
+                `${appConfig.graphBaseUrl}/${credentials.apiVersion}/${credentials.phoneNumberId}/messages`,
+                payload,
+                { params: { access_token: credentials.accessToken }, timeout: 15000 }
+            );
+            const wamid = Array.isArray(response.data?.messages) && response.data.messages[0]?.id
+                ? String(response.data.messages[0].id)
+                : null;
+            const sentMessage = await prisma.message.update({
+                where: { id: localMessage.id },
+                data: { status: MessageStatus.SENT, wamid, metaResponse: response.data }
+            });
+            await this.touchConversationAfterOutgoingMessage(conversation.id, sentMessage.createdAt, conversation.assignedUserId);
+            this.emitOutgoingMessage(params.workspaceId, conversation, sentMessage);
+            return sentMessage;
+        } catch (error) {
+            const errorPayload = axios.isAxiosError(error)
+                ? { status: error.response?.status, data: error.response?.data, message: error.message }
+                : { message: error instanceof Error ? error.message : "Error desconocido" };
+            const failedMessage = await prisma.message.update({
+                where: { id: localMessage.id },
+                data: { status: MessageStatus.FAILED, metaResponse: errorPayload }
+            });
+            await this.touchConversationAfterOutgoingMessage(conversation.id, failedMessage.createdAt, conversation.assignedUserId);
+            this.emitOutgoingMessage(params.workspaceId, conversation, failedMessage);
+            throw new Error("No se pudo enviar el Flow a Meta.");
         }
     }
 

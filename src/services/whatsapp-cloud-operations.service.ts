@@ -6,6 +6,7 @@ import { WhatsAppNumberService } from "./whatsapp-number.service";
 
 const PROFILE_FIELDS = ["about", "address", "description", "email", "profile_picture_url", "websites", "vertical"] as const;
 export type WhatsAppProfile = Partial<Record<(typeof PROFILE_FIELDS)[number], string | string[]>>;
+export type PublishedWhatsAppFlow = { id: string; name: string };
 
 function numberValue(value: unknown): number {
     const parsed = typeof value === "number" ? value : Number(value);
@@ -62,7 +63,19 @@ export class WhatsAppCloudOperationsService {
     }
 
     static async listFlows(workspaceId: string) {
-        return this.accountGraphRequest<{ data?: unknown[] }>(workspaceId, "GET", `${await this.requireAccountId(workspaceId)}/flows`, undefined, { fields: "id,name,categories,status,health_status,validation_errors,updated_time" });
+        return this.accountGraphRequest<{ data?: unknown[] }>(workspaceId, "GET", `${await this.requireAccountId(workspaceId)}/flows`, undefined, { fields: "id,name,categories,status,health_status,validation_errors,endpoint_uri,updated_time" });
+    }
+
+    static async listPublishedFlows(workspaceId: string): Promise<PublishedWhatsAppFlow[]> {
+        const result = await this.listFlows(workspaceId);
+        return (result.data ?? []).flatMap((value) => {
+            if (!value || typeof value !== "object") return [];
+            const flow = value as Record<string, unknown>;
+            if (flow.status !== "PUBLISHED" || typeof flow.id !== "string" || typeof flow.name !== "string") return [];
+            // Este producto aún no hospeda endpoints de intercambio de datos de Flows.
+            if (typeof flow.endpoint_uri === "string" && flow.endpoint_uri.length > 0) return [];
+            return [{ id: flow.id, name: flow.name }];
+        });
     }
 
     private static async requireAccountId(workspaceId: string): Promise<string> {

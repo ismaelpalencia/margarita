@@ -37,6 +37,7 @@ import {
 } from "../utils/date";
 import { describeMetaError } from "../utils/meta-error";
 import { WhatsAppCloudOperationsService } from "../services/whatsapp-cloud-operations.service";
+import { formatWhatsAppFlowResponse } from "../utils/whatsapp-flow-response";
 
 export class AdminConversationsController {
     static async detailData(req: Request, res: Response) {
@@ -104,6 +105,8 @@ export class AdminConversationsController {
                     aiSuggestionId: message.aiSuggestionId,
                     replyTitle: message.replyTitle,
                     replyId: message.replyId,
+                    interactiveType: message.interactiveType,
+                    flowResponse: formatWhatsAppFlowResponse(message.metaPayload),
                     createdAt: message.createdAt,
                     deletedAt: message.deletedAt,
                     errorText: describeMetaError(message.metaResponse)

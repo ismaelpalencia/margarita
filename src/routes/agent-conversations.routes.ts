@@ -12,6 +12,7 @@ import { ConversationTagController } from "../controllers/conversation-tag.contr
 import { ConversationBulkTagController } from "../controllers/conversation-bulk-tag.controller";
 import { ConversationBulkActionController } from "../controllers/conversation-bulk-action.controller";
 import { ConversationBulkQuickReplyController } from "../controllers/conversation-bulk-quick-reply.controller";
+import { ConversationWhatsAppFlowController } from "../controllers/conversation-whatsapp-flow.controller";
 
 const router = Router();
 
@@ -45,6 +46,8 @@ router.post("/:id/block", WhatsAppCloudOperationsController.setConversationBlock
 router.post("/:id/reactions", WhatsAppCloudOperationsController.react);
 router.post("/:id/messages/interactive", AgentConversationsController.sendInteractiveMessage);
 router.post("/:id/messages/interactive-list", AgentConversationsController.sendInteractiveList);
+router.get("/:id/whatsapp-flows", ConversationWhatsAppFlowController.list);
+router.post("/:id/messages/whatsapp-flow", ConversationWhatsAppFlowController.send);
 router.post("/:id/feedback", AgentConversationsController.recordFeedback);
 router.post("/:id/claim", AgentConversationsController.claim);
 router.post(

@@ -17,6 +17,8 @@ interface ConversationMessage {
   aiSuggestionId: string | null;
   replyTitle: string | null;
   replyId: string | null;
+  interactiveType: string | null;
+  flowResponse: Array<{ label: string; value: string }>;
   createdAt: string;
   errorText: string | null;
   deletedAt?: string | null;
@@ -80,6 +82,7 @@ interface AdvancedConversationData {
 }
 
 interface CallHistoryItem { id: string; direction: 'INBOUND' | 'OUTBOUND'; status: string; startedAt: string; durationSeconds: number | null; error: string | null; }
+interface WhatsAppFlowOption { id: string; name: string; }
 
 @Component({
   selector: 'app-agent-conversation-page',
@@ -127,6 +130,7 @@ interface CallHistoryItem { id: string; direction: 'INBOUND' | 'OUTBOUND'; statu
                   @if (message.deletedAt) { <small class="message-label">ELIMINADO</small> }
                   @if (message.isInternalNote) { <small class="message-label">NOTA INTERNA · SOLO EL EQUIPO</small> }
                   @if (message.source === 'AUTOMATIC' && message.aiSuggestionId) { <small class="message-label">RESPUESTA AUTOMÁTICA DE IA</small> }
+                  @if (message.interactiveType === 'flow') { <small class="message-label">WHATSAPP FLOW</small> }
                   @if (message.type === 'CONTACT') {
                     <section class="detail-card shared-contact-card" aria-label="Contacto compartido">
                       <small class="contact-share-label">CONTACTO COMPARTIDO</small>
@@ -150,6 +154,8 @@ interface CallHistoryItem { id: string; direction: 'INBOUND' | 'OUTBOUND'; statu
                   @if (message.type !== 'CONTACT' && message.body && !(message.mediaId && isPlaceholder(message.body))) { <p>{{ message.body }}</p> }
                   @if (message.type !== 'CONTACT' && !message.body && !message.mediaId) { <p>[{{ message.type }}]</p> }
                   @if (message.replyTitle || message.replyId) { <small class="reply-label">Respuesta: {{ message.replyTitle || message.replyId }}</small> }
+                  @if (message.interactiveType === 'nfm_reply') { <small class="message-label">RESPUESTA DE WHATSAPP FLOW</small> }
+                  @if (message.flowResponse.length) { <details class="flow-response"><summary>Ver respuestas del formulario</summary><dl>@for (field of message.flowResponse; track field.label) { <div><dt>{{ field.label }}</dt><dd>{{ field.value }}</dd></div> }</dl></details> }
                   <footer><span>{{ dateLabel(message.createdAt, model.timezone) }}</span>@if (message.direction === 'OUT' && !message.isInternalNote) { <span [title]="message.status">{{ tick(message.status) }}</span> }@if (message.deletedAt && isAdmin) { <form [action]="restoreUrl(model, message)" method="post"><button type="submit" aria-label="Restaurar mensaje" title="Restaurar mensaje">↶</button></form> }@else if (!message.deletedAt) { <form [action]="deleteUrl(model, message)" method="post"><button type="submit" aria-label="Eliminar mensaje" title="Eliminar mensaje">×</button></form> }</footer>
                   @if (message.direction === 'IN' && !message.isInternalNote && !message.deletedAt && message.wamid) { <div class="message-reactions" aria-label="Reaccionar al mensaje">@for (emoji of reactionChoices; track emoji) { <button type="button" [attr.aria-label]="emoji ? 'Reaccionar ' + emoji : 'Quitar reacción'" [title]="emoji ? 'Reaccionar ' + emoji : 'Quitar reacción'" (click)="react(model, message, emoji)">{{ emoji || '×' }}</button> }</div> }
                   @if (message.errorText) { <small class="message-error">{{ message.errorText }}</small> }
@@ -208,6 +214,9 @@ interface CallHistoryItem { id: string; direction: 'INBOUND' | 'OUTBOUND'; statu
             @if (advanced(); as tools) { @if (model.hasOpenWindow && model.conversation.status === 'OPEN' && !model.conversation.contact.optOutAt) {
               <details class="detail-card interactive-tools"><summary>Mensajes interactivos</summary><form [action]="interactiveUrl(model)" method="post" class="advanced-form"><strong>Enviar botones rápidos</strong><textarea name="body" required maxlength="1024" placeholder="Texto del mensaje"></textarea><input name="footer" maxlength="60" placeholder="Pie (opcional)"><input name="button1" maxlength="20" placeholder="Botón 1"><input name="button2" maxlength="20" placeholder="Botón 2 (opcional)"><input name="button3" maxlength="20" placeholder="Botón 3 (opcional)"><button type="submit">Enviar botones</button></form>
                 @if (tools.interactiveListsEnabled) { <form [action]="interactiveListUrl(model)" method="post" class="advanced-form"><strong>Enviar lista de opciones</strong><textarea name="body" required maxlength="1024" placeholder="Texto del mensaje"></textarea><input name="footer" maxlength="60" placeholder="Pie (opcional)"><input name="buttonLabel" required maxlength="20" placeholder="Botón que abre la lista"><input name="sectionTitle" maxlength="24" placeholder="Título de sección">@for (index of listRows; track index) { <input name="rowTitle" maxlength="24" [placeholder]="'Opción ' + (index + 1)"><input name="rowDescription" maxlength="72" placeholder="Descripción (opcional)"> }<button type="submit">Enviar lista</button></form> }
+                <section class="whatsapp-flow-tool"><button type="button" class="flow-toggle" (click)="toggleWhatsAppFlows(model)">{{ flowComposerOpen() ? 'Cerrar WhatsApp Flows' : 'Enviar WhatsApp Flow' }}</button>
+                  @if (flowComposerOpen()) { @if (flowNotice()) { <p class="flow-notice" role="alert">{{ flowNotice() }}</p> } @if (flowListLoading()) { <p role="status">Buscando Flows publicados…</p> } @else if (whatsappFlows().length) { <form class="advanced-form" (submit)="sendWhatsAppFlow($event, model)"><strong>Formulario interactivo de Meta</strong><select required [value]="selectedWhatsAppFlowId()" (change)="selectWhatsAppFlow($event)"><option value="">Selecciona un Flow publicado</option>@for (flow of whatsappFlows(); track flow.id) { <option [value]="flow.id">{{ flow.name }}</option> }</select><textarea required maxlength="1024" name="body" placeholder="Texto que verá el cliente"></textarea><input required maxlength="30" name="cta" value="Continuar" aria-label="Texto del botón del Flow"><input maxlength="60" name="footer" placeholder="Pie opcional"><button type="submit" [disabled]="sendingWhatsAppFlow()">{{ sendingWhatsAppFlow() ? 'Enviando…' : 'Enviar Flow' }}</button></form> } @else if (!flowNotice()) { <p>No hay WhatsApp Flows publicados y compatibles con el chat para esta cuenta.</p> } }
+                </section>
               </details>
             } }
                 </div>
@@ -276,6 +285,12 @@ export class AgentConversationPage implements OnDestroy {
   protected readonly callHistoryLoading = signal(false);
   protected readonly callHistoryError = signal('');
   protected readonly selectedQuickReply = signal<QuickReply | null>(null);
+  protected readonly whatsappFlows = signal<WhatsAppFlowOption[]>([]);
+  protected readonly selectedWhatsAppFlowId = signal('');
+  protected readonly flowComposerOpen = signal(false);
+  protected readonly flowListLoading = signal(false);
+  protected readonly sendingWhatsAppFlow = signal(false);
+  protected readonly flowNotice = signal('');
   protected readonly loading = signal(true);
   protected readonly draft = signal('');
   protected readonly advanced = signal<AdvancedConversationData | null>(null);
@@ -379,6 +394,56 @@ export class AgentConversationPage implements OnDestroy {
     if (reply.type === 'LIST' && this.data() && !this.data()?.interactiveListsEnabled) { this.operationNotice.set('Las listas interactivas están desactivadas para este espacio.'); return; }
     this.operationNotice.set('');
     this.selectedQuickReply.set(reply);
+  }
+  protected async toggleWhatsAppFlows(model: AgentConversationDetail): Promise<void> {
+    if (this.flowComposerOpen()) { this.flowComposerOpen.set(false); return; }
+    this.flowComposerOpen.set(true);
+    this.flowNotice.set('');
+    this.flowListLoading.set(true);
+    try {
+      const response = await fetch(`${this.routeBase()}/${encodeURIComponent(model.conversation.id)}/whatsapp-flows`, {
+        credentials: 'same-origin', headers: { Accept: 'application/json' },
+      });
+      const result = await response.json() as { flows?: WhatsAppFlowOption[]; error?: string };
+      if (!response.ok) throw new Error(result.error || 'No se pudieron consultar los WhatsApp Flows.');
+      this.whatsappFlows.set(result.flows || []);
+    } catch (reason) {
+      this.flowNotice.set(reason instanceof Error ? reason.message : 'No se pudieron consultar los WhatsApp Flows.');
+    } finally {
+      this.flowListLoading.set(false);
+    }
+  }
+  protected selectWhatsAppFlow(event: Event): void {
+    this.selectedWhatsAppFlowId.set((event.target as HTMLSelectElement).value);
+  }
+  protected async sendWhatsAppFlow(event: Event, model: AgentConversationDetail): Promise<void> {
+    event.preventDefault();
+    const form = event.currentTarget as HTMLFormElement;
+    const formData = new FormData(form);
+    this.sendingWhatsAppFlow.set(true);
+    this.flowNotice.set('');
+    try {
+      const response = await fetch(`${this.routeBase()}/${encodeURIComponent(model.conversation.id)}/messages/whatsapp-flow`, {
+        method: 'POST', credentials: 'same-origin',
+        headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          flowId: this.selectedWhatsAppFlowId(),
+          body: formData.get('body'),
+          cta: formData.get('cta'),
+          footer: formData.get('footer'),
+        }),
+      });
+      const result = await response.json() as { error?: string };
+      if (!response.ok) throw new Error(result.error || 'No se pudo enviar el WhatsApp Flow.');
+      this.flowComposerOpen.set(false);
+      this.selectedWhatsAppFlowId.set('');
+      this.operationNotice.set('WhatsApp Flow enviado.');
+      await this.load(false);
+    } catch (reason) {
+      this.flowNotice.set(reason instanceof Error ? reason.message : 'No se pudo enviar el WhatsApp Flow.');
+    } finally {
+      this.sendingWhatsAppFlow.set(false);
+    }
   }
   protected setDraft(event: Event): void {
     this.draft.set((event.target as HTMLTextAreaElement).value);

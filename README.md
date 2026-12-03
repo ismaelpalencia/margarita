@@ -23,7 +23,7 @@ Centraliza conversaciones que antes se atendían desde teléfonos o cuentas indi
 - Notificaciones en vivo y push separadas por usuario y rol: administradores reciben enlaces de administración; agentes, solo avisos de conversaciones asignadas y accesibles.
 - Bandejas de admin y agente con selección múltiple, filtro de ventana de 24 horas y envío de respuestas rápidas a las conversaciones elegibles; las que requieren plantilla se identifican y se omiten del envío libre.
 - Flujos guiados y módulos de IA configurables: conocimiento, sugerencias y respuestas automáticas con límites/handoff según configuración.
-- Administración de WhatsApp Flows de Meta: consulta, creación de borradores y publicación; catálogos y productos conectados.
+- Administración de WhatsApp Flows de Meta: consulta, creación y publicación; envío de Flows publicados compatibles desde conversaciones abiertas y recepción de sus respuestas estructuradas en el historial cifrado del mensaje.
 - Llamadas entrantes y salientes de WhatsApp cuando se configura el Call Service, Meta Calling y Cloudflare TURN. El audio viaja por WebRTC/SRTP entre navegador y Meta; TURN solo retransmite cuando hace falta.
 
 Las llamadas requieren que la PWA esté abierta, el agente disponible y la conversación accesible. No hay grabación ni transcripción.
@@ -31,7 +31,7 @@ Las llamadas requieren que la PWA esté abierta, el agente disponible y la conve
 ## Funciones en desarrollo y límites
 
 - **RAG:** no hay recuperación con embeddings/documentos implementada en esta versión. La referencia comercial de Pro está en desarrollo y no debe venderse como capacidad disponible hasta que se habilite y valide.
-- Los WhatsApp Flows administrados en Meta aún no se pueden enviar desde el chat de Margarita ni sus respuestas se guardan como campos estructurados del contacto. El panel de IA también tiene flujos guiados propios; no son el mismo producto.
+- Los WhatsApp Flows enviados desde el chat requieren conversación abierta y ventana de atención de 24 horas. Flows que necesitan un endpoint de intercambio de datos no son compatibles todavía; las respuestas recibidas se muestran en el mensaje y no se convierten automáticamente en campos del contacto o leads. Los flujos guiados del módulo de IA son una función distinta.
 - El envío masivo de respuestas rápidas aplica las mismas reglas existentes de permisos, contacto y ventana; fuera de las 24 horas se requiere una plantilla aprobada.
 - Las llamadas dependen de configuración externa, permisos Meta, micrófono, conectividad y servicio Calls. No se contestan con la PWA cerrada; no se graban ni transcriben.
 - Meta factura por separado mensajes y llamadas. Cloudflare TURN e IA pueden generar cargos por uso; no se promete consumo ilimitado.

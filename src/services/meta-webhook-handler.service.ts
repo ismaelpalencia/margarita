@@ -488,7 +488,7 @@ export class MetaWebhookHandlerService {
                 let guidedTriggered = false;
 
                 /** Flujos guiados: secuencia determinista, sin IA. */
-                if (numberGuidedFlowsEnabled) {
+                if (numberGuidedFlowsEnabled && parsed.interactiveType !== "nfm_reply") {
                 try {
                     guidedTriggered = await GuidedFlowService.handleIncoming({
                         workspaceId,
@@ -520,6 +520,7 @@ export class MetaWebhookHandlerService {
                 if (
                     workspace?.flowsEnabled &&
                     numberFlowsEnabled &&
+                    parsed.interactiveType !== "nfm_reply" &&
                     !guidedTriggered &&
                     !parsed.replyId
                 ) {
@@ -579,7 +580,7 @@ export class MetaWebhookHandlerService {
                  * validar la política antes de llamar al modelo. Si un flujo
                  * ya respondió, no se encola para no mandar dos mensajes.
                  */
-                if (!flowTriggered && !guidedTriggered && !absenceReplySent && numberAiEnabled) {
+                if (parsed.interactiveType !== "nfm_reply" && !flowTriggered && !guidedTriggered && !absenceReplySent && numberAiEnabled) {
                 try {
                     await enqueueSuggestion({
                         workspaceId,
@@ -611,7 +612,7 @@ export class MetaWebhookHandlerService {
          * tiene encendido, se crea el lead (idempotente por conversación +
          * correo) y, si hay webhook, se entrega firmado. No bloquea el webhook.
          */
-        if (workspace?.leadsEnabled && !optedOut) {
+        if (workspace?.leadsEnabled && !optedOut && parsed.interactiveType !== "nfm_reply") {
             const email = extractEmail(parsed.body || "");
 
             if (email) {
@@ -861,6 +862,18 @@ export class MetaWebhookHandlerService {
         if (message.type === "interactive") {
             const button = message.interactive?.button_reply;
             const list = message.interactive?.list_reply;
+            const flowReply = message.interactive?.nfm_reply;
+            if (message.interactive?.type === "nfm_reply" || flowReply) {
+                return {
+                    type: MessageType.INTERACTIVE,
+                    body: flowReply?.body?.trim() || "Formulario completado",
+                    mediaId: null,
+                    mimeType: null,
+                    interactiveType: "nfm_reply",
+                    replyId: null,
+                    replyTitle: "Formulario completado"
+                };
+            }
             const reply = button || list;
 
             return {

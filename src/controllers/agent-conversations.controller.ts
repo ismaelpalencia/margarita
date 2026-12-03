@@ -34,6 +34,7 @@ import {
 import { templateVariableShape } from "../utils/template";
 import { describeMetaError } from "../utils/meta-error";
 import { WhatsAppCloudOperationsService } from "../services/whatsapp-cloud-operations.service";
+import { formatWhatsAppFlowResponse } from "../utils/whatsapp-flow-response";
 
 
 export class AgentConversationsController {
@@ -129,6 +130,8 @@ export class AgentConversationsController {
                     aiSuggestionId: message.aiSuggestionId,
                     replyTitle: message.replyTitle,
                     replyId: message.replyId,
+                    interactiveType: message.interactiveType,
+                    flowResponse: formatWhatsAppFlowResponse(message.metaPayload),
                     createdAt: message.createdAt,
                     errorText: describeMetaError(message.metaResponse)
                 }))
