@@ -63,12 +63,12 @@ export class WhatsAppCloudOperationsService {
     }
 
     static async listFlows(workspaceId: string) {
-        return this.accountGraphRequest<{ data?: unknown[] }>(workspaceId, "GET", `${await this.requireAccountId(workspaceId)}/flows`, undefined, { fields: "id,name,categories,status,health_status,validation_errors,endpoint_uri,updated_time" });
+        return this.accountGraphRequest<{ data?: unknown[] }>(workspaceId, "GET", `${await this.requireAccountId(workspaceId)}/flows`, undefined, { fields: "id,name,categories,status,health_status,validation_errors,endpoint_uri" });
     }
 
     private static async getFlowMeta(workspaceId: string, flowId: string) {
         return this.accountGraphRequest<{ id: string; name?: string; categories?: string[]; status: string; validation_errors?: unknown[] }>(
-            workspaceId, "GET", encodeURIComponent(flowId), undefined, { fields: "id,name,categories,status,validation_errors,updated_time" }
+            workspaceId, "GET", encodeURIComponent(flowId), undefined, { fields: "id,name,categories,status,validation_errors" }
         );
     }
 
