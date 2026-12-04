@@ -81,7 +81,7 @@ export class WhatsAppCloudOperationsService {
         const asset = assets.data?.find((candidate) => candidate.asset_type === "FLOW_JSON" && candidate.download_url);
         if (!asset?.download_url) throw new Error("Meta no devolvió el diseño de este borrador.");
         const downloadUrl = new URL(asset.download_url);
-        const allowedHost = ["fbsbx.com", "fbcdn.net", "facebook.com"].some((domain) => downloadUrl.hostname === domain || downloadUrl.hostname.endsWith(`.${domain}`));
+        const allowedHost = ["fbsbx.com", "fbcdn.net", "facebook.com"].some((domain) => downloadUrl.hostname === domain || downloadUrl.hostname.endsWith(`.${domain}`)) || downloadUrl.hostname === "mmg.whatsapp.net";
         if (downloadUrl.protocol !== "https:" || !allowedHost) throw new Error("La dirección del archivo del Flow no es válida.");
         const response = await axios.get<Record<string, unknown>>(downloadUrl.toString(), { timeout: 15000, maxRedirects: 0 });
         return { id: flow.id, name: flow.name || "Flow sin nombre", categories: flow.categories || [], flowJson: response.data };
