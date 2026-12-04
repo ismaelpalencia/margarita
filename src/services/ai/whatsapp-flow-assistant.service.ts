@@ -12,18 +12,29 @@ const fieldTypes = [
     "text", "email", "phone", "textarea", "single-choice", "multiple-choice"
 ] as const;
 
+const suggestionFieldSchema = z.object({
+    label: z.string().trim().min(1).max(80),
+    type: z.enum(fieldTypes),
+    required: z.boolean().default(false),
+    sensitive: z.boolean().default(false),
+    options: z.array(z.string().trim().min(1).max(30)).max(20).default([])
+}).strict().superRefine((field, context) => {
+    const maxLabelLength = field.type === "single-choice" || field.type === "multiple-choice" ? 30 : 20;
+    if (field.label.length > maxLabelLength) {
+        context.addIssue({
+            code: "custom",
+            path: ["label"],
+            message: `La etiqueta de ${field.type} supera ${maxLabelLength} caracteres.`
+        });
+    }
+});
+
 const suggestionSchema = z.object({
     name: z.string().trim().min(1).max(60),
     category: z.enum(categories),
     screens: z.array(z.object({
         title: z.string().trim().min(1).max(20),
-        fields: z.array(z.object({
-            label: z.string().trim().min(1).max(80),
-            type: z.enum(fieldTypes),
-            required: z.boolean().default(false),
-            sensitive: z.boolean().default(false),
-            options: z.array(z.string().trim().min(1).max(30)).max(20).default([])
-        }).strict()).min(1).max(10)
+        fields: z.array(suggestionFieldSchema).min(1).max(10)
     }).strict()).min(1).max(5)
 }).strict();
 
@@ -37,6 +48,7 @@ Diseña entre 1 y 5 pantallas, con entre 1 y 10 campos por pantalla.
 Tipos permitidos: text, email, phone, textarea, single-choice, multiple-choice.
 Usa opciones (de 2 a 20, máximo 30 caracteres cada una) sólo para tipos de elección.
 Los títulos de pantalla deben tener máximo 20 caracteres; nombre del formulario 60.
+Las etiquetas de text, email, phone y textarea tienen máximo 20 caracteres; las de single-choice y multiple-choice, máximo 30.
 Pregunta sólo datos necesarios para el objetivo. No solicites contraseñas, códigos de autenticación, tarjetas ni secretos.
 Marca sensitive=true sólo en campos cuya respuesta deba ocultarse del resumen visible al consumidor.
 Usa español de México, etiquetas claras y textos breves.

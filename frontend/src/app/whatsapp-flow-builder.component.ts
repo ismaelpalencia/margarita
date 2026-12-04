@@ -230,11 +230,12 @@ function validateScreens(screens: BuilderScreen[]): string[] {
       }
       const field = element;
       const fieldLabel = field.label.trim() || field.key || 'Campo sin nombre';
+      const maxLabelLength = field.type === 'single-choice' || field.type === 'multiple-choice' ? 30 : 20;
       if (!/^[A-Za-z][A-Za-z0-9_]{0,39}$/.test(field.key)) errors.push(`“${fieldLabel}”: usa una clave que empiece con letra y contenga sólo letras, números o guion bajo.`);
       if (keys.has(field.key)) errors.push(`La clave “${field.key}” está repetida; cada respuesta necesita una clave única.`);
       keys.add(field.key);
       if (!field.label.trim()) errors.push(`Completa la etiqueta del campo “${field.key}”.`);
-      if (field.label.trim().length > 80) errors.push(`La etiqueta “${field.label.trim()}” no puede pasar de 80 caracteres.`);
+      if (field.label.trim().length > maxLabelLength) errors.push(`La pregunta “${fieldLabel}” no puede pasar de ${maxLabelLength} caracteres para este tipo de respuesta.`);
       if (field.type.includes('choice')) {
         const options = field.options.map((option) => option.trim()).filter(Boolean);
         if (options.length < 2) errors.push(`“${fieldLabel}”: agrega al menos dos opciones.`);
@@ -288,7 +289,7 @@ function validateScreens(screens: BuilderScreen[]): string[] {
                       @if (element.variant !== 'heading') { <label class="markdown-toggle"><input type="checkbox" [checked]="element.markdown" (change)="updateMarkdown(screen.id, element.id, $event)"> Permitir formato básico y enlaces</label> }
                     } @else {
                       <div class="field-grid">
-                        <label>Pregunta o etiqueta<input maxlength="80" [value]="element.label" (input)="updateField(screen.id, element.id, 'label', $event)"></label>
+                        <label>Pregunta o etiqueta (máx. {{ fieldLabelMaxLength(element) }})<input [attr.maxlength]="fieldLabelMaxLength(element)" [value]="element.label" (input)="updateField(screen.id, element.id, 'label', $event)"><small>{{ element.label.length }} / {{ fieldLabelMaxLength(element) }} caracteres</small></label>
                         <label>Tipo<select [value]="element.type" (change)="updateFieldType(screen.id, element.id, $event)">@for (type of fieldTypes; track type.value) { <option [value]="type.value">{{ type.label }}</option> }</select></label>
                       </div>
                       @if (element.type.includes('choice')) { <label class="options-label">Opciones, una por línea<textarea rows="3" [value]="element.options.join('\n')" (input)="updateOptions(screen.id, element.id, $event)" placeholder="Ventas&#10;Soporte"></textarea></label> }
@@ -388,6 +389,9 @@ export class WhatsAppFlowBuilderComponent {
   protected setAssistantPrompt(event: Event): void { this.assistantPrompt.set((event.target as HTMLTextAreaElement).value); this.aiError.set(''); this.aiNotice.set(''); }
   protected selectScreen(index: number): void { this.activeScreenIndex.set(index); }
   protected fieldCount(screen: BuilderScreen): number { return fieldsIn(screen).length; }
+  protected fieldLabelMaxLength(field: BuilderField): number {
+    return field.type === 'single-choice' || field.type === 'multiple-choice' ? 30 : 20;
+  }
   protected fieldIndexAt(screen: BuilderScreen, elementIndex: number): number {
     return screen.elements.slice(0, elementIndex + 1).filter(isBuilderField).length;
   }
