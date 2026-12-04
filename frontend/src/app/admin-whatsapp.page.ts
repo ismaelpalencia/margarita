@@ -1,6 +1,7 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { EditableWhatsAppFlow, WhatsAppFlowBuilderComponent } from './whatsapp-flow-builder.component';
 import { ConfirmDialogService } from './ui/confirm-dialog.service';
+import { IconComponent } from './ui/icon.component';
 
 interface Usage { numberId: string; service: { used: number; limit: number; remaining: number; percent: number }; utility: { used: number; cost: number }; marketing: { used: number; cost: number }; otherTemplates: number; estimatedCost: number; currency: string; alert: boolean }
 interface NumberRow { id: string; displayName: string | null; phoneNumber: string; phoneNumberId: string; isActive: boolean; aiEnabled: boolean; flowsEnabled: boolean; guidedFlowsEnabled: boolean; status: string; qualityRating: string | null }
@@ -13,7 +14,7 @@ interface MetaRows { data?: Array<Record<string, unknown>>; error?: string }
 type WhatsAppSection = 'overview' | 'numbers' | 'flows' | 'account';
 
 @Component({
-  selector: 'app-admin-whatsapp-page', standalone: true, imports: [WhatsAppFlowBuilderComponent],
+  selector: 'app-admin-whatsapp-page', standalone: true, imports: [WhatsAppFlowBuilderComponent, IconComponent],
   template: `
     @if (loading()) { <p class="wa-loading">Cargando configuración de WhatsApp…</p> }
     @else {
@@ -22,12 +23,14 @@ type WhatsAppSection = 'overview' | 'numbers' | 'flows' | 'account';
       @if (!data()?.account) {
         <section class="wa-card"><h2>Conectar tu cuenta de WhatsApp</h2><p>Copia estos datos del panel de tu app en Meta (WhatsApp → Configuración de la API). Los tokens se guardan cifrados.</p><aside><strong>De dónde sale cada dato</strong><p><b>Business Account ID:</b> el identificador de tu cuenta de WhatsApp Business (WABA).</p><p><b>Access token:</b> token permanente de un usuario del sistema con permiso sobre la WABA.</p><p><b>Verify token:</b> una cadena que eliges y configuras igual en el webhook de Meta.</p></aside><form action="/admin/whatsapp/account" method="post" class="wa-grid"><label>Business Account ID<input name="businessAccountId" required maxlength="40"></label><label>API Version<input name="apiVersion" value="v23.0"></label><label>Access token<input name="accessToken" required autocomplete="off"></label><label>Verify token<input name="verifyToken" required autocomplete="off"></label><button>Guardar la cuenta</button></form><p class="wa-muted">Webhook de Meta: <code>{{ data()?.webhookUrl }}</code></p></section>
       } @else {
+        <div class="wa-workspace">
         <nav class="wa-sections" [class.wa-tab-transition]="tabAnimation()" aria-label="Secciones de WhatsApp">
-          <button type="button" [class.active]="activeSection() === 'overview'" [attr.aria-current]="activeSection() === 'overview' ? 'page' : null" (click)="openSection('overview')">Resumen</button>
-          <button type="button" [class.active]="activeSection() === 'numbers'" [attr.aria-current]="activeSection() === 'numbers' ? 'page' : null" (click)="openSection('numbers')">Números</button>
-          <button type="button" [class.active]="activeSection() === 'flows'" [attr.aria-current]="activeSection() === 'flows' ? 'page' : null" (click)="openSection('flows')">Flows</button>
-          <button type="button" [class.active]="activeSection() === 'account'" [attr.aria-current]="activeSection() === 'account' ? 'page' : null" (click)="openSection('account')">Cuenta y webhook</button>
+          <button type="button" [class.active]="activeSection() === 'overview'" [attr.aria-current]="activeSection() === 'overview' ? 'page' : null" (click)="openSection('overview')"><ui-icon name="chart"/><span>Resumen</span></button>
+          <button type="button" [class.active]="activeSection() === 'numbers'" [attr.aria-current]="activeSection() === 'numbers' ? 'page' : null" (click)="openSection('numbers')"><ui-icon name="phone"/><span>Números</span><small>{{ data()?.numbers?.length || 0 }}</small></button>
+          <button type="button" [class.active]="activeSection() === 'flows'" [attr.aria-current]="activeSection() === 'flows' ? 'page' : null" (click)="openSection('flows')"><ui-icon name="template"/><span>Flows</span></button>
+          <button type="button" [class.active]="activeSection() === 'account'" [attr.aria-current]="activeSection() === 'account' ? 'page' : null" (click)="openSection('account')"><ui-icon name="settings"/><span>Cuenta y webhook</span></button>
         </nav>
+        <main class="wa-workspace-content">
         @if (activeSection() === 'overview') {
         <div class="wa-overview-grid wa-tab-panel">
           <article><small>Cuenta conectada</small><strong>{{ data()?.account?.businessAccountId }}</strong><span>Business Account ID</span></article>
@@ -76,6 +79,8 @@ type WhatsAppSection = 'overview' | 'numbers' | 'flows' | 'account';
         <section class="wa-card wa-tab-panel"><h2>Cifrado de credenciales</h2>@if (data()?.account?.encryptedAtRest) { <p class="wa-secure">Las credenciales están cifradas en la base de datos (AES-256-GCM).</p> } @else { <p class="wa-warning">Las credenciales aún no están cifradas. Configura ENCRYPTION_KEY y cifra los datos almacenados.</p><form action="/admin/whatsapp/encrypt-secrets" method="post"><button>Cifrar credenciales existentes</button></form> }</section>
         <section class="wa-webhook wa-tab-panel"><h2>Webhook</h2><p>Callback que debes registrar en Meta: <code>{{ data()?.webhookUrl }}</code>. Suscribe el evento <code>messages</code>.</p></section>
         }
+        </main>
+        </div>
       }
     }
   `,
