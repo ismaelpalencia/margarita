@@ -335,7 +335,7 @@ export class App {
     const form = select.form;
     if (!form) return;
     const redirect = form.querySelector('input[name="redirectTo"]') as HTMLInputElement | null;
-    if (redirect) redirect.value = window.location.pathname + window.location.search;
+    if (redirect) redirect.value = this.isAgent ? '/panel/agent/dashboard' : '/panel/admin/dashboard';
     form.submit();
   }
 
