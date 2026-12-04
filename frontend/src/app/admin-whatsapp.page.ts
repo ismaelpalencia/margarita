@@ -242,8 +242,14 @@ export class AdminWhatsAppPage {
       if (!response.ok) throw new Error(result.error || 'No se pudo abrir el editor del borrador.');
       this.editingDraft.set(result);
       this.selectedFlowId.set(flowId);
-      document.querySelector('app-whatsapp-flow-builder')?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth', block: 'start' });
-    } catch (reason) { this.error.set(reason instanceof Error ? reason.message : 'No se pudo abrir el editor del borrador.'); }
+      requestAnimationFrame(() => {
+        const builder = document.querySelector('app-whatsapp-flow-builder');
+        builder?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth', block: 'start' });
+      });
+    } catch (reason) {
+      this.error.set(reason instanceof Error ? reason.message : 'No se pudo abrir el editor del borrador.');
+      requestAnimationFrame(() => document.querySelector('.wa-heading')?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth', block: 'start' }));
+    }
     finally { this.flowActionBusy.set(''); }
   }
   protected async deleteDraftFlow(flow: Record<string, unknown>): Promise<void> {
@@ -253,7 +259,22 @@ export class AdminWhatsAppPage {
     await this.runFlowAction('delete', `/admin/whatsapp/flows/${encodeURIComponent(id)}`, 'DELETE', 'Borrador eliminado de Meta.');
   }
   protected async cloneFlow(flow: Record<string, unknown>): Promise<void> {
-    await this.runFlowAction('clone', `/admin/whatsapp/flows/${encodeURIComponent(this.metaValue(flow, 'id'))}/clone`, 'POST', 'Nueva versión creada como borrador.');
+    const sourceId = this.metaValue(flow, 'id');
+    this.flowActionBusy.set('clone'); this.error.set('');
+    try {
+      const response = await fetch(`/admin/whatsapp/flows/${encodeURIComponent(sourceId)}/clone`, { method: 'POST', credentials: 'same-origin', headers: { Accept: 'application/json' } });
+      const result = await response.json() as { id?: string; error?: string };
+      if (!response.ok) throw new Error(result.error || 'Meta no pudo crear la nueva versión.');
+      if (!result.id) throw new Error('Meta creó la copia, pero no devolvió su ID. Actualiza la lista para abrirla.');
+      this.selectedFlowId.set(result.id);
+      this.message.set('Nueva versión creada como borrador. Abriendo el editor…');
+      await this.loadMetaAssets();
+      await this.editFlow(result.id);
+    } catch (reason) {
+      this.error.set(reason instanceof Error ? reason.message : 'No se pudo crear la nueva versión.');
+      requestAnimationFrame(() => document.querySelector('.wa-heading')?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth', block: 'start' }));
+    }
+    finally { this.flowActionBusy.set(''); }
   }
   protected async deprecateFlow(flow: Record<string, unknown>): Promise<void> {
     const accepted = await this.confirmDialog.confirm({ title: 'Retirar Flow publicado', message: `“${this.metaValue(flow, 'name')}” dejará de estar disponible para nuevos envíos. Los mensajes ya enviados no se borran.`, confirmText: 'Retirar Flow', danger: true });

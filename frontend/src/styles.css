@@ -430,3 +430,24 @@ app-whatsapp-flow-builder .validation-box,app-whatsapp-flow-builder .save-error,
 @media(prefers-reduced-motion:reduce) {
   app-whatsapp-flow-builder *,app-admin-whatsapp-page .wa-flow-steps *,app-admin-whatsapp-page .wa-flow-row { scroll-behavior:auto!important; transition:none!important; }
 }
+
+app-whatsapp-flow-builder .json-dialog { width:min(760px,calc(100vw - 28px)); max-height:min(82vh,760px); padding:18px; border:1px solid #dce8df; border-radius:14px; color:#263d31; background:#fff; box-shadow:0 24px 72px #10251d55; }
+app-whatsapp-flow-builder .json-dialog::backdrop { background:#10251db8; }
+app-whatsapp-flow-builder .json-dialog[open] { animation:flow-json-dialog-open 150ms ease-out; }
+app-whatsapp-flow-builder .json-dialog>header,app-whatsapp-flow-builder .json-dialog>footer { display:flex; align-items:flex-start; justify-content:space-between; gap:14px; }
+app-whatsapp-flow-builder .json-dialog h3 { margin:4px 0; font-family:Georgia,serif; font-size:20px; }
+app-whatsapp-flow-builder .json-dialog p { margin:0; color:#708078; font-size:12px; }
+app-whatsapp-flow-builder .json-dialog pre { max-height:55vh; overflow:auto; margin:16px 0; padding:14px; border:1px solid #e2eae4; border-radius:8px; background:#f7faf7; color:#263d31; font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace; white-space:pre; tab-size:2; }
+app-whatsapp-flow-builder .json-dialog footer { align-items:center; color:#708078; font-size:12px; }
+app-whatsapp-flow-builder .json-copy-button { min-height:36px; padding:0 13px; border:0; border-radius:8px; color:#fff; background:#19634d; font-weight:700; }
+app-whatsapp-flow-builder .json-dialog :focus-visible { outline:3px solid #d6ad58; outline-offset:2px; }
+@keyframes flow-json-dialog-open { from { opacity:0; transform:scale(.98); } to { opacity:1; transform:scale(1); } }
+@media(max-width:620px) {
+  app-whatsapp-flow-builder .json-dialog { padding:14px; }
+  app-whatsapp-flow-builder .json-dialog>header { align-items:flex-start; }
+  app-whatsapp-flow-builder .json-dialog>footer { align-items:stretch; flex-direction:column; }
+  app-whatsapp-flow-builder .json-copy-button { width:100%; }
+}
+@media(prefers-reduced-motion:reduce) {
+  app-whatsapp-flow-builder .json-dialog[open] { animation:none; }
+}
