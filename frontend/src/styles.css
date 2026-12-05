@@ -1,4 +1,5 @@
 @import './operations-ui.css';
+@import './panel-polish.css';
 
 /* Sistema visual compartido del panel Angular. */
 :root {

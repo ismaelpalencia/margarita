@@ -1,6 +1,6 @@
 # Auditoría del panel
 
-**Estado:** simulación estática completada; primera pasada visual implementada; validación visual pendiente
+**Estado:** simulación estática completada; segunda pasada visual implementada en conversación, bandeja, Leads y WhatsApp; validación visual interactiva pendiente
 **Última revisión:** 2026-12-05
 
 La simulación integral de tareas, hallazgos y propuesta está en
@@ -10,6 +10,9 @@ validación visual en navegador ni prueba real con varias cuentas Meta.
 
 La inspección de administración por panel y sus decisiones de reorganización está en
 [simulacion-inspeccion-paneles-admin.md](./simulacion-inspeccion-paneles-admin.md). La primera reorganización de WhatsApp y Sistema ya está implementada; falta inspección visual interactiva en móvil/escritorio, temas y tamaños de letra.
+
+La simulación ampliada de rutas y recorridos del agente está en
+[simulacion-paneles-pendientes.md](./simulacion-paneles-pendientes.md). En la segunda pasada se amplió la conversación, se ajustó la lectura de la bandeja, se plegaron los formularios secundarios de Leads y se reforzó el contexto de cuenta/número en WhatsApp. No se cambió lógica de negocio.
 
 Esta auditoría revisa los recorridos de agentes y administradores, la navegación, los estados de carga/error/vacío, la legibilidad y el comportamiento responsive. Se anotan solo problemas confirmados en código o pruebas; no se considera validación visual una compilación.
 

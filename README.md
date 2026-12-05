@@ -15,6 +15,7 @@ Centraliza conversaciones que antes se atendían desde teléfonos o cuentas indi
 - Campañas con plantillas, cola, pausa y reintentos sujetos a las reglas de Meta.
 - Paneles de administración y agente, equipo, sesiones, reportes, bitácora y respaldos. Las pantallas Angular se cargan por ruta para reducir el peso inicial sin cambiar sus URLs.
 - El panel Angular mantiene contexto explícito del número activo y navegación responsive. WhatsApp separa resumen, números, Flows y cuenta; Sistema separa resumen, configuración, seguridad y actividad. La reorganización conserva las mismas rutas, formularios y acciones.
+- La bandeja prioriza lectura de contactos, no leídos y ventana de 24 horas; la conversación usa más alto disponible y controles de escritura/medios más legibles. Leads abre primero la tabla y conserva la configuración y alta en secciones plegables. La administración de WhatsApp agrupa navegación y selectores por WABA/número.
 - Preferencia de tamaño de letra Normal, Grande y Muy grande con escalado perceptible del texto operativo (incluidos mensajes y compositor) sin ampliar imágenes ni medios. El hilo de conversación aprovecha más altura disponible y los controles para grabar/enviar audio ocupan menos espacio; la vista previa permanece anclada al viewport aunque la bandeja esté desplazada.
 - Respuesta automática configurable cuando no hay personal disponible para el número, con activación manual para ausencias planificadas; es independiente del horario y tiene mensaje e intervalo propios.
 - Selector de número por WABA con confirmación explícita; el panel verifica la línea activa con el servidor y vuelve al resumen del número seleccionado. Muestra contadores de mensajes sin leer por línea; los avisos en pantalla y push identifican el número que recibió el mensaje.
@@ -140,6 +141,7 @@ El índice y estado de la documentación están en [`docs/README.md`](docs/READM
 - [`docs/configuracion-por-negocio.md`](docs/configuracion-por-negocio.md): checklist de alta.
 - [`docs/precios.md`](docs/precios.md): fuente de verdad comercial.
 - [`docs/auditoria-panel.md`](docs/auditoria-panel.md): hallazgos y cobertura de la revisión funcional y de interfaz del panel.
+- [`docs/simulacion-paneles-pendientes.md`](docs/simulacion-paneles-pendientes.md): recorridos simulados por ruta y pendientes de validación visual.
 - [`services/calls/README.md`](services/calls/README.md): arquitectura y configuración de llamadas.
 - [`frontend/README.md`](frontend/README.md): aplicación Angular.
 

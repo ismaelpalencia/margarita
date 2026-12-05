@@ -120,7 +120,7 @@ Antes de habilitar clientes, completa [`configuracion-por-negocio.md`](configura
 - Definir/pactar límites de IA, llamadas/minutos y política de consumo de cada cuenta.
 - Verificar backup/restore y retención en un entorno no productivo de cada cliente.
 - Mantener identificadas las rutas EJS aún activas junto con las rutas Angular; no eliminar vistas por no aparecer en el router Angular.
-- Completar la auditoría funcional y responsive del panel; la primera reorganización de WhatsApp y Sistema ya compila, pero requiere revisión visual en navegador a varios anchos y temas. El estado y la cobertura actual están en [`auditoria-panel.md`](auditoria-panel.md). La compilación y las pruebas de componentes no sustituyen las pruebas visuales en navegador.
+- La pasada visual más reciente prioriza la conversación y bandeja, el contexto de WABA/número y la densidad de Leads. Se amplió el espacio del chat, se hicieron más legibles los metadatos, se plegaron los formularios secundarios de Leads y se reforzó la navegación de WhatsApp; no cambian rutas, endpoints, reglas ni permisos. Falta inspección real en navegador a 390, 768 y 1440 px, ambos temas y tamaños de letra. El inventario está en [`simulacion-paneles-pendientes.md`](simulacion-paneles-pendientes.md) y los hallazgos técnicos en [`auditoria-panel.md`](auditoria-panel.md).
 
 ## Criterios para vender
 

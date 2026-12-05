@@ -1,0 +1,136 @@
+/* Pulido transversal de tareas operativas. Se limita a las páginas Angular identificadas. */
+
+/* Conversación: historial y compositor ocupan el espacio de trabajo. */
+.page-content app-agent-conversation-page .conversation-layout { grid-template-columns: minmax(0,1fr) minmax(250px,290px); gap: 18px; }
+.page-content app-agent-conversation-page .chat-card { height: clamp(520px,calc(100dvh - 250px),900px); min-height: min(520px,calc(100dvh - 230px)); }
+.page-content app-agent-conversation-page .chat-heading { position: sticky; top: 0; z-index: 1; padding: 13px 18px; border-color: var(--ui-border); background: var(--ui-surface); }
+.page-content app-agent-conversation-page .message-thread { gap: 12px; padding: 22px clamp(14px,3vw,30px); background-color: var(--ui-raised); background-image: radial-gradient(color-mix(in srgb,var(--ui-muted) 13%,transparent) .7px,transparent .7px); }
+.page-content app-agent-conversation-page .message-bubble { padding: 11px 14px; border-color: var(--ui-border); border-radius: 15px 15px 15px 5px; }
+.page-content app-agent-conversation-page .message-bubble p { font-size: var(--fs14); line-height: 1.55; }
+.page-content app-agent-conversation-page :is(.message-label,.message-bubble footer,.reply-label,.message-error) { font-size: var(--fs11); letter-spacing: normal; }
+.page-content app-agent-conversation-page .composer { padding: 13px 16px max(13px,env(safe-area-inset-bottom)); }
+.page-content app-agent-conversation-page .quick-replies { gap: 7px; }
+.page-content app-agent-conversation-page .quick-replies > span { flex-basis: 100%; font-size: var(--fs12); }
+.page-content app-agent-conversation-page .quick-replies button { min-height: 36px; padding: 7px 11px; font-size: var(--fs12); }
+.page-content app-agent-conversation-page .send-form textarea { min-height: 62px; font-size: var(--fs15); }
+.page-content app-agent-conversation-page :is(.send-form button,.upload-form button) { min-height: 42px; font-size: var(--fs13); }
+.page-content app-agent-conversation-page .upload-form { gap: 8px; padding-top: 10px; border-color: var(--ui-border); }
+.page-content app-agent-conversation-page .upload-form input[type=file],.page-content app-agent-conversation-page .upload-form input[type=text] { font-size: var(--fs12); }
+.page-content app-agent-conversation-page :is(.composer-actions summary,.deleted-toggle,.conversation-call-history summary) { min-height: 40px; font-size: var(--fs13); }
+.page-content app-agent-conversation-page .detail-card h2 { font-size: var(--fs15); }
+.page-content app-agent-conversation-page :is(.detail-card dt,.detail-card dd) { font-size: var(--fs13); }
+.page-content app-agent-conversation-page .detail-pill { font-size: var(--fs11); }
+.page-content app-agent-conversation-page .audio-message-card { display: flex; align-items: flex-start; gap: 11px; min-width: min(330px,70vw); padding: 11px; border: 1px solid var(--ui-border); border-radius: 12px; background: var(--ui-raised); }
+.page-content app-agent-conversation-page .audio-message-content { display: grid; min-width: 0; flex: 1; gap: 5px; }
+.page-content app-agent-conversation-page .audio-message-content strong { font-size: var(--fs13); }
+.page-content app-agent-conversation-page .audio-player { width: 100%; }
+.page-content app-agent-conversation-page .thread-empty { margin: auto; padding: 22px; border: 1px dashed var(--ui-border); border-radius: 12px; color: var(--ui-muted); background: var(--ui-surface); font-size: var(--fs14); text-align: center; }
+
+/* Bandeja: lectura de un vistazo con estados y filtros legibles. */
+.page-content :is(app-admin-inbox-page,app-agent-inbox-page) .inbox-intro { align-items: center; }
+.page-content :is(app-admin-inbox-page,app-agent-inbox-page) .inbox-intro h1 { font-family: Georgia,"Times New Roman",serif; font-weight: 600; letter-spacing: -.02em; }
+.page-content :is(app-admin-inbox-page,app-agent-inbox-page) .inbox-eyebrow { font-size: var(--fs11); letter-spacing: .07em; }
+.page-content :is(app-admin-inbox-page,app-agent-inbox-page) .filters { align-items: center; padding: 12px; background: var(--ui-raised); }
+.page-content :is(app-admin-inbox-page,app-agent-inbox-page) :is(.filters input,.filters select,.search-field) { min-height: 44px; font-size: var(--fs13); }
+.page-content :is(app-admin-inbox-page,app-agent-inbox-page) .inbox-card-heading { padding: 15px 20px; border-color: var(--ui-border); background: var(--ui-raised); }
+.page-content :is(app-admin-inbox-page,app-agent-inbox-page) .inbox-row { gap: 12px; padding: 14px 18px; }
+.page-content :is(app-admin-inbox-page,app-agent-inbox-page) .inbox-row:has(.conversation-select input:checked) { background: color-mix(in srgb,var(--brand-800) 8%,var(--ui-surface)); }
+.page-content :is(app-admin-inbox-page,app-agent-inbox-page) .conversation-title strong.unread { position: relative; padding-left: 12px; }
+.page-content :is(app-admin-inbox-page,app-agent-inbox-page) .conversation-title strong.unread::before { position: absolute; top: 50%; left: 0; width: 6px; height: 6px; border-radius: 50%; background: var(--brand-800); content: ""; transform: translateY(-50%); }
+.page-content :is(app-admin-inbox-page,app-agent-inbox-page) .preview { font-size: var(--fs13); }
+.page-content :is(app-admin-inbox-page,app-agent-inbox-page) .conversation-title time { font-size: var(--fs11); }
+.page-content :is(app-admin-inbox-page,app-agent-inbox-page) .row-actions :is(button,a) { min-height: 36px; }
+
+/* Leads: tabla primero; configuración y captura bajo demanda. */
+.page-content app-admin-leads-page .leads-heading { align-items: center; padding-bottom: 18px; border-bottom: 1px solid var(--ui-border); }
+.page-content app-admin-leads-page .leads-heading h1 { font-family: Georgia,"Times New Roman",serif; font-weight: 600; letter-spacing: -.02em; }
+.page-content app-admin-leads-page .leads-heading span { color: var(--ui-text-secondary); }
+.page-content app-admin-leads-page .leads-number-scope { width: fit-content; padding: 6px 10px; border: 1px solid #cfe2d4; border-radius: 999px; background: #edf5ee; }
+.page-content app-admin-leads-page .leads-header-actions summary { min-height: 40px; display: inline-flex; align-items: center; }
+.page-content app-admin-leads-page .leads-progressive { margin: 0 0 10px; border: 1px solid var(--ui-border); border-radius: var(--radius-md); background: var(--ui-surface); }
+.page-content app-admin-leads-page .leads-progressive > summary { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 58px; padding: 11px 16px; list-style: none; cursor: pointer; }
+.page-content app-admin-leads-page .leads-progressive > summary::-webkit-details-marker { display: none; }
+.page-content app-admin-leads-page .leads-progressive > summary span:first-child { display: grid; gap: 3px; }
+.page-content app-admin-leads-page .leads-progressive > summary strong { color: var(--ui-text); font-size: var(--fs14); }
+.page-content app-admin-leads-page .leads-progressive > summary small { color: var(--ui-muted); font-size: var(--fs12); }
+.page-content app-admin-leads-page .leads-disclosure { display: grid; width: 30px; height: 30px; place-items: center; border: 1px solid var(--ui-border); border-radius: 50%; color: var(--ui-text-secondary); transition: transform var(--motion-fast) var(--motion-ease); }
+.page-content app-admin-leads-page .leads-progressive[open] .leads-disclosure { transform: rotate(180deg); }
+.page-content app-admin-leads-page .leads-progressive > .leads-card { margin: 0; border: 0; border-top: 1px solid var(--ui-border); border-radius: 0 0 var(--radius-md) var(--radius-md); box-shadow: none; }
+.page-content app-admin-leads-page .lead-table-card { margin-top: 16px; }
+.page-content app-admin-leads-page .lead-table-card th { position: sticky; top: 0; z-index: 1; background: var(--ui-raised); font-size: var(--fs11); }
+.page-content app-admin-leads-page .lead-table-card td { color: var(--ui-text-secondary); font-size: var(--fs13); }
+.page-content app-admin-leads-page .lead-status-filter a { min-height: 34px; display: inline-flex; align-items: center; padding-inline: 12px; font-size: var(--fs12); }
+.page-content app-admin-leads-page .leads-header-actions details form { color: var(--ui-text); background: var(--ui-surface); }
+.page-content app-admin-leads-page .leads-progressive :is(input,select,textarea):focus-visible { outline: 2px solid var(--accent-amber); outline-offset: 2px; }
+
+/* WhatsApp: la cuenta es contexto; teléfono, automatización y salud son tareas. */
+.page-content app-admin-whatsapp-page .wa-workspace { max-width: 1320px; margin-inline: auto; }
+.page-content app-admin-whatsapp-page .wa-heading { padding-bottom: 17px; border-bottom: 1px solid var(--ui-border); }
+.page-content app-admin-whatsapp-page .wa-heading h1 { font-family: Georgia,"Times New Roman",serif; font-weight: 600; letter-spacing: -.02em; }
+.page-content app-admin-whatsapp-page .wa-heading span { display: block; max-width: 72ch; color: var(--ui-text-secondary); font-size: var(--fs14); }
+.page-content app-admin-whatsapp-page .wa-account-switch { display: flex; align-items: center; justify-content: space-between; gap: 18px; margin-bottom: 14px; padding: 13px 16px; border: 1px solid var(--ui-border); border-left: 3px solid var(--accent-amber); border-radius: var(--radius-md); color: var(--ui-text-secondary); background: var(--ui-raised); }
+.page-content app-admin-whatsapp-page :is(.wa-account-switch label,.wa-phone-switch) { display: grid; gap: 5px; min-width: min(100%,250px); color: var(--ui-text); font-size: var(--fs12); font-weight: 700; }
+.page-content app-admin-whatsapp-page :is(.wa-account-switch select,.wa-phone-switch select) { min-height: 42px; padding: 8px 34px 8px 11px; border: 1px solid var(--ui-border); border-radius: var(--radius-sm); color: var(--ui-text); background: var(--ui-surface); font: inherit; font-size: var(--fs14); }
+.page-content app-admin-whatsapp-page :is(.wa-account-switch > span,.wa-phone-switch > span) { color: var(--ui-muted); font-size: var(--fs12); line-height: 1.45; }
+.page-content app-admin-whatsapp-page .wa-sections { position: sticky; top: 0; z-index: 4; display: flex; flex-wrap: nowrap; gap: 5px; margin-bottom: 16px; padding: 5px; overflow-x: auto; border: 1px solid var(--ui-border); border-radius: var(--radius-md); background: var(--ui-raised); scrollbar-width: thin; }
+.page-content app-admin-whatsapp-page .wa-sections button { display: inline-flex; flex: 0 0 auto; align-items: center; justify-content: center; gap: 8px; min-height: 42px; padding: 8px 13px; border: 1px solid transparent; border-radius: 8px; color: var(--ui-text-secondary); background: transparent; font-size: var(--fs13); white-space: nowrap; }
+.page-content app-admin-whatsapp-page .wa-sections button.active { border-color: var(--ui-border); color: var(--brand-900); background: var(--ui-surface); box-shadow: var(--shadow-soft); }
+.page-content app-admin-whatsapp-page .wa-overview-card { min-width: 0; padding: 18px; border: 1px solid var(--ui-border); border-radius: var(--radius-md); background: var(--ui-surface); box-shadow: var(--shadow-soft); }
+.page-content app-admin-whatsapp-page .wa-overview-card > strong { overflow-wrap: anywhere; font-size: clamp(var(--fs17),2vw,var(--fs22)); }
+.page-content app-admin-whatsapp-page .wa-overview-card > span:last-of-type { color: var(--ui-text-secondary); font-size: var(--fs13); line-height: 1.45; }
+.page-content app-admin-whatsapp-page .wa-card { border-color: var(--ui-border); border-radius: var(--radius-md); background: var(--ui-surface); box-shadow: var(--shadow-soft); }
+.page-content app-admin-whatsapp-page .wa-number { border-color: var(--ui-border); background: var(--ui-raised); }
+.page-content app-admin-whatsapp-page .wa-number-top h3 { font-size: var(--fs17); }
+.page-content app-admin-whatsapp-page .wa-number-tools { display: flex; flex-wrap: wrap; gap: 8px; }
+.page-content app-admin-whatsapp-page .wa-number-tools button { min-height: 40px; }
+.page-content app-admin-whatsapp-page .wa-phone-switch { margin-bottom: 14px; padding: 12px 14px; border: 1px solid var(--ui-border); border-radius: var(--radius-sm); background: var(--ui-raised); }
+.page-content app-admin-whatsapp-page :is(.wa-account-health > span,.wa-analytics-grid article) { border-color: var(--ui-border); background: var(--ui-raised); }
+.page-content app-admin-whatsapp-page :is(.wa-card input,.wa-card select,.wa-card textarea):focus-visible { outline: 2px solid var(--accent-amber); outline-offset: 2px; }
+
+@media(max-width:850px) {
+  .page-content app-agent-conversation-page .conversation-layout { grid-template-columns: minmax(0,1fr); }
+  .page-content app-agent-conversation-page .chat-card { height: clamp(520px,calc(100dvh - 235px),780px); min-height: min(520px,calc(100dvh - 220px)); }
+}
+@media(max-width:760px) {
+  .page-content :is(app-admin-inbox-page,app-agent-inbox-page) .filters { gap: 8px; }
+  .page-content :is(app-admin-inbox-page,app-agent-inbox-page) .inbox-row { gap: 9px; padding: 12px 10px; }
+  .page-content :is(app-admin-inbox-page,app-agent-inbox-page) .row-actions { width: 72px; }
+  .page-content app-admin-leads-page .leads-heading { align-items: flex-start; }
+  .page-content app-admin-leads-page .leads-heading span { font-size: var(--fs13); }
+  .page-content app-admin-leads-page .leads-progressive > summary { min-height: 54px; padding: 9px 12px; }
+  .page-content app-admin-leads-page .lead-table-card { padding: 13px 10px; }
+  .page-content app-admin-leads-page .leads-table-wrap table { min-width: 760px; }
+}
+@media(max-width:650px) {
+  .page-content app-admin-whatsapp-page .wa-account-switch { align-items: stretch; flex-direction: column; gap: 9px; }
+  .page-content app-admin-whatsapp-page :is(.wa-account-switch label,.wa-phone-switch) { min-width: 0; }
+  .page-content app-admin-whatsapp-page .wa-sections { margin-inline: -3px; }
+  .page-content app-admin-whatsapp-page .wa-sections button { min-height: 40px; padding-inline: 11px; }
+  .page-content app-admin-whatsapp-page .wa-overview-grid { grid-template-columns: 1fr; }
+  .page-content app-admin-whatsapp-page .wa-overview-card { display: grid; grid-template-columns: 42px minmax(0,1fr); align-items: center; column-gap: 12px; }
+  .page-content app-admin-whatsapp-page .wa-overview-card .wa-overview-icon { grid-row: span 3; }
+  .page-content app-admin-whatsapp-page :is(.wa-overview-card > small,.wa-overview-card > strong,.wa-overview-card > span:last-of-type) { grid-column: 2; }
+  .page-content app-admin-whatsapp-page .wa-overview-card button { grid-column: 1/-1; width: 100%; }
+}
+@media(max-width:540px) {
+  .page-content app-agent-conversation-page .detail-intro { margin-bottom: 10px; }
+  .page-content app-agent-conversation-page .contact-heading h1 { font-size: var(--fs20); }
+  .page-content app-agent-conversation-page .detail-pill { min-height: 30px; }
+  .page-content app-agent-conversation-page .chat-card { height: calc(100dvh - 245px); min-height: 420px; max-height: 720px; }
+  .page-content app-agent-conversation-page .message-thread { padding: 14px 11px; }
+  .page-content app-agent-conversation-page .message-bubble { max-width: 92%; }
+  .page-content app-agent-conversation-page .composer { padding: 9px 10px max(12px,env(safe-area-inset-bottom)); }
+  .page-content app-agent-conversation-page .send-form textarea { min-height: 54px; max-height: 132px; }
+  .page-content app-agent-conversation-page .detail-aside { grid-template-columns: 1fr; }
+  .page-content app-agent-conversation-page .audio-message-card { min-width: 0; width: min(100%,330px); }
+  .page-content :is(app-admin-inbox-page,app-agent-inbox-page) .inbox-intro { align-items: flex-start; }
+  .page-content :is(app-admin-inbox-page,app-agent-inbox-page) .inbox-intro h1 { font-size: clamp(28px,8vw,34px); }
+  .page-content :is(app-admin-inbox-page,app-agent-inbox-page) .inbox-row { align-items: center; }
+  .page-content :is(app-admin-inbox-page,app-agent-inbox-page) .conversation-title { flex-direction: row; align-items: baseline; }
+  .page-content :is(app-admin-inbox-page,app-agent-inbox-page) .conversation-title time { max-width: 76px; overflow: hidden; text-overflow: ellipsis; }
+  .page-content :is(app-admin-inbox-page,app-agent-inbox-page) .row-actions { width: 64px; }
+  .page-content :is(app-admin-inbox-page,app-agent-inbox-page) .row-actions :is(button,a) { padding-inline: 5px; font-size: var(--fs11); }
+}
+@media(prefers-reduced-motion:reduce) {
+  .page-content app-admin-leads-page .leads-disclosure { transition: none; }
+}

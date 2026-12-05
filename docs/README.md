@@ -45,6 +45,7 @@ Usa `alcance-produccion.md` para el estado funcional, `precios.md` para oferta c
 | [`seguridad/revision-externa.md`](seguridad/revision-externa.md) | Evidencia/revisión de seguridad | legal | Clasificación 2026-11-25; proteger evidencia y datos |
 | [`simulacion-integral-uso-panel.md`](simulacion-integral-uso-panel.md) | Simulación de punta a punta y propuesta única para ordenar el panel | operativo | 2026-12-05, simulación estática |
 | [`simulacion-inspeccion-paneles-admin.md`](simulacion-inspeccion-paneles-admin.md) | Inspección simulada de todas las pantallas de administración y decisiones de reorganización | operativo | 2026-12-05, reorganización implementada; revisión visual pendiente |
+| [`simulacion-paneles-pendientes.md`](simulacion-paneles-pendientes.md) | Simulación ampliada por ruta y seguimiento de la primera pasada visual | operativo | 2026-12-05, código compilado; navegador pendiente |
 | [`venta/kit-comercial.md`](venta/kit-comercial.md) | Guion y proceso de calificación comercial | comercial | 2026-11-25, frase de precio actualizada |
 | [`venta/propuesta-workana.md`](venta/propuesta-workana.md) | Texto comercial para Workana | comercial | 2026-11-25, precio y alcance actualizados |
 | [`archive/README.md`](archive/README.md) | Criterios y lista de material archivado | histórico | 2026-11-25, creado |
