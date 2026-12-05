@@ -14,7 +14,7 @@ Centraliza conversaciones que antes se atendían desde teléfonos o cuentas indi
 - Gestión administrativa de respuestas rápidas: crear, editar, activar, desactivar y eliminar con confirmación; eliminar una respuesta no altera los mensajes ya enviados.
 - Campañas con plantillas, cola, pausa y reintentos sujetos a las reglas de Meta.
 - Paneles de administración y agente, equipo, sesiones, reportes, bitácora y respaldos. Las pantallas Angular se cargan por ruta para reducir el peso inicial sin cambiar sus URLs.
-- El panel Angular mantiene contexto explícito del número activo y navegación responsive; en la rama de rediseño se están afinando la jerarquía visual del resumen, la bandeja y la conversación sin cambiar sus operaciones.
+- El panel Angular mantiene contexto explícito del número activo y navegación responsive. WhatsApp separa resumen, números, Flows y cuenta; Sistema separa resumen, configuración, seguridad y actividad. La reorganización conserva las mismas rutas, formularios y acciones.
 - Preferencia de tamaño de letra Normal, Grande y Muy grande con escalado perceptible del texto operativo (incluidos mensajes y compositor) sin ampliar imágenes ni medios. El hilo de conversación aprovecha más altura disponible y los controles para grabar/enviar audio ocupan menos espacio; la vista previa permanece anclada al viewport aunque la bandeja esté desplazada.
 - Respuesta automática configurable cuando no hay personal disponible para el número, con activación manual para ausencias planificadas; es independiente del horario y tiene mensaje e intervalo propios.
 - Selector de número con contadores de mensajes sin leer por número; los avisos en pantalla y push identifican el número que recibió el mensaje.

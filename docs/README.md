@@ -1,13 +1,13 @@
 # Índice de documentación
 
-Este índice se revisó el **25 de noviembre de 2026** para ubicar fuentes vigentes, materiales históricos y documentos protegidos. La fecha en la tabla indica cuándo se comprobó su ubicación/estado; salvo que se indique “contenido revisado”, no es una certificación técnica línea por línea.
+Este índice se revisó el **5 de diciembre de 2026** para ubicar fuentes vigentes, materiales históricos y documentos protegidos. La fecha en la tabla indica cuándo se comprobó su ubicación/estado; salvo que se indique “contenido revisado”, no es una certificación técnica línea por línea.
 
 Usa `alcance-produccion.md` para el estado funcional, `precios.md` para oferta comercial y `configuracion-por-negocio.md` para cada alta. Los documentos legales y de seguridad deben conservarse y consultarse con su responsable.
 
 | Documento | Para qué sirve | Estado | Última revisión |
 | --- | --- | --- | --- |
-| [`alcance-produccion.md`](alcance-produccion.md) | Estado funcional, límites, arquitectura, seguridad y operación | vigente | 2026-11-25, contenido actualizado |
-| [`auditoria-panel.md`](auditoria-panel.md) | Hallazgos técnicos de navegación, permisos, estilos y pruebas del panel | operativo | 2026-12-05, simulación integral enlazada |
+| [`alcance-produccion.md`](alcance-produccion.md) | Estado funcional, límites, arquitectura, seguridad y operación | vigente | 2026-12-05, reorganización de Administración documentada |
+| [`auditoria-panel.md`](auditoria-panel.md) | Hallazgos técnicos de navegación, permisos, estilos y pruebas del panel | operativo | 2026-12-05, primera reorganización visual implementada |
 | [`aviso-privacidad.md`](aviso-privacidad.md) | Aviso para tratamiento de datos personales | legal | Clasificación 2026-11-25; revisión legal según versión |
 | [`catalogo-producto.md`](catalogo-producto.md) | Catálogo por pantallas y capacidades | vigente | 2026-11-25, referencia de precios añadida |
 | [`cloudflare.md`](cloudflare.md) | Configuración/operación Cloudflare y almacenamiento | operativo | Clasificación 2026-11-25; revisar cambios del proveedor |
@@ -44,6 +44,7 @@ Usa `alcance-produccion.md` para el estado funcional, `precios.md` para oferta c
 | [`roadmap-v2.md`](roadmap-v2.md) | Bitácora/plan histórico de evolución V2 | histórico | Clasificación 2026-11-25; no es roadmap vigente |
 | [`seguridad/revision-externa.md`](seguridad/revision-externa.md) | Evidencia/revisión de seguridad | legal | Clasificación 2026-11-25; proteger evidencia y datos |
 | [`simulacion-integral-uso-panel.md`](simulacion-integral-uso-panel.md) | Simulación de punta a punta y propuesta única para ordenar el panel | operativo | 2026-12-05, simulación estática |
+| [`simulacion-inspeccion-paneles-admin.md`](simulacion-inspeccion-paneles-admin.md) | Inspección simulada de todas las pantallas de administración y decisiones de reorganización | operativo | 2026-12-05, reorganización implementada; revisión visual pendiente |
 | [`venta/kit-comercial.md`](venta/kit-comercial.md) | Guion y proceso de calificación comercial | comercial | 2026-11-25, frase de precio actualizada |
 | [`venta/propuesta-workana.md`](venta/propuesta-workana.md) | Texto comercial para Workana | comercial | 2026-11-25, precio y alcance actualizados |
 | [`archive/README.md`](archive/README.md) | Criterios y lista de material archivado | histórico | 2026-11-25, creado |

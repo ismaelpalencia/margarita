@@ -8,6 +8,9 @@ La simulación integral de tareas, hallazgos y propuesta está en
 auditoría conserva los hallazgos técnicos previos; la simulación no implica
 validación visual en navegador ni prueba real con varias cuentas Meta.
 
+La inspección de administración por panel y sus decisiones de reorganización está en
+[simulacion-inspeccion-paneles-admin.md](./simulacion-inspeccion-paneles-admin.md). La primera reorganización de WhatsApp y Sistema ya está implementada; falta inspección visual interactiva en móvil/escritorio, temas y tamaños de letra.
+
 Esta auditoría revisa los recorridos de agentes y administradores, la navegación, los estados de carga/error/vacío, la legibilidad y el comportamiento responsive. Se anotan solo problemas confirmados en código o pruebas; no se considera validación visual una compilación.
 
 ## Alcance revisado en esta pasada

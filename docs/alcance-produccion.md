@@ -18,7 +18,7 @@ La versión desplegable actual está limitada a una WABA por workspace. La rama 
 - Contactos, etiquetas, bajas, consentimiento declarado, bloqueo y acciones masivas.
 - Mensajes de texto y multimedia, plantillas aprobadas por Meta, botones/listas cuando corresponden, respuestas rápidas y campañas controladas.
 - Las respuestas rápidas se pueden crear, editar, activar, desactivar y eliminar desde administración. El borrado afecta la plantilla guardada del espacio, no mensajes ya enviados.
-- Usuarios, roles de administrador/agente, sesiones, auditoría, reportes, configuración y respaldos.
+- Usuarios, roles de administrador/agente, sesiones, auditoría, reportes, configuración y respaldos. En Administración, WhatsApp y Sistema agrupan sus tareas en pestañas dentro de la misma ruta; no cambia el contrato de sus formularios ni endpoints.
 - Preferencia Normal/Grande/Muy grande con escala más perceptible en mensajes y controles de escritura, sin escalar imágenes. El panel de conversación usa más altura disponible y los controles para grabar/revisar audio se mantienen compactos; las vistas previas usan el alto visible de la pantalla.
 - Respuesta automática opcional cuando no hay agentes habilitados para el número en estado disponible/en atención ni administradores con sesión activa, con activación manual para ausencias planificadas. Tiene mensaje y límite de repetición separados del horario comercial; si la regla de fuera de horario ya respondió, se evita duplicar mensajes.
 - IA configurable con conocimiento, modos de sugerencia/respuesta, límites, presupuesto y handoff. El negocio es responsable de validar el contenido y los resultados.
@@ -118,7 +118,7 @@ Antes de habilitar clientes, completa [`configuracion-por-negocio.md`](configura
 - Definir/pactar límites de IA, llamadas/minutos y política de consumo de cada cuenta.
 - Verificar backup/restore y retención en un entorno no productivo de cada cliente.
 - Mantener identificadas las rutas EJS aún activas junto con las rutas Angular; no eliminar vistas por no aparecer en el router Angular.
-- Completar la auditoría funcional y responsive del panel; el estado y la cobertura actual están en [`auditoria-panel.md`](auditoria-panel.md). La compilación y las pruebas de componentes no sustituyen las pruebas visuales en navegador.
+- Completar la auditoría funcional y responsive del panel; la primera reorganización de WhatsApp y Sistema ya compila, pero requiere revisión visual en navegador a varios anchos y temas. El estado y la cobertura actual están en [`auditoria-panel.md`](auditoria-panel.md). La compilación y las pruebas de componentes no sustituyen las pruebas visuales en navegador.
 
 ## Criterios para vender
 
