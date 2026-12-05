@@ -1,3 +1,5 @@
+import { escapeCsvCell } from "./csv";
+
 export type LeadCsvRow = {
     id: string;
     email: string | null;
@@ -10,16 +12,6 @@ export type LeadCsvRow = {
     status: string;
     createdAt: Date;
 };
-
-function csvCell(value: string | null): string {
-    if (value == null) {
-        return "";
-    }
-
-    const escaped = value.replace(/"/g, '""');
-
-    return /[,"\r\n]/.test(escaped) ? `"${escaped}"` : escaped;
-}
 
 function fieldObject(value: unknown): Record<string, unknown> {
     return value && typeof value === "object" && !Array.isArray(value)
@@ -105,7 +97,7 @@ export function buildLeadsCsv(
         ...fieldKeys.map((key) => `dato_${key}`)
     ];
 
-    const rows = [headers.map((header) => csvCell(header)).join(",")];
+    const rows = [headers.map(escapeCsvCell).join(",")];
 
     for (const lead of leads) {
         const fields = fieldObject(lead.fields);
@@ -114,7 +106,7 @@ export function buildLeadsCsv(
             ...fieldKeys.map((key) => fieldValue(fields[key]))
         ];
 
-        rows.push(values.map((value) => csvCell(value)).join(","));
+        rows.push(values.map((value) => escapeCsvCell(value ?? "")).join(","));
     }
 
     return "\uFEFF" + rows.join("\r\n");

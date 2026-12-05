@@ -87,9 +87,11 @@ La IA existente permite configurar proveedor/modelo, conocimiento de negocio, in
 ## Seguridad, datos y continuidad
 
 - El servidor autentica sesiones y aplica roles en las rutas protegidas.
+- Las revocaciones de sesiones de un administrador se limitan al workspace de su cuenta.
 - Webhook de Meta valida firma cuando la app está configurada; producción requiere el secreto correspondiente.
 - Campos sensibles se cifran en reposo; la clave `ENCRYPTION_KEY` y secretos de integración deben custodiase fuera de Git y respaldarse de forma segura.
 - Acceso a archivos debe conservar autorización de sesión, workspace y relación con el recurso.
+- Las exportaciones CSV neutralizan valores de usuario que una hoja de cálculo podría interpretar como fórmula.
 - No guardar tokens, SDP, TURN credentials ni credenciales de Meta en logs, capturas o reportes.
 - Respaldos requieren volumen persistente, retención acordada, control de acceso y restauración de prueba en entorno desechable.
 - El negocio debe definir consentimiento, bajas, finalidad, retención, exportación, borrado, responsable de cuenta y solicitudes de privacidad.

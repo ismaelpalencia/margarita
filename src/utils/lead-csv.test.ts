@@ -106,3 +106,26 @@ test("escapa comas y comillas en los datos del flujo", () => {
 
     assert.match(csv, /"Dijo ""sí"", pero pidió llamada"/);
 });
+
+test("neutraliza valores de leads que una hoja de cálculo podría ejecutar", () => {
+    const csv = buildLeadsCsv(
+        [
+            {
+                id: "lead-1",
+                email: "ana@example.com",
+                name: "Ana",
+                phone: "2221234567",
+                interest: '=HYPERLINK("https://ejemplo.test","abrir")',
+                notes: null,
+                fields: { extra: "\t=2+2" },
+                source: "INBOUND",
+                status: "NUEVO",
+                createdAt: new Date("2026-11-11T12:00:00.000Z")
+            }
+        ],
+        { columns: ["interes"], includeFields: true }
+    );
+
+    assert.match(csv, /'=HYPERLINK/);
+    assert.match(csv, /"'\t=2\+2"/);
+});

@@ -3,7 +3,11 @@ import { LogLevel, LogModule } from "@prisma/client";
 import { appConfig } from "../config/app.config";
 import { prisma } from "../config/prisma";
 import { describeDevice } from "../utils/user-agent";
-import { isSessionIdle } from "../utils/session";
+import {
+    isSessionIdle,
+    sessionRevokeWhere
+} from "../utils/session";
+import type { SessionRevokeScope } from "../utils/session";
 import { LogService } from "./log.service";
 
 export type SessionView = {
@@ -157,17 +161,13 @@ export class SessionService {
         };
     }
 
-    /** Cierra una sesión. Sin `userId` solo se permite desde el admin. */
+    /** Cierra una sesión dentro del usuario o workspace indicado. */
     static async revoke(
         tokenId: string,
-        options: { userId?: string } = {}
+        options: SessionRevokeScope
     ): Promise<number> {
         const result = await prisma.userSession.updateMany({
-            where: {
-                tokenId,
-                isActive: true,
-                ...(options.userId ? { userId: options.userId } : {})
-            },
+            where: sessionRevokeWhere(tokenId, options),
             data: {
                 isActive: false
             }

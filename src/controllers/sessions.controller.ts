@@ -1,13 +1,13 @@
 import { NextFunction, Request, Response } from "express";
 
 import { SessionService } from "../services/session.service";
-import { LogLevel, LogModule } from "@prisma/client";
+import { LogLevel, LogModule, UserRole } from "@prisma/client";
 import { LogService } from "../services/log.service";
 import { appConfig } from "../config/app.config";
 
 /**
- * Sesiones activas. El admin ve las de toda la empresa y puede cerrar
- * cualquiera; cada persona puede cerrar las suyas y "todas las demás".
+ * Sesiones activas. El admin ve y puede cerrar sesiones de su workspace;
+ * cada persona puede cerrar las suyas y "todas las demás".
  */
 export class SessionsController {
     private static wantsJson(req: Request): boolean {
@@ -61,7 +61,7 @@ export class SessionsController {
         const basePath = req.baseUrl.includes("/agent")
             ? "/agent/sessions"
             : "/admin/sessions";
-        const forAdmin = basePath.startsWith("/admin");
+        const forAdmin = req.user!.role === UserRole.ADMIN;
 
         if (!tokenId) {
             if (SessionsController.wantsJson(req)) return res.status(400).json({ error: "revoke" });
@@ -77,7 +77,9 @@ export class SessionsController {
         try {
             const closed = await SessionService.revoke(
                 tokenId,
-                forAdmin ? {} : { userId: req.user!.id }
+                forAdmin
+                    ? { workspaceId: req.user!.workspaceId }
+                    : { userId: req.user!.id }
             );
 
             if (closed > 0) {

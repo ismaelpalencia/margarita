@@ -119,6 +119,8 @@ El servicio principal se configura para Railway mediante `railway.json`; revisa 
 - Usa HTTPS y valida la firma del webhook de Meta.
 - Conserva `ENCRYPTION_KEY` y secretos fuera de Git; limita acceso al volumen, base y cuenta de Meta.
 - Revisa migraciones, permisos y restauración de backups antes de publicar.
+- Las revocaciones administrativas de sesión se restringen a usuarios del mismo workspace.
+- Las exportaciones CSV neutralizan valores que podrían ejecutarse como fórmulas al abrirlos en una hoja de cálculo.
 - Mantén separadas las credenciales de Margarita y Calls. No registres tokens, SDP, claves TURN ni contenido sensible.
 - Configura consentimiento, exclusiones y bajas antes de cualquier campaña.
 

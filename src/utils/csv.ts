@@ -16,19 +16,25 @@ function formatCell(value: CsvCell): string {
     return String(value);
 }
 
-function escapeCell(value: string): string {
+export function escapeCsvCell(value: string): string {
+    /**
+     * Las comillas CSV no evitan que Excel evalúe una fórmula. Anteponemos
+     * un apóstrofo si hay espacios/control al inicio y luego un operador.
+     */
+    const neutralized = /^[\s\uFEFF]*[=+\-@]/u.test(value);
+    const safeValue = neutralized
+        ? `'${value}`
+        : value;
     const needsQuotes =
-        /[",\n\r]/.test(value) ||
-        value !== value.trim() ||
-        value.startsWith("=") ||
-        value.startsWith("+") ||
-        value.startsWith("@");
+        neutralized ||
+        /[",\n\r]/.test(safeValue) ||
+        safeValue !== safeValue.trim();
 
     if (!needsQuotes) {
-        return value;
+        return safeValue;
     }
 
-    return `"${value.replace(/"/g, '""')}"`;
+    return `"${safeValue.replace(/"/g, '""')}"`;
 }
 
 /**
@@ -39,12 +45,12 @@ export function toCsv(
     rows: Array<Record<string, CsvCell>>,
     columns: string[]
 ): string {
-    const lines = [columns.map((column) => escapeCell(column)).join(",")];
+    const lines = [columns.map((column) => escapeCsvCell(column)).join(",")];
 
     for (const row of rows) {
         lines.push(
             columns
-                .map((column) => escapeCell(formatCell(row[column])))
+                .map((column) => escapeCsvCell(formatCell(row[column])))
                 .join(",")
         );
     }

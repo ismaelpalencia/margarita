@@ -1,3 +1,26 @@
+export type SessionRevokeScope =
+    | { userId: string; workspaceId?: never }
+    | { workspaceId: string; userId?: never };
+
+export function sessionRevokeWhere(tokenId: string, scope: SessionRevokeScope) {
+    const hasUserScope = typeof scope?.userId === "string" && scope.userId.length > 0;
+    const hasWorkspaceScope =
+        typeof scope?.workspaceId === "string" && scope.workspaceId.length > 0;
+
+    if (!tokenId || hasUserScope === hasWorkspaceScope) {
+        throw new Error("La revocación requiere un token y un único alcance válido.");
+    }
+
+    return {
+        tokenId,
+        isActive: true,
+        ...(hasUserScope ? { userId: scope.userId } : {}),
+        ...(hasWorkspaceScope
+            ? { user: { is: { workspaceId: scope.workspaceId } } }
+            : {})
+    };
+}
+
 export function getSessionExpiresAt(): Date {
     const expiresIn = process.env.JWT_EXPIRES_IN || "7d";
 

@@ -26,9 +26,24 @@ test("escapa comas, comillas y saltos de línea", () => {
 });
 
 test("neutraliza fórmulas al inicio (Excel)", () => {
-    const csv = toCsv([{ valor: "=1+1" }], ["valor"]);
+    const csv = toCsv(
+        [
+            { valor: "=1+1" },
+            { valor: "  +1+1" },
+            { valor: "\t@SUM(1,1)" },
+            { valor: "-2+3" },
+            { valor: "\uFEFF=1+1" },
+            { valor: "\u00A0=1+1" }
+        ],
+        ["valor"]
+    );
 
-    assert.match(csv, /"=1\+1"/);
+    assert.match(csv, /'=1\+1/);
+    assert.match(csv, /"'  \+1\+1"/);
+    assert.match(csv, /"'\t@SUM\(1,1\)"/);
+    assert.match(csv, /'-2\+3/);
+    assert.match(csv, /'\uFEFF=1\+1/);
+    assert.match(csv, /"'\u00A0=1\+1"/);
 });
 
 test("los valores vacíos quedan en blanco", () => {
