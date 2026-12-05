@@ -1,40 +1,21 @@
 import { Routes } from '@angular/router';
-import { DashboardPage } from './dashboard.page';
-import { AgentDashboardPage } from './agent-dashboard.page';
-import { AgentInboxPage } from './agent-inbox.page';
-import { AdminInboxPage } from './admin-inbox.page';
-import { LoginPage } from './login.page';
-import { AdminContactsPage } from './admin-contacts.page';
-import { AdminContactCreatePage } from './admin-contact-create.page';
-import { AdminContactDetailPage } from './admin-contact-detail.page';
-import { AdminCampaignsPage } from './admin-campaigns.page';
-import { AdminTagsPage } from './admin-tags.page';
-import { AdminQuickRepliesPage } from './admin-quick-replies.page';
-import { SessionsPage } from './sessions.page';
-import { AdminRepliesPage } from './admin-replies.page';
-import { AdminTemplatesPage } from './admin-templates.page';
-import { AdminHoursPage } from './admin-hours.page';
-import { AdminGuidePage } from './admin-guide.page';
-import { AdminUsersPage } from './admin-users.page';
-import { AccountPage } from './account.page';
-import { NotFoundPage } from './not-found.page';
 
 export const routes: Routes = [
-  { path: 'panel/login', component: LoginPage },
-  { path: 'panel', pathMatch: 'full', component: NotFoundPage },
-  { path: 'panel/admin/dashboard', component: DashboardPage },
-  { path: 'panel/admin/conversations', component: AdminInboxPage },
+  { path: 'panel/login', loadComponent: () => import('./login.page').then((page) => page.LoginPage) },
+  { path: 'panel', pathMatch: 'full', loadComponent: () => import('./not-found.page').then((page) => page.NotFoundPage) },
+  { path: 'panel/admin/dashboard', loadComponent: () => import('./dashboard.page').then((page) => page.DashboardPage) },
+  { path: 'panel/admin/conversations', loadComponent: () => import('./admin-inbox.page').then((page) => page.AdminInboxPage) },
   { path: 'panel/admin/conversations/:id', loadComponent: () => import('./agent-conversation.page').then((page) => page.AgentConversationPage) },
-  { path: 'panel/admin/contacts', component: AdminContactsPage },
-  { path: 'panel/admin/contacts/new', component: AdminContactCreatePage },
-  { path: 'panel/admin/contacts/:id', component: AdminContactDetailPage },
-  { path: 'panel/admin/campaigns', component: AdminCampaignsPage },
+  { path: 'panel/admin/contacts', loadComponent: () => import('./admin-contacts.page').then((page) => page.AdminContactsPage) },
+  { path: 'panel/admin/contacts/new', loadComponent: () => import('./admin-contact-create.page').then((page) => page.AdminContactCreatePage) },
+  { path: 'panel/admin/contacts/:id', loadComponent: () => import('./admin-contact-detail.page').then((page) => page.AdminContactDetailPage) },
+  { path: 'panel/admin/campaigns', loadComponent: () => import('./admin-campaigns.page').then((page) => page.AdminCampaignsPage) },
   { path: 'panel/admin/campaigns/create', loadComponent: () => import('./admin-campaign-workflow.page').then((page) => page.AdminCampaignWorkflowPage) },
   { path: 'panel/admin/campaigns/:id', loadComponent: () => import('./admin-campaign-workflow.page').then((page) => page.AdminCampaignWorkflowPage) },
   { path: 'panel/admin/reports', loadComponent: () => import('./admin-reports.page').then((page) => page.AdminReportsPage) },
-  { path: 'panel/admin/tags', component: AdminTagsPage },
-  { path: 'panel/admin/quick-replies', component: AdminQuickRepliesPage },
-  { path: 'panel/admin/sessions', component: SessionsPage },
+  { path: 'panel/admin/tags', loadComponent: () => import('./admin-tags.page').then((page) => page.AdminTagsPage) },
+  { path: 'panel/admin/quick-replies', loadComponent: () => import('./admin-quick-replies.page').then((page) => page.AdminQuickRepliesPage) },
+  { path: 'panel/admin/sessions', loadComponent: () => import('./sessions.page').then((page) => page.SessionsPage) },
   { path: 'panel/admin/whatsapp', loadComponent: () => import('./admin-whatsapp.page').then((page) => page.AdminWhatsAppPage) },
   { path: 'panel/admin/backup', loadComponent: () => import('./admin-backup.page').then((page) => page.AdminBackupPage) },
   { path: 'panel/admin/system', loadComponent: () => import('./admin-system.page').then((page) => page.AdminSystemPage) },
@@ -57,19 +38,19 @@ export const routes: Routes = [
   { path: 'panel/admin/ai/guided-flows', loadComponent: () => import('./admin-guided-flows.page').then((page) => page.AdminGuidedFlowsPage) },
   { path: 'panel/admin/ai/guided-flows/new', loadComponent: () => import('./admin-guided-flows.page').then((page) => page.AdminGuidedFlowsPage) },
   { path: 'panel/admin/ai/guided-flows/:id', loadComponent: () => import('./admin-guided-flows.page').then((page) => page.AdminGuidedFlowsPage) },
-  { path: 'panel/admin/replies', component: AdminRepliesPage },
-  { path: 'panel/admin/templates', component: AdminTemplatesPage },
-  { path: 'panel/admin/hours', component: AdminHoursPage },
-  { path: 'panel/admin/guide', component: AdminGuidePage },
-  { path: 'panel/admin/users', component: AdminUsersPage },
-  { path: 'panel/admin/users/new', component: AdminUsersPage },
-  { path: 'panel/admin/users/:id', component: AdminUsersPage },
-  { path: 'panel/admin/account/:section', component: AccountPage },
+  { path: 'panel/admin/replies', loadComponent: () => import('./admin-replies.page').then((page) => page.AdminRepliesPage) },
+  { path: 'panel/admin/templates', loadComponent: () => import('./admin-templates.page').then((page) => page.AdminTemplatesPage) },
+  { path: 'panel/admin/hours', loadComponent: () => import('./admin-hours.page').then((page) => page.AdminHoursPage) },
+  { path: 'panel/admin/guide', loadComponent: () => import('./admin-guide.page').then((page) => page.AdminGuidePage) },
+  { path: 'panel/admin/users', loadComponent: () => import('./admin-users.page').then((page) => page.AdminUsersPage) },
+  { path: 'panel/admin/users/new', loadComponent: () => import('./admin-users.page').then((page) => page.AdminUsersPage) },
+  { path: 'panel/admin/users/:id', loadComponent: () => import('./admin-users.page').then((page) => page.AdminUsersPage) },
+  { path: 'panel/admin/account/:section', loadComponent: () => import('./account.page').then((page) => page.AccountPage) },
   { path: 'panel/agent', pathMatch: 'full', redirectTo: 'panel/agent/dashboard' },
-  { path: 'panel/agent/dashboard', component: AgentDashboardPage },
-  { path: 'panel/agent/account/:section', component: AccountPage },
-  { path: 'panel/agent/sessions', component: SessionsPage },
-  { path: 'panel/agent/conversations', component: AgentInboxPage },
+  { path: 'panel/agent/dashboard', loadComponent: () => import('./agent-dashboard.page').then((page) => page.AgentDashboardPage) },
+  { path: 'panel/agent/account/:section', loadComponent: () => import('./account.page').then((page) => page.AccountPage) },
+  { path: 'panel/agent/sessions', loadComponent: () => import('./sessions.page').then((page) => page.SessionsPage) },
+  { path: 'panel/agent/conversations', loadComponent: () => import('./agent-inbox.page').then((page) => page.AgentInboxPage) },
   { path: 'panel/agent/conversations/:id', loadComponent: () => import('./agent-conversation.page').then((page) => page.AgentConversationPage) },
-  { path: '**', component: NotFoundPage },
+  { path: '**', loadComponent: () => import('./not-found.page').then((page) => page.NotFoundPage) },
 ];

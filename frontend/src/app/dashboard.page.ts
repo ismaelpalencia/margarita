@@ -29,8 +29,8 @@ interface DashboardResponse {
       </section>
     } @else if (data(); as model) {
       <div class="intro">
-        <div><p class="eyebrow">PANEL OPERATIVO</p><h1>Hola, {{ firstName(model.user.name) }}</h1><p class="subtitle">Este es el estado actual de tu operación.</p></div>
-        @if (model.activeNumber) { <div class="number-chip"><span class="phone-icon">◉</span><span><small>NÚMERO ACTIVO</small><strong>{{ model.activeNumber.displayName || model.activeNumber.phoneNumber }}</strong></span></div> }
+        <div><p class="eyebrow">{{ model.activeNumber ? 'RESUMEN DE LA LÍNEA' : 'RESUMEN GENERAL' }}</p><h1>Hola, {{ firstName(model.user.name) }}</h1><p class="subtitle">Este es el estado actual de tu operación.</p></div>
+        @if (model.activeNumber) { <div class="number-chip"><span class="phone-icon">◎</span><span><small>LÍNEA EN CONTEXTO</small><strong>{{ model.activeNumber.displayName || model.activeNumber.phoneNumber }}</strong></span></div> }
       </div>
 
       @if (model.unassignedCount > 0) {
@@ -38,7 +38,7 @@ interface DashboardResponse {
       }
 
       <section class="metric-grid" aria-label="Resumen de conversaciones">
-        <article class="metric-card"><div class="metric-heading"><span>Conversaciones abiertas</span><span class="metric-icon mint">◷</span></div><strong>{{ model.dashboard.stats.openConversations }}</strong><small>En todos los números activos</small></article>
+        <article class="metric-card"><div class="metric-heading"><span>Conversaciones abiertas</span><span class="metric-icon mint">◷</span></div><strong>{{ model.dashboard.stats.openConversations }}</strong><small>En la línea seleccionada</small></article>
         <article class="metric-card"><div class="metric-heading"><span>Sin asignar</span><span class="metric-icon amber">↗</span></div><strong>{{ model.dashboard.stats.unassignedConversations }}</strong><small>Esperando a un agente</small></article>
         <article class="metric-card"><div class="metric-heading"><span>En atención</span><span class="metric-icon blue">◎</span></div><strong>{{ model.dashboard.stats.inProgressConversations }}</strong><small>Con respuesta en curso</small></article>
         <article class="metric-card"><div class="metric-heading"><span>Entregadas por IA</span><span class="metric-icon violet">✳</span></div><strong>{{ model.handoffCount }}</strong><small>Requieren atención humana</small></article>

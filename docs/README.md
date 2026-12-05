@@ -7,6 +7,7 @@ Usa `alcance-produccion.md` para el estado funcional, `precios.md` para oferta c
 | Documento | Para qué sirve | Estado | Última revisión |
 | --- | --- | --- | --- |
 | [`alcance-produccion.md`](alcance-produccion.md) | Estado funcional, límites, arquitectura, seguridad y operación | vigente | 2026-11-25, contenido actualizado |
+| [`auditoria-panel.md`](auditoria-panel.md) | Hallazgos técnicos de navegación, permisos, estilos y pruebas del panel | operativo | 2026-12-05, simulación integral enlazada |
 | [`aviso-privacidad.md`](aviso-privacidad.md) | Aviso para tratamiento de datos personales | legal | Clasificación 2026-11-25; revisión legal según versión |
 | [`catalogo-producto.md`](catalogo-producto.md) | Catálogo por pantallas y capacidades | vigente | 2026-11-25, referencia de precios añadida |
 | [`cloudflare.md`](cloudflare.md) | Configuración/operación Cloudflare y almacenamiento | operativo | Clasificación 2026-11-25; revisar cambios del proveedor |
@@ -30,6 +31,7 @@ Usa `alcance-produccion.md` para el estado funcional, `precios.md` para oferta c
 | [`marca.md`](marca.md) | Sistema de marca | vigente | Clasificación 2026-11-25 |
 | [`modelo-comercial.md`](modelo-comercial.md) | Modelo de instalación, venta y alta | comercial | 2026-11-25, precios y onboarding actualizados |
 | [`multinumero.md`](multinumero.md) | Alcance de varios números en una instalación | operativo | Clasificación 2026-11-25 |
+| [`multi-waba-implementation.md`](multi-waba-implementation.md) | Contexto, aislamiento y verificación del soporte multi-WABA | operativo | Clasificación 2026-11-25; revisar tras pruebas reales |
 | [`operacion/runbook.md`](operacion/runbook.md) | Procedimientos de operación y respuesta | operativo | Clasificación 2026-11-25; seguir versión aprobada |
 | [`plantilla-railway.md`](plantilla-railway.md) | Plantilla de despliegue de cliente | operativo | Clasificación 2026-11-25; validar variables actuales |
 | [`precios.md`](precios.md) | Fuente de verdad de precios, planes y exclusiones | comercial | 2026-11-25, creado |
@@ -41,6 +43,7 @@ Usa `alcance-produccion.md` para el estado funcional, `precios.md` para oferta c
 | [`reportes-cobranza.md`](reportes-cobranza.md) | Reportes de un vertical/función heredada | histórico | Clasificación 2026-11-25; validar flag y cliente antes de uso |
 | [`roadmap-v2.md`](roadmap-v2.md) | Bitácora/plan histórico de evolución V2 | histórico | Clasificación 2026-11-25; no es roadmap vigente |
 | [`seguridad/revision-externa.md`](seguridad/revision-externa.md) | Evidencia/revisión de seguridad | legal | Clasificación 2026-11-25; proteger evidencia y datos |
+| [`simulacion-integral-uso-panel.md`](simulacion-integral-uso-panel.md) | Simulación de punta a punta y propuesta única para ordenar el panel | operativo | 2026-12-05, simulación estática |
 | [`venta/kit-comercial.md`](venta/kit-comercial.md) | Guion y proceso de calificación comercial | comercial | 2026-11-25, frase de precio actualizada |
 | [`venta/propuesta-workana.md`](venta/propuesta-workana.md) | Texto comercial para Workana | comercial | 2026-11-25, precio y alcance actualizados |
 | [`archive/README.md`](archive/README.md) | Criterios y lista de material archivado | histórico | 2026-11-25, creado |

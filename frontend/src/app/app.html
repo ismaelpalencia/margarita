@@ -27,36 +27,36 @@
       }
     }
     <ng-template #panelNavigation>
-    <p class="nav-label">{{ isAgent ? 'MI TRABAJO' : 'OPERACIÓN' }}</p>
+    <p class="nav-label">{{ isAgent ? 'MI TRABAJO' : 'OPERACIÓN DIARIA' }}</p>
 
       @if (isAgent) {
         <a class="nav-link" routerLink="/panel/agent/dashboard" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }"><ui-icon class="nav-icon" name="home"/>Resumen</a>
         <a class="nav-link" routerLink="/panel/agent/conversations" routerLinkActive="active"><ui-icon class="nav-icon" name="inbox"/>Conversaciones@if (unreadTotal() > 0) { <span class="nav-badge">{{ unreadTotal() }}</span> }</a>
-        <a class="nav-link" href="/panel/agent/conversations?assigned=unassigned"><span class="nav-icon">!</span>Sin asignar@if (unassignedCount() > 0) { <span class="nav-badge unassigned">{{ unassignedCount() }}</span> }</a>
-        <a class="nav-link" routerLink="/panel/agent/sessions" routerLinkActive="active"><span class="nav-icon">◉</span>Sesiones</a>
+        <a class="nav-link" href="/panel/agent/conversations?assigned=unassigned"><ui-icon class="nav-icon" name="filter"/>Sin asignar@if (unassignedCount() > 0) { <span class="nav-badge unassigned">{{ unassignedCount() }}</span> }</a>
+        <a class="nav-link" routerLink="/panel/agent/sessions" routerLinkActive="active"><ui-icon class="nav-icon" name="clock"/>Sesiones</a>
       } @else {
         <a class="nav-link" routerLink="/panel/admin/dashboard" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }"><ui-icon class="nav-icon" name="home"/>Resumen</a>
       <a class="nav-link" routerLink="/panel/admin/conversations" routerLinkActive="active"><ui-icon class="nav-icon" name="inbox"/>Conversaciones@if (unreadTotal() > 0) { <span class="nav-badge">{{ unreadTotal() }}</span> }</a>
-      <a class="nav-link" href="/panel/admin/conversations?assigned=unassigned"><span class="nav-icon">!</span>Sin asignar@if (unassignedCount() > 0) { <span class="nav-badge unassigned">{{ unassignedCount() }}</span> }</a>
+      <a class="nav-link" href="/panel/admin/conversations?assigned=unassigned"><ui-icon class="nav-icon" name="filter"/>Sin asignar@if (unassignedCount() > 0) { <span class="nav-badge unassigned">{{ unassignedCount() }}</span> }</a>
       <a class="nav-link" routerLink="/panel/admin/contacts" routerLinkActive="active"><ui-icon class="nav-icon" name="users"/>Contactos</a>
       <a class="nav-link" routerLink="/panel/admin/tags" routerLinkActive="active"><ui-icon class="nav-icon" name="tag"/>Etiquetas</a>
       <a class="nav-link" routerLink="/panel/admin/quick-replies" routerLinkActive="active"><ui-icon class="nav-icon" name="template"/>Respuestas rápidas</a>
-      @if (shell()?.collectionsEnabled) { <a class="nav-link" routerLink="/panel/admin/replies" routerLinkActive="active"><span class="nav-icon">✓</span>Reglas de respuestas</a> }
-      <a class="nav-link" routerLink="/panel/admin/templates" routerLinkActive="active"><span class="nav-icon">▤</span>Plantillas</a>
-      <a class="nav-link" routerLink="/panel/admin/hours" routerLinkActive="active"><span class="nav-icon">◷</span>Horarios</a>
-      <a class="nav-link" routerLink="/panel/admin/guide" routerLinkActive="active"><span class="nav-icon">?</span>Guía</a>
-      <a class="nav-link" routerLink="/panel/admin/sessions" routerLinkActive="active"><span class="nav-icon">◉</span>Sesiones</a>
-      <a class="nav-link" routerLink="/panel/admin/users" routerLinkActive="active"><span class="nav-icon">♧</span>Equipo</a>
-      <a class="nav-link" routerLink="/panel/admin/whatsapp" routerLinkActive="active"><span class="nav-icon">⌁</span>WhatsApp</a>
-      <a class="nav-link" routerLink="/panel/admin/backup" routerLinkActive="active"><span class="nav-icon">⇩</span>Respaldos</a>
-      <a class="nav-link" routerLink="/panel/admin/service-metrics" routerLinkActive="active"><span class="nav-icon">▥</span>Servicio</a>
-      <a class="nav-link" routerLink="/panel/admin/logs" routerLinkActive="active"><span class="nav-icon">≡</span>Bitácora</a>
-      <a class="nav-link" routerLink="/panel/admin/leads" routerLinkActive="active"><span class="nav-icon">♧</span>Leads</a>
-      <a class="nav-link" routerLink="/panel/admin/campaigns" routerLinkActive="active"><span class="nav-icon">↗</span>Campañas</a>
-      @if (shell()?.collectionsEnabled) { <a class="nav-link" routerLink="/panel/admin/reports" routerLinkActive="active"><span class="nav-icon">▥</span>Reportes</a> }
-      <p class="nav-label nav-label-lower">CONFIGURACIÓN</p>
-      <a class="nav-link" routerLink="/panel/admin/system" routerLinkActive="active"><span class="nav-icon">⚙</span>Sistema</a>
-      <a class="nav-link" routerLink="/panel/admin/ai" routerLinkActive="active"><span class="nav-icon">✧</span>Automatización</a>
+      @if (shell()?.collectionsEnabled) { <a class="nav-link" routerLink="/panel/admin/replies" routerLinkActive="active"><ui-icon class="nav-icon" name="check"/>Reglas de respuestas</a> }
+      <a class="nav-link" routerLink="/panel/admin/templates" routerLinkActive="active"><ui-icon class="nav-icon" name="template"/>Plantillas</a>
+      <a class="nav-link" routerLink="/panel/admin/hours" routerLinkActive="active"><ui-icon class="nav-icon" name="clock"/>Horarios</a>
+      <a class="nav-link" routerLink="/panel/admin/guide" routerLinkActive="active"><ui-icon class="nav-icon" name="file"/>Guía</a>
+      <a class="nav-link" routerLink="/panel/admin/sessions" routerLinkActive="active"><ui-icon class="nav-icon" name="clock"/>Sesiones</a>
+      <a class="nav-link" routerLink="/panel/admin/users" routerLinkActive="active"><ui-icon class="nav-icon" name="users"/>Equipo</a>
+      <a class="nav-link" routerLink="/panel/admin/whatsapp" routerLinkActive="active"><ui-icon class="nav-icon" name="whatsapp"/>WhatsApp</a>
+      <a class="nav-link" routerLink="/panel/admin/backup" routerLinkActive="active"><ui-icon class="nav-icon" name="backup"/>Respaldos</a>
+      <a class="nav-link" routerLink="/panel/admin/service-metrics" routerLinkActive="active"><ui-icon class="nav-icon" name="chart"/>Servicio</a>
+      <a class="nav-link" routerLink="/panel/admin/logs" routerLinkActive="active"><ui-icon class="nav-icon" name="file"/>Bitácora</a>
+      <a class="nav-link" routerLink="/panel/admin/leads" routerLinkActive="active"><ui-icon class="nav-icon" name="users"/>Leads</a>
+      <a class="nav-link" routerLink="/panel/admin/campaigns" routerLinkActive="active"><ui-icon class="nav-icon" name="send"/>Campañas</a>
+      @if (shell()?.collectionsEnabled) { <a class="nav-link" routerLink="/panel/admin/reports" routerLinkActive="active"><ui-icon class="nav-icon" name="chart"/>Reportes</a> }
+      <p class="nav-label nav-label-lower">ADMINISTRACIÓN</p>
+      <a class="nav-link" routerLink="/panel/admin/system" routerLinkActive="active"><ui-icon class="nav-icon" name="settings"/>Sistema</a>
+      <a class="nav-link" routerLink="/panel/admin/ai" routerLinkActive="active"><ui-icon class="nav-icon" name="settings"/>Automatización</a>
       }
 
     </ng-template>

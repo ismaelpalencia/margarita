@@ -1,7 +1,12 @@
 # Auditoría del panel
 
-**Estado:** primera pasada en curso
-**Última revisión:** 2026-11-30
+**Estado:** simulación estática completada; primera pasada visual implementada; validación visual pendiente
+**Última revisión:** 2026-12-05
+
+La simulación integral de tareas, hallazgos y propuesta está en
+[simulacion-integral-uso-panel.md](./simulacion-integral-uso-panel.md). Esta
+auditoría conserva los hallazgos técnicos previos; la simulación no implica
+validación visual en navegador ni prueba real con varias cuentas Meta.
 
 Esta auditoría revisa los recorridos de agentes y administradores, la navegación, los estados de carga/error/vacío, la legibilidad y el comportamiento responsive. Se anotan solo problemas confirmados en código o pruebas; no se considera validación visual una compilación.
 

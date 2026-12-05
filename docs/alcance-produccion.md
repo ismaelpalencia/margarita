@@ -1,6 +1,6 @@
 # Margarita: alcance de producto y producción
 
-**Revisión:** 4 de diciembre de 2026. Este documento describe el estado del código del repositorio; no verifica el estado de un despliegue concreto. La disponibilidad de WhatsApp, llamadas, IA y almacenamiento depende de las cuentas y servicios configurados en cada instalación.
+**Revisión:** 5 de diciembre de 2026. Este documento describe el estado del código del repositorio; no verifica el estado de un despliegue concreto. La disponibilidad de WhatsApp, llamadas, IA y almacenamiento depende de las cuentas y servicios configurados en cada instalación.
 
 Los precios y límites comerciales se mantienen en [`precios.md`](precios.md). Para dar de alta un negocio usa [`configuracion-por-negocio.md`](configuracion-por-negocio.md).
 
@@ -29,6 +29,7 @@ La versión desplegable actual está limitada a una WABA por workspace. La rama 
 - La bandeja, exportación CSV y borrado masivo de leads se limitan al número activo. Los registros históricos sin número inferible se conservan en una vista separada para no atribuirlos a una línea incorrecta.
 - Cada agente puede tener números permitidos; el servidor comprueba asignación y permiso vigente al reclamar conversaciones y consultar llamadas o medios. La lista vacía conserva el acceso a todos los números del espacio.
 - Los indicadores de «Sin asignar» y los dashboards del agente siguen el número activo; los contadores enviados en vivo se desglosan por línea y respetan los números permitidos al agente.
+- El trabajo visual en curso aplica una capa editorial al shell, resumen, bandeja y conversación (contexto de línea, navegación, tipografía y superficies) sin modificar rutas ni reglas operativas; requiere revisión visual en navegadores y tamaños reales antes de considerarse validado en producción.
 - Las notificaciones push se envían a suscripciones vinculadas al usuario activo: administradores reciben rutas de administración y agentes reciben mensajes de conversaciones asignadas, respetando sus números permitidos. El historial de la campana del panel queda aislado por usuario y rol; no es un historial compartido en el navegador.
 - Las bandejas de admin y agente muestran de forma compacta si sigue abierta la ventana de 24 horas y permiten filtrar por ese estado. La selección múltiple permite enviar respuestas rápidas activas a los chats elegibles; las conversaciones fuera de ventana se omiten y necesitan una plantilla aprobada.
 
@@ -47,7 +48,7 @@ Navegador ↔ WebRTC/WSS ↔ `services/calls` ↔ Meta Calling API
 ```
 
 - `src/`: servidor Express, rutas, middlewares, controladores, servicios, trabajos, validaciones y vistas.
-- `frontend/`: panel Angular autenticado. Es el panel operativo principal.
+- `frontend/`: panel Angular autenticado. Es el panel operativo principal; las vistas se cargan bajo demanda por ruta para reducir descarga y parseo inicial. Las rutas públicas permanecen iguales.
 - `prisma/`: schema y migraciones versionadas.
 - `services/calls/`: servicio Node independiente para señalización y ciclo de llamadas. Margarita conserva usuarios, permisos, workspace, conversación, historial y auditoría. Calls no debe escribir directamente en tablas cifradas ni persistir SDP/tokens.
 - `landing/`: sitio comercial estático generado por `npm run landing:build`.
