@@ -408,12 +408,23 @@ export class App {
       }
 
       this.pendingNumberId.set('');
-      await this.router.navigateByUrl(this.isAgent ? '/panel/agent/dashboard' : '/panel/admin/dashboard');
+      const dashboardUrl = this.isAgent ? '/panel/agent/dashboard' : '/panel/admin/dashboard';
+      if (this.router.url.split(/[?#]/)[0] === dashboardUrl) {
+        // Angular ignora por defecto una navegación al mismo URL y dejaría
+        // visible el dashboard con los datos de la línea anterior.
+        this.reloadNumberDashboard();
+        return;
+      }
+      await this.router.navigateByUrl(dashboardUrl);
     } catch (error) {
       this.numberSwitchError.set(error instanceof Error ? error.message : 'No se pudo cambiar el número. Inténtalo de nuevo.');
     } finally {
       this.numberSwitching.set(false);
     }
+  }
+
+  protected reloadNumberDashboard(): void {
+    window.location.reload();
   }
 
   private resolvePageName(path: string): string {

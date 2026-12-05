@@ -110,6 +110,18 @@ describe('App', () => {
     expect(submittedBody).toEqual({ numberId: 'number-other', redirectTo: '/panel/admin/dashboard' });
     expect((page.querySelector('.number-switch select') as HTMLSelectElement).value).toBe('number-other');
     expect(apply.textContent).toContain('Aplicar');
+
+    const appForTest = fixture.componentInstance as unknown as { reloadNumberDashboard: () => void };
+    const reload = vi.spyOn(appForTest, 'reloadNumberDashboard').mockImplementation(() => {});
+    Object.defineProperty(TestBed.inject(Router), 'url', { configurable: true, get: () => '/panel/admin/dashboard' });
+    select.value = 'number-main';
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+    fixture.detectChanges();
+    apply.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(reload).toHaveBeenCalledOnce();
+    expect((page.querySelector('.number-switch select') as HTMLSelectElement).value).toBe('number-main');
     fixture.destroy();
   });
 
