@@ -14,9 +14,9 @@
     </div>
     @if (shell(); as data) {
       @if (data.numbers.length > 1) {
-        <form class="number-switch" [action]="isAgent ? '/agent/number/switch' : '/admin/number/switch'" method="post" (change)="switchNumber($event)">
+        <form class="number-switch" [action]="isAgent ? '/agent/number/switch' : '/admin/number/switch'" method="post" (submit)="switchNumber($event)">
           <input type="hidden" name="redirectTo" value="">
-          <select name="numberId" aria-label="Número activo" [value]="data.activeNumberId || ''">
+          <select name="numberId" aria-label="Número activo" [value]="pendingNumberId() || data.activeNumberId || ''" [disabled]="numberSwitching()" (change)="selectNumber($event)">
             @for (group of numberGroups(); track group.id) {
               <optgroup [label]="group.name">
                 @for (number of group.numbers; track number.id) {
@@ -25,7 +25,9 @@
               </optgroup>
             }
           </select>
+          <button type="submit" [disabled]="numberSwitching() || !pendingNumberId() || pendingNumberId() === data.activeNumberId">{{ numberSwitching() ? 'Cambiando…' : 'Aplicar' }}</button>
         </form>
+        @if (numberSwitchError()) { <p class="number-switch-error" role="alert">{{ numberSwitchError() }}</p> }
       } @else if (data.numbers.length === 1) {
         <p class="number-single"><span>{{ data.numbers[0].businessAccountName }}</span><strong>{{ data.numbers[0].displayName || data.numbers[0].phoneNumber }}</strong><small>{{ data.numbers[0].phoneNumber }}</small></p>
       }

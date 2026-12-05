@@ -21,17 +21,33 @@ export class ActiveNumberController {
                 ? rawRedirect
                 : "/";
 
-        const belongsToWorkspace = (res.locals.activeNumbers || []).some(
-            (number: { id: string }) => number.id === numberId
+        const selectedNumber = (res.locals.activeNumbers || []).find(
+            (number: { id: string; isActive: boolean }) =>
+                number.id === numberId && number.isActive
         );
 
-        if (belongsToWorkspace) {
-            res.cookie(appConfig.activeNumberCookieName, numberId, {
-                httpOnly: true,
-                secure: process.env.NODE_ENV === "production",
-                sameSite: "lax",
-                maxAge: 30 * 24 * 60 * 60 * 1000
-            });
+        if (!selectedNumber) {
+            const wantsJson = Boolean(
+                req.accepts("json") && !req.accepts("html")
+            );
+            const error = "Ese número no está disponible para tu cuenta.";
+
+            if (wantsJson) {
+                return res.status(400).json({ error });
+            }
+
+            return res.status(400).send(error);
+        }
+
+        res.cookie(appConfig.activeNumberCookieName, numberId, {
+            httpOnly: true,
+            secure: process.env.NODE_ENV === "production",
+            sameSite: "lax",
+            maxAge: 30 * 24 * 60 * 60 * 1000
+        });
+
+        if (req.accepts("json") && !req.accepts("html")) {
+            return res.json({ ok: true, activeNumberId: selectedNumber.id });
         }
 
         return res.redirect(safeRedirect);

@@ -57,6 +57,9 @@ export class App {
   protected readonly isAgent = window.location.pathname.startsWith('/panel/agent');
   protected readonly isPublic = window.location.pathname === '/panel/login';
   protected readonly mobileMenuOpen = signal(false);
+  protected readonly pendingNumberId = signal('');
+  protected readonly numberSwitching = signal(false);
+  protected readonly numberSwitchError = signal('');
   private readonly router = inject(Router);
   protected readonly callFeature = inject(CallFeatureService);
   protected readonly pageName = signal(this.resolvePageName(window.location.pathname));
@@ -266,14 +269,14 @@ export class App {
     return bytes.buffer;
   }
 
-  private async loadShell(): Promise<void> {
+  private async loadShell(): Promise<boolean> {
     try {
       const response = await fetch('/panel/shell', {
         credentials: 'same-origin',
         cache: 'no-store',
         headers: { Accept: 'application/json' }
       });
-      if (!response.ok) return;
+      if (!response.ok) return false;
       const data = await response.json() as ShellData;
       this.shell.set(this.latestBadges ? {
         ...data,
@@ -282,8 +285,10 @@ export class App {
         numbers: data.numbers.map((number) => ({ ...number, unreadCount: this.latestBadges?.unreadByNumber[number.id] ?? number.unreadCount }))
       } : data);
       this.updateDocumentTitle(this.latestBadges?.dashboardUnread ?? data.unreadTotal ?? 0);
+      return true;
     } catch {
       /** Si el armazón falla, la página sigue sin contadores. */
+      return false;
     }
   }
 
@@ -367,13 +372,48 @@ export class App {
 
   private updateDocumentTitle(unread: number): void { document.title = formatNotificationTitle(unread); }
 
-  protected switchNumber(event: Event): void {
+  protected selectNumber(event: Event): void {
     const select = event.target as HTMLSelectElement;
-    const form = select.form;
-    if (!form) return;
-    const redirect = form.querySelector('input[name="redirectTo"]') as HTMLInputElement | null;
-    if (redirect) redirect.value = this.isAgent ? '/panel/agent/dashboard' : '/panel/admin/dashboard';
-    form.submit();
+    this.pendingNumberId.set(select.value);
+    this.numberSwitchError.set('');
+  }
+
+  protected async switchNumber(event: Event): Promise<void> {
+    event.preventDefault();
+    const numberId = this.pendingNumberId();
+    const activeNumberId = this.shell()?.activeNumberId;
+    if (!numberId || numberId === activeNumberId || this.numberSwitching()) return;
+
+    this.numberSwitching.set(true);
+    this.numberSwitchError.set('');
+    try {
+      const form = event.currentTarget as HTMLFormElement;
+      const response = await fetch(form.getAttribute('action') || form.action, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({
+          numberId,
+          redirectTo: this.isAgent ? '/panel/agent/dashboard' : '/panel/admin/dashboard'
+        })
+      });
+      const result = await response.json() as { ok?: boolean; activeNumberId?: string; error?: string };
+      if (!response.ok || result.ok !== true || result.activeNumberId !== numberId) {
+        throw new Error(result.error || 'No se pudo cambiar al número seleccionado. Inténtalo de nuevo.');
+      }
+
+      const shellRefreshed = await this.loadShell();
+      if (!shellRefreshed || this.shell()?.activeNumberId !== numberId) {
+        throw new Error('El servidor no confirmó el cambio de número. Vuelve a intentarlo.');
+      }
+
+      this.pendingNumberId.set('');
+      await this.router.navigateByUrl(this.isAgent ? '/panel/agent/dashboard' : '/panel/admin/dashboard');
+    } catch (error) {
+      this.numberSwitchError.set(error instanceof Error ? error.message : 'No se pudo cambiar el número. Inténtalo de nuevo.');
+    } finally {
+      this.numberSwitching.set(false);
+    }
   }
 
   private resolvePageName(path: string): string {

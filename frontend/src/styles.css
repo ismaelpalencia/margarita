@@ -602,3 +602,13 @@ app-agent-conversation-page .detail-error a { color:#43816d; }
 @media(prefers-reduced-motion:reduce) { .voice-recorder *, .audio-message-card * { scroll-behavior:auto; } }
 
 @media(max-width:760px) { .call-presence { width:auto; max-width:142px; min-width:34px; height:32px; gap:6px; justify-content:flex-start; padding:0 8px; }.call-presence span { position:static; width:auto; height:auto; overflow:hidden; clip-path:none; font-size:var(--fs10); text-overflow:ellipsis; }.call-presence i { width:7px; height:7px; flex:0 0 7px; } }
+
+/* Selección de línea con confirmación visible y usable en Safari móvil. */
+.number-switch { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:6px; }
+.number-switch::before { grid-column:1/-1; }
+.number-switch select { min-width:0; }
+.number-switch button { min-height:42px; padding:0 11px; border:1px solid #d6b56e; border-radius:8px; color:#f9f5e9; background:#8b6a2d; font:inherit; font-size:var(--fs11); font-weight:700; cursor:pointer; }
+.number-switch button:disabled { opacity:.55; cursor:default; }
+.number-switch button:focus-visible,.number-switch select:focus-visible { outline:3px solid #e4bd69; outline-offset:2px; }
+.number-switch-error { margin:-1px 5px 10px; color:#ffd0c9; font-size:var(--fs11); line-height:1.35; }
+html[data-theme="dark"] .number-switch button { border-color:#c9a45a; color:#17241d; background:#dfbd72; }

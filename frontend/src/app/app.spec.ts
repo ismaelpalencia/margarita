@@ -72,6 +72,47 @@ describe('App', () => {
     fixture.destroy();
   });
 
+  it('applies the selected WhatsApp number and confirms it from the refreshed shell', async () => {
+    let activeNumberId = 'number-main';
+    let submittedBody: { numberId?: string } | null = null;
+    const numbers = [
+      { id: 'number-main', displayName: 'Principal', phoneNumber: '+5215550000000', businessAccountName: 'WABA principal', businessAccountId: 'waba-main', unreadCount: 0 },
+      { id: 'number-other', displayName: 'Ventas', phoneNumber: '+5215550000001', businessAccountName: 'WABA secundaria', businessAccountId: 'waba-secondary', unreadCount: 2 },
+    ];
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input);
+      if (url === '/panel/shell') {
+        return { ok: true, json: async () => ({ role: 'ADMIN', userName: 'Eduardo', collectionsEnabled: true, activeNumberId, numbers, unreadTotal: 0, unassignedCount: 0 }) } as Response;
+      }
+      if (url === '/admin/number/switch') {
+        submittedBody = JSON.parse(String(init?.body)) as { numberId?: string };
+        activeNumberId = submittedBody.numberId || activeNumberId;
+        return { ok: true, json: async () => ({ ok: true, activeNumberId }) } as Response;
+      }
+      return { ok: true, json: async () => ({ notifySoundEnabled: false, notifyBrowserEnabled: false }) } as Response;
+    });
+
+    const fixture = TestBed.createComponent(App);
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const page = fixture.nativeElement as HTMLElement;
+    const select = page.querySelector('.number-switch select') as HTMLSelectElement;
+    select.value = 'number-other';
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+    fixture.detectChanges();
+
+    const apply = page.querySelector('.number-switch button[type="submit"]') as HTMLButtonElement;
+    expect(apply.disabled).toBe(false);
+    apply.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(submittedBody).toEqual({ numberId: 'number-other', redirectTo: '/panel/admin/dashboard' });
+    expect((page.querySelector('.number-switch select') as HTMLSelectElement).value).toBe('number-other');
+    expect(apply.textContent).toContain('Aplicar');
+    fixture.destroy();
+  });
+
   it('opens every remaining panel from the Más sheet and closes it with Escape', async () => {
     const fixture = TestBed.createComponent(App);
     await fixture.whenStable();
