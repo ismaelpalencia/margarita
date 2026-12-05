@@ -35,15 +35,24 @@ export class AdminWhatsAppController {
 
     static async show(req: Request, res: Response) {
         const webhookUrl = `${appConfig.appUrl}/webhooks/meta/whatsapp`;
+        res.setHeader("Cache-Control", "no-store");
 
         try {
             const [accounts, managedNumbers] = await Promise.all([
                 WhatsAppAccountService.listAccounts(req.user!.workspaceId),
                 WhatsAppNumberService.listManagedNumbers(req.user!.workspaceId)
             ]);
+            const hasRequestedAccount = Object.prototype.hasOwnProperty.call(req.query, "accountId");
             const requestedAccountId = typeof req.query.accountId === "string" ? req.query.accountId : undefined;
+            if (hasRequestedAccount && (!requestedAccountId || !accounts.some((item) => item.id === requestedAccountId))) {
+                const message = "La cuenta de WhatsApp solicitada no está disponible. Actualiza la página e inténtalo de nuevo.";
+                if (req.accepts("json") && !req.accepts("html")) {
+                    return res.status(404).json({ error: message });
+                }
+                return res.redirect(`/panel/admin/whatsapp?error=${encodeURIComponent(message)}`);
+            }
             const activeNumberAccountId = req.activeNumber?.whatsappAccountId;
-            const selectedAccountId = [requestedAccountId, activeNumberAccountId, accounts.find((item) => item.isActive)?.id, accounts[0]?.id]
+            const selectedAccountId = [requestedAccountId, ...(hasRequestedAccount ? [] : [activeNumberAccountId]), accounts.find((item) => item.isActive)?.id, accounts[0]?.id]
                 .find((id) => id && accounts.some((item) => item.id === id));
             const account = selectedAccountId ? await WhatsAppAccountService.getAccount(req.user!.workspaceId, selectedAccountId) : null;
             const numbers = managedNumbers.filter((number) => number.whatsappAccountId === selectedAccountId);
