@@ -281,6 +281,14 @@ html[data-theme="dark"] .page-content app-admin-hours-page .absence-preview p { 
 @keyframes wa-tab-panel-in { from { opacity:0; transform:translateY(6px); } to { opacity:1; transform:translateY(0); } }
 app-admin-whatsapp-page .wa-workspace { display:grid; grid-template-columns:minmax(190px,220px) minmax(0,1fr); align-items:start; gap:18px; }
 app-admin-whatsapp-page .wa-workspace-content { min-width:0; }
+app-admin-whatsapp-page .wa-account-switch { display:grid; grid-template-columns:minmax(200px,320px) minmax(0,1fr); align-items:end; gap:8px 14px; margin:0 0 16px; padding:14px 16px; border:1px solid #e3eae6; border-radius:12px; background:#fff; color:#233b35; }
+app-admin-whatsapp-page .wa-account-switch label { display:grid; gap:6px; font-size:var(--fs13); font-weight:650; }
+app-admin-whatsapp-page .wa-account-switch select { width:100%; min-width:0; padding:10px 12px; border:1px solid #ccd8d1; border-radius:8px; background:#fff; color:inherit; font:inherit; }
+app-admin-whatsapp-page .wa-account-switch span { align-self:center; color:#6b7b75; font-size:var(--fs12); line-height:1.5; }
+app-admin-whatsapp-page .wa-account-switch :focus-visible { outline:3px solid #d59b30; outline-offset:2px; }
+html[data-theme="dark"] app-admin-whatsapp-page .wa-account-switch,html.dark app-admin-whatsapp-page .wa-account-switch { border-color:#2e4136; background:#17231c; color:#e2e8f0; }
+html[data-theme="dark"] app-admin-whatsapp-page .wa-account-switch select,html.dark app-admin-whatsapp-page .wa-account-switch select { border-color:#334155; background:#0b1220; color:#e2e8f0; }
+html[data-theme="dark"] app-admin-whatsapp-page .wa-account-switch span,html.dark app-admin-whatsapp-page .wa-account-switch span { color:#a8b6c9; }
 app-admin-whatsapp-page .wa-sections { position:sticky; top:18px; display:grid; align-content:start; gap:5px; max-height:calc(100dvh - 36px); overflow-y:auto; margin:0; padding:7px; border:1px solid #e3eae6; border-radius:12px; background:#f6f8f6; }
 app-admin-whatsapp-page .wa-sections button { display:flex; align-items:center; gap:11px; width:100%; min-height:43px; padding:10px 11px; border:0; border-radius:8px; color:#5a6d62; background:transparent; text-align:left; font:inherit; font-size:var(--fs13); font-weight:650; cursor:pointer; transition:color 160ms ease-out,background-color 160ms ease-out,box-shadow 160ms ease-out; }
 app-admin-whatsapp-page .wa-sections button ui-icon { display:flex; color:currentColor; }
@@ -311,6 +319,7 @@ app-admin-whatsapp-page .wa-flows-card>header { align-items:center; }
   app-admin-whatsapp-page .wa-workspace { grid-template-columns:minmax(0,1fr); gap:12px; }
   app-admin-whatsapp-page .wa-sections { position:relative; top:auto; display:flex; max-height:none; margin:0; overflow-x:auto; overflow-y:hidden; scroll-snap-type:x proximity; scrollbar-width:thin; }
   app-admin-whatsapp-page .wa-sections button { flex:0 0 auto; width:auto; min-height:42px; scroll-snap-align:start; }
+  app-admin-whatsapp-page .wa-account-switch { grid-template-columns:minmax(0,1fr); gap:8px; padding:12px; }
 }
 @media(prefers-reduced-motion:reduce) {
   app-admin-whatsapp-page .wa-sections.wa-tab-transition + .wa-workspace-content .wa-tab-panel { animation:none; }

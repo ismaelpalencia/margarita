@@ -31,9 +31,9 @@ type WhatsAppSection = 'overview' | 'numbers' | 'flows' | 'account';
           <button type="button" [class.active]="activeSection() === 'flows'" [attr.aria-current]="activeSection() === 'flows' ? 'page' : null" (click)="openSection('flows')"><ui-icon name="template"/><span>Flows</span></button>
           <button type="button" [class.active]="activeSection() === 'account'" [attr.aria-current]="activeSection() === 'account' ? 'page' : null" (click)="openSection('account')"><ui-icon name="settings"/><span>Cuenta y webhook</span></button>
         </nav>
+        <main class="wa-workspace-content">
         @if ((data()?.accounts?.length || 0) > 1) { <form class="wa-account-switch" action="/panel/admin/whatsapp" method="get"><label>Cuenta de WhatsApp<select name="accountId" [value]="data()?.selectedAccountId || ''" (change)="($any($event.target).form).requestSubmit()">@for (account of data()?.accounts || []; track account.id) { <option [value]="account.id">{{ account.displayName }} · ID {{ account.businessAccountId }}{{ account.isActive ? '' : ' · Desactivada' }}</option> }</select></label><input type="hidden" name="section" [value]="activeSection()"><span>Los números y las acciones de esta pantalla se limitan a la cuenta elegida.</span></form> }
         @if (activeSection() === 'numbers' && (data()?.numbers?.length || 0) > 0) { <label class="wa-phone-switch">Teléfono de esta WABA<select [value]="selectedPhoneId()" aria-label="Filtrar por teléfono" (change)="selectPhone($event)"><option value="all">Todos los teléfonos de esta WABA</option>@for (number of data()?.numbers || []; track number.id) { <option [value]="number.id">{{ number.displayName || number.phoneNumber }} · {{ number.phoneNumber }}</option> }</select><span>Elige una línea para ver y configurar sus datos.</span></label> }
-        <main class="wa-workspace-content">
         @if (activeSection() === 'overview') {
         <div class="wa-overview-grid wa-tab-panel">
           <article><small>Cuenta conectada</small><strong>{{ data()?.account?.displayName }}</strong><span>ID de Meta: {{ data()?.account?.businessAccountId }}</span></article>
