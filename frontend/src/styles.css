@@ -569,3 +569,36 @@ app-agent-conversation-page .detail-error>b { display:grid; width:31px; height:3
 app-agent-conversation-page .detail-error h1 { margin:0; color:#183d32; font-size:var(--fs19); }
 app-agent-conversation-page .detail-error p,app-agent-conversation-page .detail-error a { color:#82908a; font-size:var(--fs11); }
 app-agent-conversation-page .detail-error a { color:#43816d; }
+
+/* Audio messages, voice recorder, and compact mobile call status. */
+.audio-message-card { display:flex; width:min(100%, 390px); align-items:flex-start; gap:10px; margin:4px 0 7px; padding:10px; border:1px solid #dce8df; border-radius:13px; color:#29483a; background:#f8fbf7; }
+.audio-message-icon { display:grid; width:34px; height:34px; flex:0 0 34px; place-items:center; border-radius:10px; color:#216b4e; background:#e6f1e8; }
+.audio-message-icon ui-icon { width:18px; height:18px; }
+.audio-message-content { flex:1; min-width:0; }
+.audio-message-content>strong { display:block; margin:1px 0 5px; font-size:var(--fs11); font-weight:700; }
+.audio-message-card .audio-player { width:100%; height:38px; margin:0 0 3px; }
+.audio-message-card .media-link { display:inline-block; margin:2px 0 0; color:#276b50; font-size:var(--fs10); }
+.outgoing-bubble .audio-message-card { border-color:#ffffff52; color:#234a38; background:#f7fbf6; }
+.voice-recorder { margin-top:8px; padding:11px; border:1px solid var(--ui-border); border-radius:13px; background:var(--ui-raised); }
+.voice-idle-state,.voice-recording-state,.voice-preview-heading,.voice-preview-actions { display:flex; align-items:center; gap:9px; }
+.voice-recording-state,.voice-preview-state { flex-wrap:wrap; }
+.voice-recording-state { justify-content:space-between; }
+.voice-recorder .recording-indicator { width:9px; height:9px; flex:0 0 9px; border-radius:50%; background:#bd4e42; box-shadow:0 0 0 4px #bd4e421b; }
+.voice-recorder .recording-time { font-size:var(--fs12); font-variant-numeric:tabular-nums; }
+.voice-preview-state { display:grid; gap:9px; }
+.voice-preview-heading { color:var(--ui-text); font-size:var(--fs12); font-weight:700; }
+.voice-preview-heading ui-icon { width:17px; height:17px; color:var(--brand-800); }
+.voice-recorder audio { display:block; width:100%; height:40px; }
+.voice-preview-actions { justify-content:flex-end; flex-wrap:wrap; }
+.voice-recorder button { min-height:40px; }
+@media(max-width:540px) {
+  .audio-message-card { width:min(100%, 330px); gap:8px; padding:8px; }
+  .audio-message-icon { width:31px; height:31px; flex-basis:31px; }
+  .audio-message-card .audio-player { height:36px; }
+  .voice-recorder { padding:9px; }
+  .voice-idle-state { align-items:stretch; }
+  .voice-idle-state button { flex:1; }
+}
+@media(prefers-reduced-motion:reduce) { .voice-recorder *, .audio-message-card * { scroll-behavior:auto; } }
+
+@media(max-width:760px) { .call-presence { width:auto; max-width:142px; min-width:34px; height:32px; gap:6px; justify-content:flex-start; padding:0 8px; }.call-presence span { position:static; width:auto; height:auto; overflow:hidden; clip-path:none; font-size:var(--fs10); text-overflow:ellipsis; }.call-presence i { width:7px; height:7px; flex:0 0 7px; } }

@@ -186,6 +186,21 @@ export class App {
     window.requestAnimationFrame(() => document.getElementById('mobile-more-toggle')?.focus());
   }
 
+  protected callPresenceLabel(): string {
+    if (!this.callFeature.receptionAvailable()) return 'Llamadas sin configurar';
+    if (this.callFeature.receptionSaving()) return 'Actualizando recepción';
+    if (this.callFeature.connectionStatus() === 'connecting') return 'Conectando llamadas';
+    if (this.callFeature.connectionStatus() !== 'connected') return 'Sin conexión';
+    if (this.callFeature.receptionAccepting()) return 'Recepción activa';
+    return this.callFeature.receptionReason() || 'Recepción pausada';
+  }
+
+  protected callPresenceAction(): string {
+    if (!this.callFeature.receptionAvailable()) return 'Las llamadas no están configuradas';
+    if (this.callFeature.connectionStatus() !== 'connected') return 'Reconectar llamadas';
+    return this.callFeature.receptionEnabled() ? 'Pausar recepción de llamadas' : 'Activar recepción de llamadas';
+  }
+
   @HostListener('document:keydown.escape')
   protected closeMobileMenuOnEscape(): void {
     this.closeMobileMenu();

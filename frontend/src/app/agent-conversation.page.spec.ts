@@ -46,6 +46,23 @@ describe('AgentConversationPage', () => {
           flowResponse: [],
           createdAt: '2026-11-22T12:00:00.000Z',
           errorText: null,
+        }, {
+          id: 'message-2',
+          direction: 'OUT',
+          type: 'AUDIO',
+          status: 'SENT',
+          source: 'WHATSAPP',
+          body: '[AUDIO]',
+          mediaId: null,
+          mediaAvailable: true,
+          isInternalNote: false,
+          aiSuggestionId: null,
+          replyTitle: null,
+          replyId: null,
+          interactiveType: null,
+          flowResponse: [],
+          createdAt: '2026-11-22T12:01:00.000Z',
+          errorText: null,
         }],
       },
       conversations: [],
@@ -95,7 +112,9 @@ describe('AgentConversationPage', () => {
 
     const page = fixture.nativeElement as HTMLElement;
     expect(page.querySelector('audio.audio-player')?.getAttribute('src')).toBe('/media/message-1');
-    expect(page.querySelector('a[href="/media/message-1"]')?.textContent).toContain('Descargar audio');
+    expect(page.querySelector('a[href="/media/message-1?download=1"]')?.textContent).toContain('Descargar audio');
+    expect(page.querySelector('audio[src="/media/message-2"]')).not.toBeNull();
+    expect(page.querySelector('.outgoing-bubble .audio-message-card strong')?.textContent).toContain('Audio enviado');
     expect(page.innerHTML).not.toContain('/media/meta-media-id');
   });
 });

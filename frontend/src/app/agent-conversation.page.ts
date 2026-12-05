@@ -3,6 +3,7 @@ import { DatePipe } from '@angular/common';
 import { ActivatedRoute } from '@angular/router';
 import { CallButtonComponent } from './ui/call-button.component';
 import { ConfirmDialogService } from './ui/confirm-dialog.service';
+import { IconComponent } from './ui/icon.component';
 
 interface ConversationMessage {
   id: string;
@@ -13,6 +14,7 @@ interface ConversationMessage {
   source: string;
   body: string | null;
   mediaId: string | null;
+  mediaAvailable?: boolean;
   isInternalNote: boolean;
   aiSuggestionId: string | null;
   replyTitle: string | null;
@@ -87,14 +89,14 @@ interface WhatsAppFlowOption { id: string; name: string; }
 @Component({
   selector: 'app-agent-conversation-page',
   standalone: true,
-  imports: [CallButtonComponent, DatePipe],
+  imports: [CallButtonComponent, DatePipe, IconComponent],
   template: `
     @if (loading()) {
       <div class="detail-loading"><span class="spinner"></span>Cargando conversación…</div>
     } @else if (error()) {
       <section class="detail-error" role="alert"><b>!</b><div><h1>No pudimos abrir la conversación</h1><p>{{ error() }}</p><a [href]="listUrl()">Volver a la bandeja</a></div></section>
     } @else if (data(); as model) {
-      <header class="detail-intro"><a [href]="listUrl()" class="back-link">← Bandeja</a><div class="detail-heading"><span class="detail-avatar">{{ initials(contactName(model)) }}</span><div class="contact-heading"><h1>{{ contactName(model) }}</h1><p>{{ model.conversation.contact.phone }}</p></div><div class="detail-header-badges">@if (model.conversation.whatsappNumber) { <span class="detail-pill">{{ model.conversation.whatsappNumber.displayName || model.conversation.whatsappNumber.phoneNumber }}</span> }<span class="detail-pill" [class.open-pill]="model.conversation.status === 'OPEN'">{{ model.conversation.status === 'OPEN' ? 'Abierta' : 'Cerrada' }}</span>@if (model.conversation.aiHandoffAt) { <span class="detail-pill handoff-pill">IA pidió atención</span> }<ui-call-button [conversationId]="model.conversation.id"/></div></div>
+      <header class="detail-intro"><a [href]="listUrl()" class="back-link">← Bandeja</a><div class="detail-heading"><span class="detail-avatar">{{ initials(contactName(model)) }}</span><div class="contact-heading"><h1>{{ contactName(model) }}</h1><p>{{ model.conversation.contact.phone }}</p></div><div class="detail-header-badges">@if (model.conversation.whatsappNumber) { <span class="detail-pill">{{ model.conversation.whatsappNumber.displayName || model.conversation.whatsappNumber.phoneNumber }}</span> }<span class="detail-pill" [class.open-pill]="model.conversation.status === 'OPEN'">{{ model.conversation.status === 'OPEN' ? 'Abierta' : 'Cerrada' }}</span>@if (model.conversation.aiHandoffAt) { <span class="detail-pill handoff-pill">IA pidió atención</span> }<ui-call-button [conversationId]="model.conversation.id" [contactName]="contactName(model)" [phone]="model.conversation.contact.phone" [numberName]="model.conversation.whatsappNumber?.displayName || model.conversation.whatsappNumber?.phoneNumber || ''"/></div></div>
       </header>
       <details #callHistoryDetails class="conversation-call-history" (toggle)="loadCallHistory($event)">
         <summary>Historial de llamadas @if (callHistory().length) { <span class="call-history-count">{{ callHistory().length }}</span> }</summary>
@@ -145,13 +147,13 @@ interface WhatsAppFlowOption { id: string; name: string; }
                       @if (!sharedContactCards(message.body).length) { <p class="shared-contact-empty">WhatsApp no incluyó datos visibles en esta tarjeta.</p> }
                     </section>
                   }
-                  @if (message.mediaId && message.type === 'AUDIO') { <audio class="audio-player" controls preload="none" [src]="mediaFileUrl(message)" [attr.aria-label]="'Audio recibido · ' + dateLabel(message.createdAt, model.timezone)">Tu navegador no puede reproducir este audio.</audio><a class="media-link" [href]="mediaFileUrl(message)" target="_blank" rel="noopener">Descargar audio</a> }
+                  @if ((message.mediaId || message.mediaAvailable) && message.type === 'AUDIO') { <div class="audio-message-card"><span class="audio-message-icon"><ui-icon name="audio"/></span><div class="audio-message-content"><strong>{{ message.direction === 'OUT' ? 'Audio enviado' : 'Audio recibido' }}</strong><audio class="audio-player" controls preload="none" [src]="mediaFileUrl(message)" [attr.aria-label]="(message.direction === 'OUT' ? 'Audio enviado · ' : 'Audio recibido · ') + dateLabel(message.createdAt, model.timezone)">Tu navegador no puede reproducir este audio.</audio><a class="media-link" [href]="mediaFileUrl(message) + '?download=1'" download>Descargar audio</a></div></div> }
                   @else if (message.mediaId && (message.type === 'IMAGE' || message.type === 'STICKER')) { <button type="button" class="media-preview-button" (click)="openMediaPreview(message)" [attr.aria-label]="'Abrir ' + mediaLabel(message.type)"><img [src]="mediaFileUrl(message)" [alt]="mediaLabel(message.type)" loading="lazy"></button> }
                   @else if (message.mediaId && message.type === 'VIDEO') { <video class="video-player" controls preload="metadata" [src]="mediaFileUrl(message)" [attr.aria-label]="'Video · ' + dateLabel(message.createdAt, model.timezone)">Tu navegador no puede reproducir este video.</video> }
                   @else if (message.mediaId && message.type === 'DOCUMENT') { <a class="document-card" [href]="mediaFileUrl(message)" target="_blank" rel="noopener"><span class="document-icon" aria-hidden="true">▤</span><span><strong>{{ message.body || 'Documento' }}</strong><small>Abrir documento</small></span></a> }
                   @else if (message.mediaId) { <a class="media-link" [href]="mediaFileUrl(message)" target="_blank" rel="noopener">{{ mediaLabel(message.type) }} · Abrir archivo</a> }
                   @if (isAdmin && message.mediaId && !message.deletedAt) { <button class="media-delete" type="button" (click)="removeRemoteMedia(message)">Eliminar archivo remoto y copia local</button> }
-                  @if (message.type !== 'CONTACT' && message.body && !(message.mediaId && isPlaceholder(message.body))) { <p>{{ message.body }}</p> }
+                  @if (message.type !== 'CONTACT' && message.body && !((message.mediaId || message.mediaAvailable) && isPlaceholder(message.body))) { <p>{{ message.body }}</p> }
                   @if (message.type !== 'CONTACT' && !message.body && !message.mediaId) { <p>[{{ message.type }}]</p> }
                   @if (message.replyTitle || message.replyId) { <small class="reply-label">Respuesta: {{ message.replyTitle || message.replyId }}</small> }
                   @if (message.interactiveType === 'nfm_reply') { <small class="message-label">RESPUESTA DE WHATSAPP FLOW</small> }
@@ -187,19 +189,16 @@ interface WhatsAppFlowOption { id: string; name: string; }
                 <input type="text" name="caption" maxlength="1024" placeholder="Texto opcional">
                 <button type="submit">Adjuntar</button>
               </form>
-              <div class="voice-recorder" aria-live="polite">
+              <section class="voice-recorder" aria-label="Nota de voz" aria-live="polite">
                 @if (recording()) {
-                  <span class="recording-indicator"><i></i>Grabando · {{ formatRecordingTime(recordingSeconds()) }}</span>
-                  <button type="button" class="voice-stop" (click)="stopVoiceRecording()">Detener</button>
+                  <div class="voice-recording-state"><span class="recording-indicator"><i></i></span><div><strong>Grabando nota de voz</strong><small>{{ formatRecordingTime(recordingSeconds()) }} · Máximo 3:00</small></div><button type="button" class="voice-stop" (click)="stopVoiceRecording()"><ui-icon name="check"/><span>Listo</span></button></div>
                 } @else if (voicePreviewUrl()) {
-                  <audio controls [src]="voicePreviewUrl()" aria-label="Escuchar nota de voz antes de enviarla"></audio>
-                  <button type="button" class="voice-send" [disabled]="sendingVoice()" (click)="sendVoiceNote(model)">{{ sendingVoice() ? 'Enviando…' : 'Enviar audio' }}</button>
-                  <button type="button" class="voice-discard" [disabled]="sendingVoice()" (click)="discardVoiceRecording()">Descartar</button>
+                  <div class="voice-preview-state"><div class="voice-preview-heading"><span class="voice-audio-icon"><ui-icon name="audio"/></span><div><strong>Vista previa</strong><small>{{ formatRecordingTime(recordingSeconds()) }} · Solo se enviará cuando pulses enviar</small></div></div><audio controls [src]="voicePreviewUrl()" aria-label="Escuchar nota de voz antes de enviarla"></audio><div class="voice-preview-actions"><button type="button" class="voice-discard" [disabled]="sendingVoice()" (click)="discardVoiceRecording()">Descartar</button><button type="button" class="voice-send" [disabled]="sendingVoice()" (click)="sendVoiceNote(model)"><ui-icon [name]="sendingVoice() ? 'clock' : 'send'"/><span>{{ sendingVoice() ? 'Enviando…' : 'Enviar audio' }}</span></button></div></div>
                 } @else {
-                  <button type="button" class="voice-start" (click)="startVoiceRecording()">🎙 Grabar audio de voz</button>
+                  <div class="voice-idle-state"><div><span class="voice-audio-icon"><ui-icon name="audio"/></span><span><strong>Nota de voz</strong><small>Graba hasta 3 minutos</small></span></div><button type="button" class="voice-start" (click)="startVoiceRecording()"><ui-icon name="plus"/><span>Grabar</span></button></div>
                 }
                 @if (voiceError()) { <small role="alert">{{ voiceError() }}</small> }
-              </div>
+              </section>
                 </div>
               </details>
             } @else {

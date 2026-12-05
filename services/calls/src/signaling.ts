@@ -12,6 +12,8 @@ type CallContext = {
   conversationId: string;
   contactId: string;
   phone: string;
+  contactName?: string;
+  numberName?: string;
   agentId: string;
   phoneNumberId: string;
   businessAccountId: string;
@@ -163,7 +165,7 @@ function deliverIncoming(call: CallRecord, socket: WebSocket, notifyClaim = fals
   const claimed = call.peer === socket ? call : state.claimIncoming(call.callId, claims.userId, socket);
   if (!claimed) return false;
   const context = claimed.context as CallContext;
-  send(socket, "call:incoming", { callId: claimed.callId, conversationId: claimed.conversationId, phone: context.phone, sdp: claimed.incomingSdp });
+  send(socket, "call:incoming", { callId: claimed.callId, conversationId: claimed.conversationId, phone: context.phone, contactName: context.contactName || context.phone, numberName: context.numberName || context.phoneNumberId, sdp: claimed.incomingSdp });
   if (notifyClaim) void notifyMargarita(lifecycleEvent(claimed, "RINGING", { recipientUserIds: claimed.recipientUserIds || [], pushUserIds: [], closePushUserIds: claimed.notifiedUserIds || [] })).catch(() => undefined);
   return true;
 }

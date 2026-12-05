@@ -1886,6 +1886,7 @@ export class MessageService {
                 data: {
                     status: MessageStatus.SENT,
                     wamid,
+                    mediaId,
                     metaResponse: toPrismaJson({
                         mediaId,
                         response: response.data

@@ -32,6 +32,9 @@ import { IconComponent } from './icon.component';
 })
 export class CallButtonComponent {
   readonly conversationId = input.required<string>();
+  readonly contactName = input('');
+  readonly phone = input('');
+  readonly numberName = input('');
   protected readonly feature = inject(CallFeatureService);
   private readonly toast = inject(ToastService);
   protected readonly busy = signal(false);
@@ -54,7 +57,7 @@ export class CallButtonComponent {
 
   protected async start(): Promise<void> {
     this.busy.set(true);
-    try { await this.feature.startCall(this.conversationId()); }
+    try { await this.feature.startCall(this.conversationId(), { contactName: this.contactName(), phone: this.phone(), numberName: this.numberName() }); }
     catch (error) { this.toast.show(error instanceof Error ? error.message : 'No se pudo iniciar la llamada.', 'error'); }
     finally { this.busy.set(false); }
   }

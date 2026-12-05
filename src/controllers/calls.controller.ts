@@ -271,6 +271,8 @@ export class CallsController {
             conversationId: conversation?.id || "",
             contactId: contact?.id || "",
             phone: contact?.phone || phone,
+            contactName: contact?.customName || contact?.profileName || contact?.phone || phone,
+            numberName: number.displayName || number.phoneNumber,
             agentId: agent?.id || "",
             phoneNumberId: number.phoneNumberId,
             businessAccountId: number.whatsappAccount.businessAccountId,

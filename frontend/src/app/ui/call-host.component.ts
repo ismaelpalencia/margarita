@@ -1,43 +1,75 @@
 import { Component, HostListener, inject } from '@angular/core';
 import { CallFeatureService } from './call-feature.service';
+import { IconComponent } from './icon.component';
 
 @Component({
   selector: 'ui-call-host',
   standalone: true,
+  imports: [IconComponent],
   template: `
     @if (feature.incoming(); as incoming) {
       <div class="call-backdrop" role="presentation">
-        <section class="call-card" role="dialog" aria-modal="true" aria-labelledby="incoming-call-title">
-          <span class="call-kicker">LLAMADA DE WHATSAPP</span>
-          <h2 id="incoming-call-title">Llamada entrante</h2>
-          <p>{{ incoming.phone || 'Contacto de WhatsApp' }}</p>
-          <div class="call-actions"><button type="button" class="call-tone" [attr.aria-pressed]="feature.isToneMuted()" (click)="feature.toggleToneMute()">{{ feature.isToneMuted() ? 'Activar tono' : 'Silenciar tono' }}</button><button type="button" class="call-reject" [disabled]="feature.status() === 'connecting'" (click)="feature.rejectIncoming()">Rechazar</button><button type="button" class="call-accept" [disabled]="feature.status() === 'connecting'" (click)="feature.acceptIncoming()">{{ feature.status() === 'connecting' ? 'Conectando…' : 'Contestar' }}</button></div>
-          @if (feature.status() === 'connecting') { <p class="call-note" role="status">Preparando el audio; puede tardar unos segundos…</p> }
+        <section class="call-card incoming-call" role="dialog" aria-modal="true" aria-labelledby="incoming-call-title" aria-describedby="incoming-call-phone">
+          <div class="call-card-top"><span class="call-kicker"><i></i>Llamada entrante</span><button type="button" class="call-tone" [attr.aria-pressed]="feature.isToneMuted()" (click)="feature.toggleToneMute()" [attr.aria-label]="feature.isToneMuted() ? 'Activar tono' : 'Silenciar tono'"><ui-icon name="audio"/></button></div>
+          <div class="call-avatar"><ui-icon name="phone"/></div>
+          <h2 id="incoming-call-title">{{ incoming.contactName || 'Contacto de WhatsApp' }}</h2>
+          <p id="incoming-call-phone" class="call-phone">{{ incoming.phone || 'Número no disponible' }}</p>
+          @if (incoming.numberName) { <p class="call-line">Línea: {{ incoming.numberName }}</p> }
+          @if (feature.status() === 'connecting') { <p class="call-note" role="status">Conectando el audio…</p> }
+          <div class="call-actions incoming-actions">
+            <button type="button" class="call-reject" [disabled]="feature.status() === 'connecting'" (click)="feature.rejectIncoming()"><ui-icon name="close"/><span>Rechazar</span></button>
+            <button type="button" class="call-accept" [disabled]="feature.status() === 'connecting'" (click)="feature.acceptIncoming()"><ui-icon name="phone"/><span>{{ feature.status() === 'connecting' ? 'Conectando…' : 'Contestar' }}</span></button>
+          </div>
+          <a class="call-open-conversation" [href]="conversationUrl(incoming.conversationId)"><ui-icon name="chat"/><span>Ver conversación</span></a>
         </section>
       </div>
     }
     @if (feature.active(); as call) {
-      <div class="call-backdrop" role="presentation">
-        <section class="call-card active-call" role="dialog" aria-modal="true" aria-labelledby="active-call-title">
-          <span class="call-kicker">LLAMADA DE WHATSAPP</span>
-          <h2 id="active-call-title">{{ feature.status() === 'active' ? 'Llamada activa' : 'Conectando…' }}</h2>
-          <p>{{ feature.status() === 'active' ? formatTime(feature.elapsedSeconds()) : (call.direction === 'INBOUND' ? 'Llamada entrante' : 'Llamando al contacto') }}</p>
-          @if (feature.error()) { <p class="call-error" role="alert">{{ feature.error() }}</p> }
-          <div class="call-actions">@if (feature.status() === 'connecting') { <button type="button" class="call-mute" [attr.aria-pressed]="feature.isToneMuted()" (click)="feature.toggleToneMute()">{{ feature.isToneMuted() ? 'Activar tono' : 'Silenciar tono' }}</button> }<button type="button" class="call-mute" [disabled]="feature.hangupRequested()" (click)="feature.toggleMute()">{{ feature.muted() ? 'Activar micrófono' : 'Silenciar micrófono' }}</button><button type="button" class="call-reject" [disabled]="feature.hangupRequested()" (click)="feature.hangup()">{{ feature.hangupRequested() ? 'Colgando…' : 'Colgar' }}</button></div>
-          <audio autoplay [srcObject]="feature.remoteStream()"></audio>
-        </section>
-      </div>
+      @if (feature.callMinimized()) {
+        <aside class="call-dock" role="status" aria-live="polite">
+          <span class="call-dock-indicator" [class.connecting]="feature.status() !== 'active'"></span>
+          <div class="call-dock-copy"><strong>{{ call.contactName || call.phone || 'Llamada de WhatsApp' }}</strong><small>{{ feature.status() === 'active' ? formatTime(feature.elapsedSeconds()) : 'Conectando audio…' }}@if (call.numberName) { · {{ call.numberName }} }</small></div>
+          <div class="call-dock-actions">
+            <a [href]="conversationUrl(call.conversationId)" aria-label="Abrir conversación" title="Abrir conversación"><ui-icon name="chat"/></a>
+            <button type="button" (click)="feature.restoreCall()" aria-label="Expandir llamada" title="Expandir llamada"><ui-icon name="chevron"/></button>
+            <button type="button" [class.is-muted]="feature.muted()" (click)="feature.toggleMute()" [attr.aria-label]="feature.muted() ? 'Activar micrófono' : 'Silenciar micrófono'" [title]="feature.muted() ? 'Activar micrófono' : 'Silenciar micrófono'"><ui-icon name="audio"/></button>
+            <button type="button" class="dock-hangup" (click)="feature.hangup()" [disabled]="feature.hangupRequested()" aria-label="Colgar" title="Colgar"><ui-icon name="phone"/></button>
+          </div>
+        </aside>
+      } @else {
+        <div class="call-backdrop" role="presentation">
+          <section class="call-card active-call" role="dialog" aria-modal="true" aria-labelledby="active-call-title">
+            <div class="call-card-top"><span class="call-kicker"><i class="active-dot"></i>{{ feature.status() === 'active' ? 'Llamada conectada' : 'Llamada de WhatsApp' }}</span><button type="button" class="call-minimize" (click)="feature.minimizeCall()" aria-label="Minimizar llamada" title="Minimizar llamada"><ui-icon name="chevron"/></button></div>
+            <div class="call-avatar active-avatar"><ui-icon name="phone"/></div>
+            <h2 id="active-call-title">{{ call.contactName || (call.direction === 'INBOUND' ? 'Llamada entrante' : 'Llamando al contacto') }}</h2>
+            @if (call.phone) { <p class="call-phone">{{ call.phone }}</p> }
+            @if (call.numberName) { <p class="call-line">Línea: {{ call.numberName }}</p> }
+            <p class="call-duration" role="timer">{{ feature.status() === 'active' ? formatTime(feature.elapsedSeconds()) : 'Preparando conexión…' }}</p>
+            @if (feature.error()) { <p class="call-error" role="alert">{{ feature.error() }}</p> }
+            <div class="call-actions active-actions">
+              <button type="button" class="call-control" [class.is-muted]="feature.muted()" [disabled]="feature.hangupRequested()" (click)="feature.toggleMute()"><span class="call-control-icon"><ui-icon [name]="feature.muted() ? 'audio' : 'audio'"/></span><span>{{ feature.muted() ? 'Activar micrófono' : 'Silenciar' }}</span></button>
+              <button type="button" class="call-hangup" [disabled]="feature.hangupRequested()" (click)="feature.hangup()"><ui-icon name="phone"/><span>{{ feature.hangupRequested() ? 'Colgando…' : 'Colgar' }}</span></button>
+            </div>
+            <a class="call-open-conversation" [href]="conversationUrl(call.conversationId)"><ui-icon name="chat"/><span>Volver a la conversación</span></a>
+            <audio autoplay [srcObject]="feature.remoteStream()"></audio>
+          </section>
+        </div>
+      }
     } @else if (feature.status() === 'error' && feature.error()) {
-      <div class="call-backdrop" role="presentation"><section class="call-card" role="alertdialog" aria-modal="true" aria-labelledby="call-error-title"><h2 id="call-error-title">No se pudo establecer la llamada</h2><p class="call-error">{{ feature.error() }}</p><button type="button" class="call-mute" (click)="feature.error.set(''); feature.status.set('idle')">Cerrar</button></section></div>
+      <div class="call-backdrop" role="presentation"><section class="call-card call-error-card" role="alertdialog" aria-modal="true" aria-labelledby="call-error-title"><span class="call-kicker">Llamada de WhatsApp</span><h2 id="call-error-title">No se pudo completar</h2><p class="call-error" role="alert">{{ feature.error() }}</p><button type="button" class="call-error-close" (click)="feature.error.set(''); feature.status.set('idle')">Cerrar</button></section></div>
     }
   `,
   styles: [`
-    :host{display:contents}.call-backdrop{position:fixed;z-index:120;inset:0;display:grid;place-items:center;padding:18px;background:#10251d99;animation:call-fade 160ms ease-out}.call-card{width:min(100%,420px);padding:26px;border:1px solid var(--ui-border,#d9e2dc);border-radius:18px;color:var(--ui-text,#21372d);background:var(--ui-surface,#fffdf8);box-shadow:0 20px 60px #06150f40;text-align:center;animation:call-pop 180ms ease-out}.call-kicker{color:var(--ui-muted,#748078);font-size:var(--fs11);font-weight:750;letter-spacing:.12em}.call-card h2{margin:8px 0;font-family:Georgia,"Times New Roman",serif;font-size:var(--fs26)}.call-card p{color:var(--ui-text-secondary,#64726a);font-size:var(--fs15)}.call-actions{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin-top:22px}.call-actions button,.call-card>button{min-height:44px;padding:10px 18px;border:1px solid transparent;border-radius:10px;font:inherit;font-weight:700;cursor:pointer}.call-actions button:focus-visible,.call-card>button:focus-visible{outline:3px solid var(--accent-amber,#c58a36);outline-offset:2px}.call-actions button:disabled{opacity:.6;cursor:not-allowed}.call-accept{color:white;background:var(--brand-800,#176b4e)}.call-reject{color:white;background:var(--color-danger,#a4443c)}.call-mute,.call-tone{color:var(--ui-text,#21372d);border-color:var(--ui-border,#d9e2dc)!important;background:var(--ui-raised,#f3f5f0)}.call-error{color:var(--color-danger,#9a3533)!important}.call-note{font-size:var(--fs13)!important}audio{display:none}@keyframes call-fade{from{opacity:0}to{opacity:1}}@keyframes call-pop{from{opacity:0;transform:scale(.97)}to{opacity:1;transform:scale(1)}}@media(prefers-reduced-motion:reduce){.call-backdrop,.call-card{animation:none}}
+    .call-dock-actions button.is-muted{border-color:#d8b764;color:#735b23;background:#fff7dc}.call-presence.disconnected{color:var(--color-warning);border-color:color-mix(in srgb,var(--color-warning) 30%,transparent);background:color-mix(in srgb,var(--color-warning) 9%,var(--ui-surface))}
   `]
 })
 export class CallHostComponent {
   protected readonly feature = inject(CallFeatureService);
   protected formatTime(seconds: number): string { return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`; }
+  protected conversationUrl(conversationId: string): string {
+    const base = window.location.pathname.startsWith('/panel/agent/') ? '/panel/agent/conversations' : '/panel/admin/conversations';
+    return `${base}/${encodeURIComponent(conversationId)}`;
+  }
 
   @HostListener('window:beforeunload', ['$event'])
   protected protectActiveCall(event: BeforeUnloadEvent): void {

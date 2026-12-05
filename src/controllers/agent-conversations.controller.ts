@@ -126,6 +126,7 @@ export class AgentConversationsController {
                         ? sharedContactDetailsFromPayload(message.metaPayload) || message.body
                         : message.body,
                     mediaId: message.mediaId,
+                    mediaAvailable: Boolean(message.mediaId || message.mediaPath),
                     isInternalNote: message.isInternalNote,
                     aiSuggestionId: message.aiSuggestionId,
                     replyTitle: message.replyTitle,

@@ -3,8 +3,9 @@ import { CallToneService } from './call-tone.service';
 
 type CallUiStatus = 'idle' | 'loading' | 'incoming' | 'connecting' | 'active' | 'error';
 type CallConnectionStatus = 'disconnected' | 'connecting' | 'connected' | 'error';
+type CallIdentity = { contactName?: string; phone?: string; numberName?: string };
 type CallTokenResponse = { token: string; canCall: boolean; serviceUrl: string; reason?: string | null; receptionEnabled?: boolean; receptionAccepting?: boolean; receptionReason?: string | null };
-type IncomingCall = { callId: string; conversationId: string; phone: string; sdp: string };
+type IncomingCall = { callId: string; conversationId: string; phone: string; sdp: string } & CallIdentity;
 type IceResponse = { iceServers: RTCIceServer[]; expiresAt: number };
 
 @Injectable({ providedIn: 'root' })
@@ -19,7 +20,8 @@ export class CallFeatureService {
   readonly receptionSaving = signal(false);
   readonly receptionAvailable = signal(false);
   readonly incoming = signal<IncomingCall | null>(null);
-  readonly active = signal<{ callId: string; conversationId: string; direction: 'INBOUND' | 'OUTBOUND' } | null>(null);
+  readonly active = signal<{ callId: string; conversationId: string; direction: 'INBOUND' | 'OUTBOUND' } & CallIdentity | null>(null);
+  readonly callMinimized = signal(false);
   readonly remoteStream = signal<MediaStream | null>(null);
   readonly muted = signal(false);
   readonly hangupRequested = signal(false);
@@ -54,6 +56,10 @@ export class CallFeatureService {
   async toggleReception(): Promise<void> {
     if (!this.receptionAvailable()) return;
     if (this.receptionSaving()) return;
+    if (this.connectionStatus() !== 'connected') {
+      await this.connectPresence();
+      return;
+    }
     const enabled = !this.receptionEnabled();
     this.receptionSaving.set(true);
     try {
@@ -122,7 +128,7 @@ export class CallFeatureService {
     socket?.close(1000, 'Llamadas desconectadas por el agente');
   }
 
-  async startCall(conversationId: string): Promise<void> {
+  async startCall(conversationId: string, identity: CallIdentity = {}): Promise<void> {
     if (this.active() || this.incoming()) throw new Error('Ya hay una llamada activa o entrante.');
     this.error.set('');
     this.outgoingSetup.set(true);
@@ -138,7 +144,8 @@ export class CallFeatureService {
       await pc.setLocalDescription(offer);
       await this.waitForIceGathering(pc);
       const callId = crypto.randomUUID();
-      this.active.set({ callId, conversationId, direction: 'OUTBOUND' });
+      this.active.set({ callId, conversationId, direction: 'OUTBOUND', ...identity });
+      this.callMinimized.set(false);
       this.outgoingSetup.set(false);
       this.send({ event: 'call:start', callId, conversationId, sdp: pc.localDescription?.sdp || offer.sdp });
       this.status.set('connecting');
@@ -163,7 +170,8 @@ export class CallFeatureService {
       await pc.setLocalDescription(answer);
       await this.waitForIceGathering(pc);
       this.send({ event: 'call:sdp-answer', callId: incoming.callId, sdp: pc.localDescription?.sdp || answer.sdp });
-      this.active.set({ callId: incoming.callId, conversationId: incoming.conversationId, direction: 'INBOUND' });
+      this.active.set({ callId: incoming.callId, conversationId: incoming.conversationId, direction: 'INBOUND', contactName: incoming.contactName, phone: incoming.phone, numberName: incoming.numberName });
+      this.callMinimized.set(false);
       this.incoming.set(null);
     } catch (reason) {
       try { this.send({ event: 'call:reject', callId: incoming.callId }); } catch { /* el servidor detectará la desconexión */ }
@@ -204,6 +212,9 @@ export class CallFeatureService {
     const callId = this.active()?.callId || this.incoming()?.callId;
     if (callId) this.send({ event: 'call:mute', callId, enabled: next });
   }
+
+  minimizeCall(): void { if (this.active()) this.callMinimized.set(true); }
+  restoreCall(): void { this.callMinimized.set(false); }
 
   private async openPresence(): Promise<boolean> {
     this.status.set('loading');
@@ -411,6 +422,7 @@ export class CallFeatureService {
     this.status.set('error');
     this.incoming.set(null);
     this.active.set(null);
+    this.callMinimized.set(false);
     this.hangupRequested.set(false);
     this.cleanupMedia();
   }
@@ -442,6 +454,7 @@ export class CallFeatureService {
     this.hangupRequested.set(false);
     this.incoming.set(null);
     this.active.set(null);
+    this.callMinimized.set(false);
     this.status.set('idle');
   }
 
