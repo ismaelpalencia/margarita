@@ -5,6 +5,7 @@ import { appConfig } from "../config/app.config";
 import { prisma } from "../config/prisma";
 import { decryptSecret, encryptSecret } from "../utils/crypto";
 import { LogService } from "./log.service";
+import { WhatsAppAccountContextService } from "./whatsapp-account-context.service";
 
 export type NumberWithAccount = WhatsAppNumber & {
     whatsappAccount: WhatsAppAccount;
@@ -12,6 +13,7 @@ export type NumberWithAccount = WhatsAppNumber & {
 
 export type NumberCredentials = {
     numberId: string;
+    whatsappAccountId: string;
     phoneNumberId: string;
     phoneNumber: string;
     displayName: string | null;
@@ -21,6 +23,7 @@ export type NumberCredentials = {
 };
 
 type NumberInput = {
+    whatsappAccountId?: string;
     displayName?: string;
     phoneNumber?: string;
     phoneNumberId?: string;
@@ -34,11 +37,20 @@ type NumberInput = {
  * identidad y su propia calidad y límites.
  */
 export class WhatsAppNumberService {
+    static async listManagedNumbers(workspaceId: string): Promise<NumberWithAccount[]> {
+        return prisma.whatsAppNumber.findMany({
+            where: { whatsappAccount: { workspaceId } },
+            include: { whatsappAccount: true },
+            orderBy: [{ createdAt: "asc" }]
+        });
+    }
+
     static async listNumbers(workspaceId: string): Promise<NumberWithAccount[]> {
         return prisma.whatsAppNumber.findMany({
             where: {
                 whatsappAccount: {
-                    workspaceId
+                    workspaceId,
+                    isActive: true
                 }
             },
             include: {
@@ -63,7 +75,8 @@ export class WhatsAppNumberService {
             where: {
                 id: numberId,
                 whatsappAccount: {
-                    workspaceId
+                    workspaceId,
+                    isActive: true
                 }
             },
             include: {
@@ -77,7 +90,8 @@ export class WhatsAppNumberService {
     ): Promise<NumberWithAccount | null> {
         return prisma.whatsAppNumber.findUnique({
             where: {
-                phoneNumberId
+                phoneNumberId,
+                whatsappAccount: { isActive: true }
             },
             include: {
                 whatsappAccount: true
@@ -92,7 +106,8 @@ export class WhatsAppNumberService {
         return prisma.whatsAppNumber.findFirst({
             where: {
                 whatsappAccount: {
-                    workspaceId
+                    workspaceId,
+                    isActive: true
                 },
                 isActive: true
             },
@@ -106,8 +121,13 @@ export class WhatsAppNumberService {
     }
 
     static credentialsFor(number: NumberWithAccount): NumberCredentials {
+        if (!number.whatsappAccount.isActive) {
+            throw new Error("La cuenta de WhatsApp está desactivada.");
+        }
+
         return {
             numberId: number.id,
+            whatsappAccountId: number.whatsappAccountId,
             phoneNumberId: number.phoneNumberId,
             phoneNumber: number.phoneNumber,
             displayName: number.displayName,
@@ -122,15 +142,10 @@ export class WhatsAppNumberService {
         input: Required<Pick<NumberInput, "phoneNumber" | "phoneNumberId">> &
             NumberInput
     ) {
-        const account = await prisma.whatsAppAccount.findUnique({
-            where: {
-                workspaceId
-            }
-        });
-
-        if (!account) {
-            throw new Error("Primero configura la cuenta de WhatsApp Business.");
-        }
+        const account = input.whatsappAccountId
+            ? await prisma.whatsAppAccount.findFirst({ where: { id: input.whatsappAccountId, workspaceId, isActive: true } })
+            : await WhatsAppAccountContextService.requireSingleActiveAccount(workspaceId);
+        if (!account) throw new Error("Selecciona una cuenta de WhatsApp activa de este workspace.");
 
         const existing = await prisma.whatsAppNumber.findUnique({
             where: {

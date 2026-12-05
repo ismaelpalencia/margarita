@@ -16,6 +16,7 @@ import {
 import { CreateCampaignFromExcelInput } from "../validations/campaign.validation";
 import { templateVariableShape } from "../utils/template";
 import { LogService } from "./log.service";
+import { WhatsAppNumberService } from "./whatsapp-number.service";
 
 type ParsedRecipient = {
     phone: string;
@@ -163,10 +164,16 @@ export class ExcelCampaignService {
             throw new Error("El Excel no tiene teléfonos válidos.");
         }
 
+        const number = await WhatsAppNumberService.getById(params.workspaceId, params.whatsappNumberId);
+        if (!number || !number.isActive) {
+            throw new Error("Selecciona un número activo para la campaña.");
+        }
+
         const template = await prisma.template.findFirst({
             where: {
                 id: params.input.templateId,
                 workspaceId: params.workspaceId,
+                whatsappAccountId: number.whatsappAccountId,
                 status: "APPROVED"
             }
         });

@@ -11,7 +11,8 @@ export class AdminTemplatesController {
 
     static async index(req: Request, res: Response) {
         const templates = await TemplateService.listTemplates(
-            req.user!.workspaceId
+            req.user!.workspaceId,
+            req.activeNumber?.whatsappAccountId
         );
 
         if (AdminTemplatesController.wantsJson(req)) {
@@ -30,7 +31,7 @@ export class AdminTemplatesController {
 
     static async quality(req: Request, res: Response) {
         try {
-            const templates = await TemplateService.getTemplateQuality(req.user!.workspaceId);
+            const templates = await TemplateService.getTemplateQuality(req.user!.workspaceId, req.activeNumber?.whatsappAccountId);
             return res.json({ templates, checkedAt: new Date().toISOString() });
         } catch (error) {
             return res.status(502).json({ error: error instanceof Error ? error.message : "No se pudo consultar la calidad de las plantillas en Meta." });
@@ -65,7 +66,8 @@ export class AdminTemplatesController {
         try {
             const template = await TemplateService.createTemplate(
                 req.user!.workspaceId,
-                { name, language, category, header, body, footer }
+                { name, language, category, header, body, footer },
+                req.activeNumber?.whatsappAccountId
             );
 
             if (AdminTemplatesController.wantsJson(req)) {
@@ -107,7 +109,7 @@ export class AdminTemplatesController {
         const id = getRequiredParam(req, "id");
 
         try {
-            await TemplateService.deleteTemplate(req.user!.workspaceId, id);
+            await TemplateService.deleteTemplate(req.user!.workspaceId, id, req.activeNumber?.whatsappAccountId);
             if (AdminTemplatesController.wantsJson(req)) {
                 return res.json({ ok: true });
             }
@@ -124,7 +126,8 @@ export class AdminTemplatesController {
     static async sync(req: Request, res: Response) {
         try {
             const result = await TemplateService.syncTemplates(
-                req.user!.workspaceId
+                req.user!.workspaceId,
+                req.activeNumber?.whatsappAccountId
             );
 
             if (req.accepts("json") && !req.accepts("html")) {

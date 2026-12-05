@@ -2,6 +2,16 @@ import { TestBed } from '@angular/core/testing';
 import { AdminLeadsPage } from './admin-leads.page';
 
 const storageKey = 'margarita-leads-columns';
+const memoryStorage = new Map<string, string>();
+Object.defineProperty(globalThis, 'localStorage', {
+  configurable: true,
+  value: {
+    getItem: (key: string) => memoryStorage.get(key) ?? null,
+    setItem: (key: string, value: string) => memoryStorage.set(key, value),
+    removeItem: (key: string) => memoryStorage.delete(key),
+    clear: () => memoryStorage.clear(),
+  },
+});
 
 const leadsResponse = {
   leads: [{

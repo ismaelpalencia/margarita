@@ -12,7 +12,8 @@ export const sendBulkTemplateSchema = sendTemplateMessageSchema.extend({
 
 export class ConversationBulkTemplateController {
     static async options(req: Request, res: Response) {
-        const templates = await TemplateService.listApprovedTemplates(req.user!.workspaceId);
+        if (!req.activeNumber) return res.status(409).json({ error: "Selecciona un número de WhatsApp activo." });
+        const templates = await TemplateService.listApprovedTemplatesForNumber(req.user!.workspaceId, req.activeNumber.id);
         return res.json({
             templates: templates.map(({ id, name, language, components }) => ({
                 id,
@@ -32,7 +33,8 @@ export class ConversationBulkTemplateController {
             return res.status(400).json({ error: "Hay conversaciones repetidas en la selección." });
         }
 
-        const template = await TemplateService.listApprovedTemplates(req.user!.workspaceId)
+        if (!req.activeNumber) return res.status(409).json({ error: "Selecciona un número de WhatsApp activo." });
+        const template = await TemplateService.listApprovedTemplatesForNumber(req.user!.workspaceId, req.activeNumber.id)
             .then((templates) => templates.find(({ id }) => id === parsed.data.templateId));
         if (!template) return res.status(400).json({ error: "La plantilla ya no está aprobada o no pertenece a este espacio." });
 

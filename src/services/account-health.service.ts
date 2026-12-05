@@ -75,7 +75,8 @@ export class AccountHealthService {
                                     }
                                 ]
                               : [])
-                      ]
+                      ],
+                      whatsappAccountId: account.id
                   }
               })
             : null;
@@ -113,7 +114,7 @@ export class AccountHealthService {
      * `phone_number_quality_update`: la calidad y el nivel de mensajería
      * son por número.
      */
-    static async handleQualityUpdate(value: QualityValue) {
+    static async handleQualityUpdate(value: QualityValue, businessAccountId?: string) {
         const mapped = mapQualityEvent(value.event);
 
         if (!mapped) {
@@ -139,6 +140,22 @@ export class AccountHealthService {
                     }
                 })
               : null;
+
+        if (number && businessAccountId && number.whatsappAccount.businessAccountId !== businessAccountId) {
+            await LogService.create({
+                workspaceId: number.whatsappAccount.workspaceId,
+                level: LogLevel.ERROR,
+                module: LogModule.WEBHOOK,
+                action: "WEBHOOK_WABA_NUMBER_MISMATCH",
+                message: "Meta envió un aviso de calidad cuya WABA no corresponde al número.",
+                payload: {
+                    entryBusinessAccountId: businessAccountId,
+                    configuredBusinessAccountId: number.whatsappAccount.businessAccountId,
+                    phoneNumberId: value.metadata?.phone_number_id || null
+                }
+            });
+            return;
+        }
 
         if (number) {
             await prisma.whatsAppNumber.update({

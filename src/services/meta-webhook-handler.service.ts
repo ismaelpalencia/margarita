@@ -105,7 +105,8 @@ export class MetaWebhookHandlerService {
 
                 if (change.field === "phone_number_quality_update") {
                     await AccountHealthService.handleQualityUpdate(
-                        (change.value || {}) as MetaWebhookQualityValue
+                        (change.value || {}) as MetaWebhookQualityValue,
+                        entry.id
                     );
 
                     continue;
@@ -154,6 +155,22 @@ export class MetaWebhookHandlerService {
                         }
                     });
 
+                    continue;
+                }
+
+                if (entry.id && number.whatsappAccount.businessAccountId !== entry.id) {
+                    await LogService.create({
+                        workspaceId: number.whatsappAccount.workspaceId,
+                        level: LogLevel.ERROR,
+                        module: LogModule.WEBHOOK,
+                        action: "WEBHOOK_WABA_NUMBER_MISMATCH",
+                        message: "Meta envió mensajes cuya WABA no corresponde al número configurado.",
+                        payload: {
+                            entryBusinessAccountId: entry.id,
+                            configuredBusinessAccountId: number.whatsappAccount.businessAccountId,
+                            phoneNumberId
+                        }
+                    });
                     continue;
                 }
 

@@ -241,6 +241,10 @@ export class MessageService {
             throw new Error("Plantilla no encontrada.");
         }
 
+        if (template.whatsappAccountId !== credentials.whatsappAccountId) {
+            throw new Error("La plantilla pertenece a otra cuenta de WhatsApp.");
+        }
+
         if (template.status !== "APPROVED") {
             throw new Error("Solo se pueden enviar plantillas aprobadas.");
         }
@@ -1377,10 +1381,11 @@ export class MessageService {
             throw new Error("La ventana de 24 horas está cerrada. Usa una plantilla aprobada.");
         }
 
-        const [credentials, publishedFlows] = await Promise.all([
-            this.getSendingCredentials(conversation),
-            WhatsAppCloudOperationsService.listPublishedFlows(params.workspaceId)
-        ]);
+        const credentials = await this.getSendingCredentials(conversation);
+        const publishedFlows = await WhatsAppCloudOperationsService.listPublishedFlows(
+            params.workspaceId,
+            credentials.whatsappAccountId
+        );
         const flow = publishedFlows.find(({ id }) => id === params.input.flowId);
         if (!flow) throw new Error("El Flow ya no está publicado o no pertenece a esta cuenta de WhatsApp.");
 

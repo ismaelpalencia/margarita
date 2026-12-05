@@ -9,6 +9,7 @@ import {
     buildTemplateComponents,
     NewTemplateInput
 } from "../utils/template";
+import { WhatsAppAccountContextService } from "./whatsapp-account-context.service";
 
 type MetaTemplate = {
     id?: string;
@@ -24,10 +25,18 @@ function toPrismaJson(value: unknown): Prisma.InputJsonValue {
     return JSON.parse(JSON.stringify(value)) as Prisma.InputJsonValue;
 }
 
+async function accountFor(workspaceId: string, whatsappAccountId?: string) {
+    if (!whatsappAccountId) return WhatsAppAccountContextService.requireSingleActiveAccount(workspaceId);
+    const account = await prisma.whatsAppAccount.findFirst({
+        where: { id: whatsappAccountId, workspaceId, isActive: true }
+    });
+    if (!account) throw new Error("La cuenta de WhatsApp seleccionada no está disponible.");
+    return account;
+}
+
 export class TemplateService {
-    static async getTemplateQuality(workspaceId: string) {
-        const account = await prisma.whatsAppAccount.findUnique({ where: { workspaceId } });
-        if (!account) throw new Error("No hay cuenta de WhatsApp configurada.");
+    static async getTemplateQuality(workspaceId: string, whatsappAccountId?: string) {
+        const account = await accountFor(workspaceId, whatsappAccountId);
         const accessToken = decryptSecret(account.accessToken);
         const response = await axios.get(
             `${appConfig.graphBaseUrl}/${account.apiVersion}/${account.businessAccountId}/message_templates`,
@@ -42,10 +51,12 @@ export class TemplateService {
         }));
     }
 
-    static async listTemplates(workspaceId: string) {
+    static async listTemplates(workspaceId: string, whatsappAccountId?: string) {
+        const account = await accountFor(workspaceId, whatsappAccountId);
         return prisma.template.findMany({
             where: {
-                workspaceId
+                workspaceId,
+                whatsappAccountId: account.id
             },
             orderBy: [
                 {
@@ -58,10 +69,48 @@ export class TemplateService {
         });
     }
 
-    static async listApprovedTemplates(workspaceId: string) {
+    static async listApprovedTemplates(workspaceId: string, whatsappAccountId?: string) {
+        const account = await accountFor(workspaceId, whatsappAccountId);
+        return this.listApprovedTemplatesForAccount(workspaceId, account.id);
+    }
+
+    static async listApprovedTemplatesForConversation(workspaceId: string, conversationId: string) {
+        const conversation = await prisma.conversation.findFirst({
+            where: { id: conversationId, workspaceId },
+            select: { whatsappNumberId: true }
+        });
+        if (!conversation) throw new Error("Conversación no encontrada.");
+
+        const number = await prisma.whatsAppNumber.findFirst({
+            where: {
+                id: conversation.whatsappNumberId,
+                whatsappAccount: { workspaceId, isActive: true }
+            },
+            select: { whatsappAccountId: true }
+        });
+        if (!number) throw new Error("La conversación no tiene una cuenta de WhatsApp activa.");
+
+        return this.listApprovedTemplatesForAccount(workspaceId, number.whatsappAccountId);
+    }
+
+    static async listApprovedTemplatesForNumber(workspaceId: string, whatsappNumberId: string) {
+        const number = await prisma.whatsAppNumber.findFirst({
+            where: {
+                id: whatsappNumberId,
+                whatsappAccount: { workspaceId, isActive: true }
+            },
+            select: { whatsappAccountId: true }
+        });
+        if (!number) throw new Error("Número de WhatsApp no encontrado o inactivo.");
+
+        return this.listApprovedTemplatesForAccount(workspaceId, number.whatsappAccountId);
+    }
+
+    private static listApprovedTemplatesForAccount(workspaceId: string, whatsappAccountId: string) {
         return prisma.template.findMany({
             where: {
                 workspaceId,
+                whatsappAccountId,
                 status: "APPROVED"
             },
             orderBy: {
@@ -73,18 +122,12 @@ export class TemplateService {
     /**
      * Alias para mantener compatibilidad con tu AdminTemplatesController actual.
      */
-    static async syncTemplates(workspaceId: string) {
-        return this.syncTemplatesFromMeta(workspaceId);
+    static async syncTemplates(workspaceId: string, whatsappAccountId?: string) {
+        return this.syncTemplatesFromMeta(workspaceId, whatsappAccountId);
     }
 
-    static async createTemplate(workspaceId: string, input: NewTemplateInput) {
-        const account = await prisma.whatsAppAccount.findUnique({
-            where: { workspaceId }
-        });
-
-        if (!account) {
-            throw new Error("No hay cuenta de WhatsApp configurada.");
-        }
+    static async createTemplate(workspaceId: string, input: NewTemplateInput, whatsappAccountId?: string) {
+        const account = await accountFor(workspaceId, whatsappAccountId);
 
         const components = buildTemplateComponents(input);
 
@@ -105,8 +148,8 @@ export class TemplateService {
 
             const template = await prisma.template.upsert({
                 where: {
-                    workspaceId_name_language: {
-                        workspaceId,
+                    whatsappAccountId_name_language: {
+                        whatsappAccountId: account.id,
                         name: input.name,
                         language: input.language
                     }
@@ -120,6 +163,7 @@ export class TemplateService {
                 },
                 create: {
                     workspaceId,
+                    whatsappAccountId: account.id,
                     metaTemplateId: response.data?.id || null,
                     name: input.name,
                     language: input.language,
@@ -151,24 +195,22 @@ export class TemplateService {
         }
     }
 
-    static async deleteTemplate(workspaceId: string, templateId: string) {
-        const account = await prisma.whatsAppAccount.findUnique({
-            where: { workspaceId }
-        });
+    static async deleteTemplate(workspaceId: string, templateId: string, whatsappAccountId?: string) {
         const template = await prisma.template.findFirst({
-            where: { id: templateId, workspaceId }
+            where: { id: templateId, workspaceId, ...(whatsappAccountId ? { whatsappAccountId } : {}) },
+            include: { whatsappAccount: true }
         });
 
         if (!template) {
             throw new Error("Plantilla no encontrada.");
         }
 
-        if (account) {
+        if (template.whatsappAccount?.isActive) {
             await axios.delete(
-                `${appConfig.graphBaseUrl}/${account.apiVersion}/${account.businessAccountId}/message_templates`,
+                `${appConfig.graphBaseUrl}/${template.whatsappAccount.apiVersion}/${template.whatsappAccount.businessAccountId}/message_templates`,
                 {
                     params: {
-                        access_token: decryptSecret(account.accessToken),
+                        access_token: decryptSecret(template.whatsappAccount.accessToken),
                         name: template.name
                     },
                     timeout: 15000
@@ -188,16 +230,8 @@ export class TemplateService {
         }).catch(() => undefined);
     }
 
-    static async syncTemplatesFromMeta(workspaceId: string) {
-        const account = await prisma.whatsAppAccount.findUnique({
-            where: {
-                workspaceId
-            }
-        });
-
-        if (!account) {
-            throw new Error("No hay cuenta de WhatsApp configurada.");
-        }
+    static async syncTemplatesFromMeta(workspaceId: string, whatsappAccountId?: string) {
+        const account = await accountFor(workspaceId, whatsappAccountId);
 
         try {
             const response = await axios.get(
@@ -222,8 +256,8 @@ export class TemplateService {
 
                 await prisma.template.upsert({
                     where: {
-                        workspaceId_name_language: {
-                            workspaceId,
+                        whatsappAccountId_name_language: {
+                            whatsappAccountId: account.id,
                             name: template.name,
                             language: template.language
                         }
@@ -236,6 +270,7 @@ export class TemplateService {
                     },
                     create: {
                         workspaceId,
+                        whatsappAccountId: account.id,
                         metaTemplateId: template.id || null,
                         name: template.name,
                         language: template.language,

@@ -228,14 +228,15 @@ export class CallsController {
         const canCall = Boolean(
             appConfig.calls.enabled && user && user.workspace.status === "ACTIVE" && (isAdmin || availableAgent) &&
             conversation && conversation.status === "OPEN" && !conversation.archivedAt && (isAdmin || (conversation.assignedUserId && assigned)) &&
-            conversation.contact.isActive && !conversation.contact.optOutAt && number?.isActive &&
+            conversation.contact.isActive && !conversation.contact.optOutAt && number?.isActive && number.whatsappAccount.isActive &&
             canAccessNumber
         );
-        const reason = !appConfig.calls.enabled ? "Las llamadas están desactivadas." : !user || (user.role !== UserRole.AGENT && user.role !== UserRole.ADMIN) || input.role !== user.role ? "Tu usuario no tiene permiso para llamar." : !conversation ? "No se encontró la conversación." : !isAdmin && !assigned ? "La conversación no está asignada a tu usuario." : !conversation.contact.isActive || conversation.contact.optOutAt ? "El contacto no está disponible para llamadas." : availableAgent === false && user.role === UserRole.AGENT ? "Cambia tu estado a Disponible para llamar." : !number?.isActive ? "El número de WhatsApp está inactivo." : !canAccessNumber ? "No tienes acceso al número de esta conversación." : !canCall ? "No se puede llamar desde esta conversación." : undefined;
+        const reason = !appConfig.calls.enabled ? "Las llamadas están desactivadas." : !user || (user.role !== UserRole.AGENT && user.role !== UserRole.ADMIN) || input.role !== user.role ? "Tu usuario no tiene permiso para llamar." : !conversation ? "No se encontró la conversación." : !isAdmin && !assigned ? "La conversación no está asignada a tu usuario." : !conversation.contact.isActive || conversation.contact.optOutAt ? "El contacto no está disponible para llamadas." : availableAgent === false && user.role === UserRole.AGENT ? "Cambia tu estado a Disponible para llamar." : !number?.isActive ? "El número de WhatsApp está inactivo." : !number.whatsappAccount.isActive ? "La cuenta de WhatsApp está desactivada." : !canAccessNumber ? "No tienes acceso al número de esta conversación." : !canCall ? "No se puede llamar desde esta conversación." : undefined;
         return {
             workspaceId: input.workspaceId, conversationId: input.conversationId,
             contactId: conversation?.contactId || "", phone: conversation?.contact.phone || "",
             agentId: user?.id || input.userId, phoneNumberId: number?.phoneNumberId || "",
+            businessAccountId: number?.whatsappAccount.businessAccountId || "",
             apiVersion: number?.whatsappAccount.apiVersion || "v23.0",
             metaAccessToken: number?.whatsappAccount.accessToken ? decryptSecret(number.whatsappAccount.accessToken) : "",
             canCall: Boolean(canCall), reason
@@ -243,7 +244,7 @@ export class CallsController {
     }
 
     private static async getIncomingContext(phoneNumberId: string, rawPhone: string, callId?: string) {
-        const number = await prisma.whatsAppNumber.findUnique({ where: { phoneNumberId }, include: { whatsappAccount: { include: { workspace: { select: { id: true, status: true, businessHoursEnabled: true, businessHours: true } } } } } });
+        const number = await prisma.whatsAppNumber.findUnique({ where: { phoneNumberId, whatsappAccount: { isActive: true } }, include: { whatsappAccount: { include: { workspace: { select: { id: true, status: true, businessHoursEnabled: true, businessHours: true } } } } } });
         if (!number) return null;
         const phone = normalizePhone(rawPhone);
         const hash = contactPhoneFields(phone).phoneHash;
@@ -264,7 +265,7 @@ export class CallsController {
         ];
         const hoursSettings = number.whatsappAccount.workspace.businessHours && typeof number.whatsappAccount.workspace.businessHours === "object" && !Array.isArray(number.whatsappAccount.workspace.businessHours) ? number.whatsappAccount.workspace.businessHours as Record<string, unknown> : {};
         const reception = decideCallReception({ enabled: hoursSettings.callReceptionEnabled !== false, autoRejectOutsideHours: hoursSettings.autoRejectCallsOutsideHours === true, businessHoursEnabled: number.whatsappAccount.workspace.businessHoursEnabled, businessHours: hoursSettings });
-        const canCall = Boolean(appConfig.calls.enabled && reception.allowed && number.isActive && number.whatsappAccount.workspace.status === "ACTIVE" && contact?.isActive && !contact?.optOutAt && conversation && eligibleRecipientIds.length);
+        const canCall = Boolean(appConfig.calls.enabled && reception.allowed && number.isActive && number.whatsappAccount.isActive && number.whatsappAccount.workspace.status === "ACTIVE" && contact?.isActive && !contact?.optOutAt && conversation && eligibleRecipientIds.length);
         return {
             workspaceId: number.whatsappAccount.workspaceId,
             conversationId: conversation?.id || "",
@@ -272,6 +273,7 @@ export class CallsController {
             phone: contact?.phone || phone,
             agentId: agent?.id || "",
             phoneNumberId: number.phoneNumberId,
+            businessAccountId: number.whatsappAccount.businessAccountId,
             apiVersion: number.whatsappAccount.apiVersion,
             metaAccessToken: decryptSecret(number.whatsappAccount.accessToken),
             canCall,

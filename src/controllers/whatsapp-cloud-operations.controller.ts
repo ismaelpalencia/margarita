@@ -32,6 +32,14 @@ async function authorizedConversation(req: Request) {
 }
 
 export class WhatsAppCloudOperationsController {
+    private static activeAccountId(req: Request): string | undefined {
+        // El selector administrativo puede indicar otra WABA explícitamente.
+        // Los servicios vuelven a validar que pertenezca al workspace.
+        return typeof req.query.accountId === "string"
+            ? req.query.accountId
+            : req.activeNumber?.whatsappAccountId;
+    }
+
     static async assistFlow(req: Request, res: Response) {
         try {
             const suggestion = await WhatsAppFlowAssistantService.generate({
@@ -47,33 +55,33 @@ export class WhatsAppCloudOperationsController {
 
     static async flows(req: Request, res: Response) {
         try {
-            if (req.method === "GET") return res.json(await WhatsAppCloudOperationsService.listFlows(req.user!.workspaceId));
+            if (req.method === "GET") return res.json(await WhatsAppCloudOperationsService.listFlows(req.user!.workspaceId, this.activeAccountId(req)));
             const name = typeof req.body?.name === "string" ? req.body.name.trim() : "";
             const categories = Array.isArray(req.body?.categories) ? req.body.categories.filter((value: unknown): value is string => typeof value === "string") : [];
             const flowJson = req.body?.flowJson;
             if (name.length < 1 || name.length > 60 || !categories.length || categories.some((category: string) => !["SIGN_UP", "SIGN_IN", "APPOINTMENT_BOOKING", "LEAD_GENERATION", "CONTACT_US", "CUSTOMER_SUPPORT", "SURVEY", "OTHER"].includes(category))) return res.status(400).json({ error: "Revisa el nombre y las categorías del Flow." });
             if (flowJson !== undefined && (!flowJson || typeof flowJson !== "object" || Array.isArray(flowJson) || Buffer.byteLength(JSON.stringify(flowJson), "utf8") > 1_000_000)) return res.status(400).json({ error: "El JSON del Flow debe ser un objeto válido de hasta 1 MB." });
             if (flowJson !== undefined && usesUnsupportedFlowEndpoint(flowJson)) return res.status(400).json({ error: "Los Flows con intercambio de datos o endpoints aún no son compatibles con Margarita." });
-            return res.status(201).json(await WhatsAppCloudOperationsService.createFlow(req.user!.workspaceId, { name, categories, ...(flowJson ? { flowJson } : {}), publish: req.body?.publish === true }));
+            return res.status(201).json(await WhatsAppCloudOperationsService.createFlow(req.user!.workspaceId, { name, categories, ...(flowJson ? { flowJson } : {}), publish: req.body?.publish === true }, this.activeAccountId(req)));
         } catch (error) { return res.status(502).json({ error: operationErrorMessage(error) }); }
     }
 
     static async publishedFlows(req: Request, res: Response) {
-        try { return res.json({ flows: await WhatsAppCloudOperationsService.listPublishedFlows(req.user!.workspaceId) }); }
+        try { return res.json({ flows: await WhatsAppCloudOperationsService.listPublishedFlows(req.user!.workspaceId, this.activeAccountId(req)) }); }
         catch (error) { return res.status(502).json({ error: operationErrorMessage(error) }); }
     }
 
     static async publishFlow(req: Request, res: Response) {
         const flowId = getRequiredParam(req, "flowId");
         if (!/^[0-9]+$/.test(flowId)) return res.status(400).json({ error: "El identificador del Flow no es válido." });
-        try { return res.json(await WhatsAppCloudOperationsService.publishFlow(req.user!.workspaceId, flowId)); }
+        try { return res.json(await WhatsAppCloudOperationsService.publishFlow(req.user!.workspaceId, flowId, this.activeAccountId(req))); }
         catch (error) { return res.status(502).json({ error: operationErrorMessage(error) }); }
     }
 
     static async editFlow(req: Request, res: Response) {
         const flowId = getRequiredParam(req, "flowId");
         if (!/^[0-9]+$/.test(flowId)) return res.status(400).json({ error: "El identificador del Flow no es válido." });
-        try { return res.json(await WhatsAppCloudOperationsService.getEditableFlow(req.user!.workspaceId, flowId)); }
+        try { return res.json(await WhatsAppCloudOperationsService.getEditableFlow(req.user!.workspaceId, flowId, this.activeAccountId(req))); }
         catch (error) { return res.status(502).json({ error: operationErrorMessage(error) }); }
     }
 
@@ -86,40 +94,40 @@ export class WhatsAppCloudOperationsController {
         if (name.length < 1 || name.length > 60 || !categories.length || categories.some((category: string) => !["SIGN_UP", "SIGN_IN", "APPOINTMENT_BOOKING", "LEAD_GENERATION", "CONTACT_US", "CUSTOMER_SUPPORT", "SURVEY", "OTHER"].includes(category))) return res.status(400).json({ error: "Revisa el nombre y las categorías del Flow." });
         if (!flowJson || typeof flowJson !== "object" || Array.isArray(flowJson) || Buffer.byteLength(JSON.stringify(flowJson), "utf8") > 1_000_000) return res.status(400).json({ error: "El diseño del Flow debe ser un objeto válido de hasta 1 MB." });
         if (usesUnsupportedFlowEndpoint(flowJson)) return res.status(400).json({ error: "Los Flows con intercambio de datos o endpoints aún no son compatibles con el editor visual." });
-        try { return res.json(await WhatsAppCloudOperationsService.updateDraftFlow(req.user!.workspaceId, flowId, { name, categories, flowJson })); }
+        try { return res.json(await WhatsAppCloudOperationsService.updateDraftFlow(req.user!.workspaceId, flowId, { name, categories, flowJson }, this.activeAccountId(req))); }
         catch (error) { return res.status(502).json({ error: operationErrorMessage(error) }); }
     }
 
     static async deleteDraftFlow(req: Request, res: Response) {
         const flowId = getRequiredParam(req, "flowId");
         if (!/^[0-9]+$/.test(flowId)) return res.status(400).json({ error: "El identificador del Flow no es válido." });
-        try { return res.json(await WhatsAppCloudOperationsService.deleteDraftFlow(req.user!.workspaceId, flowId)); }
+        try { return res.json(await WhatsAppCloudOperationsService.deleteDraftFlow(req.user!.workspaceId, flowId, this.activeAccountId(req))); }
         catch (error) { return res.status(502).json({ error: operationErrorMessage(error) }); }
     }
 
     static async cloneFlow(req: Request, res: Response) {
         const flowId = getRequiredParam(req, "flowId");
         if (!/^[0-9]+$/.test(flowId)) return res.status(400).json({ error: "El identificador del Flow no es válido." });
-        try { return res.status(201).json(await WhatsAppCloudOperationsService.clonePublishedFlow(req.user!.workspaceId, flowId)); }
+        try { return res.status(201).json(await WhatsAppCloudOperationsService.clonePublishedFlow(req.user!.workspaceId, flowId, this.activeAccountId(req))); }
         catch (error) { return res.status(502).json({ error: operationErrorMessage(error) }); }
     }
 
     static async deprecateFlow(req: Request, res: Response) {
         const flowId = getRequiredParam(req, "flowId");
         if (!/^[0-9]+$/.test(flowId)) return res.status(400).json({ error: "El identificador del Flow no es válido." });
-        try { return res.json(await WhatsAppCloudOperationsService.deprecatePublishedFlow(req.user!.workspaceId, flowId)); }
+        try { return res.json(await WhatsAppCloudOperationsService.deprecatePublishedFlow(req.user!.workspaceId, flowId, this.activeAccountId(req))); }
         catch (error) { return res.status(502).json({ error: operationErrorMessage(error) }); }
     }
 
     static async catalogs(req: Request, res: Response) {
-        try { return res.json(await WhatsAppCloudOperationsService.listCatalogs(req.user!.workspaceId)); }
+        try { return res.json(await WhatsAppCloudOperationsService.listCatalogs(req.user!.workspaceId, this.activeAccountId(req))); }
         catch (error) { return res.status(502).json({ error: operationErrorMessage(error) }); }
     }
 
     static async catalogProducts(req: Request, res: Response) {
         const catalogId = getRequiredParam(req, "catalogId");
         if (!/^[0-9]+$/.test(catalogId)) return res.status(400).json({ error: "El identificador del catálogo no es válido." });
-        try { return res.json(await WhatsAppCloudOperationsService.listCatalogProducts(req.user!.workspaceId, catalogId)); }
+        try { return res.json(await WhatsAppCloudOperationsService.listCatalogProducts(req.user!.workspaceId, catalogId, this.activeAccountId(req))); }
         catch (error) { return res.status(502).json({ error: operationErrorMessage(error) }); }
     }
 
@@ -197,7 +205,7 @@ export class WhatsAppCloudOperationsController {
     }
 
     static async accountHealth(req: Request, res: Response) {
-        try { return res.json(await WhatsAppCloudOperationsService.accountHealth(req.user!.workspaceId)); }
+        try { return res.json(await WhatsAppCloudOperationsService.accountHealth(req.user!.workspaceId, this.activeAccountId(req))); }
         catch (error) { return res.status(502).json({ error: operationErrorMessage(error) }); }
     }
 
@@ -208,7 +216,7 @@ export class WhatsAppCloudOperationsController {
         if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || end <= start || end > now + 3600 || end - start > 366 * 86400) {
             return res.status(400).json({ error: "El rango de analítica debe ser válido y no exceder 366 días." });
         }
-        try { return res.json(await WhatsAppCloudOperationsService.accountAnalytics(req.user!.workspaceId, start, end)); }
+        try { return res.json(await WhatsAppCloudOperationsService.accountAnalytics(req.user!.workspaceId, start, end, this.activeAccountId(req))); }
         catch (error) { return res.status(502).json({ error: operationErrorMessage(error) }); }
     }
 
@@ -234,9 +242,11 @@ export class WhatsAppCloudOperationsController {
     static async deleteMedia(req: Request, res: Response) {
         try {
             const mediaId = getRequiredParam(req, "mediaId");
-            const owned = await prisma.message.findMany({ where: { workspaceId: req.user!.workspaceId, mediaId }, select: { id: true, mediaPath: true } });
+            const owned = await prisma.message.findMany({ where: { workspaceId: req.user!.workspaceId, mediaId }, include: { conversation: { select: { whatsappNumberId: true } } } });
             if (!owned.length) return res.status(404).json({ error: "media_not_found" });
-            const result = await WhatsAppCloudOperationsService.deleteRemoteMedia(req.user!.workspaceId, mediaId);
+            const numberIds = [...new Set(owned.map((message) => message.conversation.whatsappNumberId))];
+            if (numberIds.length !== 1) return res.status(409).json({ error: "El archivo está asociado a varios números; no se eliminó en Meta." });
+            const result = await WhatsAppCloudOperationsService.deleteRemoteMedia(req.user!.workspaceId, mediaId, numberIds[0]);
             await Promise.all(owned.map(async (message) => {
                 if (message.mediaPath) await deleteStoredMedia(message.mediaPath).catch(() => undefined);
                 await prisma.message.update({ where: { id: message.id }, data: { mediaPath: null, mediaSize: null, mediaDownloadedAt: null, mediaDownloadError: "Archivo eliminado de Meta por un administrador." } });

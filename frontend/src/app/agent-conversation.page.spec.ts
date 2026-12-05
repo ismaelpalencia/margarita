@@ -42,6 +42,8 @@ describe('AgentConversationPage', () => {
           aiSuggestionId: null,
           replyTitle: null,
           replyId: null,
+          interactiveType: null,
+          flowResponse: [],
           createdAt: '2026-11-22T12:00:00.000Z',
           errorText: null,
         }],

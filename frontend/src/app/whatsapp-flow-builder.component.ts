@@ -337,6 +337,7 @@ export class WhatsAppFlowBuilderComponent {
   @ViewChild('jsonDialog') private jsonDialog?: ElementRef<HTMLDialogElement>;
   readonly saved = output<'created' | 'updated'>();
   readonly draft = input<EditableWhatsAppFlow | null>(null);
+  readonly accountId = input<string | null>(null);
   readonly cancelEditing = output<void>();
   protected readonly editingFlowId = signal('');
   protected readonly unsupportedDraft = signal(false);
@@ -537,7 +538,7 @@ export class WhatsAppFlowBuilderComponent {
     if (this.assistantPrompt().trim().length < 15) { this.aiError.set('Describe qué quieres recopilar con al menos 15 caracteres.'); return; }
     this.aiGenerating.set(true);
     try {
-      const response = await fetch('/admin/whatsapp/flows/assist', {
+      const response = await fetch(this.accountScopedUrl('/admin/whatsapp/flows/assist'), {
         method: 'POST', credentials: 'same-origin',
         headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
         body: JSON.stringify({ description: this.assistantPrompt().trim() }),
@@ -572,7 +573,7 @@ export class WhatsAppFlowBuilderComponent {
     const editing = Boolean(this.editingFlowId());
     this.saving.set(true);
     try {
-      const endpoint = editing ? `/admin/whatsapp/flows/${encodeURIComponent(this.editingFlowId())}/edit` : '/admin/whatsapp/flows';
+      const endpoint = this.accountScopedUrl(editing ? `/admin/whatsapp/flows/${encodeURIComponent(this.editingFlowId())}/edit` : '/admin/whatsapp/flows');
       const response = await fetch(endpoint, {
         method: 'POST', credentials: 'same-origin',
         headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
@@ -588,5 +589,11 @@ export class WhatsAppFlowBuilderComponent {
     } catch (reason) {
       this.saveError.set(reason instanceof Error ? reason.message : 'No se pudo crear el Flow.');
     } finally { this.saving.set(false); }
+  }
+
+  private accountScopedUrl(path: string): string {
+    const accountId = this.accountId();
+    if (!accountId) return path;
+    return `${path}${path.includes('?') ? '&' : '?'}accountId=${encodeURIComponent(accountId)}`;
   }
 }

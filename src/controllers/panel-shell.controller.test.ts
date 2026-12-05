@@ -26,9 +26,9 @@ test("devuelve el número activo y solo los números encendidos", () => {
     const body = run({
         activeNumber: { id: "n1" },
         activeNumbers: [
-            { id: "n1", displayName: "Ventas", phoneNumber: "5211111111111", isActive: true },
-            { id: "n2", displayName: null, phoneNumber: "5222222222222", isActive: false },
-            { id: "n3", displayName: "Cobranza", phoneNumber: "5233333333333", isActive: true }
+            { id: "n1", displayName: "Ventas", phoneNumber: "5211111111111", isActive: true, whatsappAccount: { displayName: "Tienda MX", businessAccountId: "waba-a" } },
+            { id: "n2", displayName: null, phoneNumber: "5222222222222", isActive: false, whatsappAccount: { displayName: "Atención", businessAccountId: "waba-b" } },
+            { id: "n3", displayName: "Cobranza", phoneNumber: "5233333333333", isActive: true, whatsappAccount: { displayName: "Atención", businessAccountId: "waba-b" } }
         ],
         unreadTotal: 4,
         unreadByNumber: { n1: 3, n3: 6 },
@@ -41,8 +41,8 @@ test("devuelve el número activo y solo los números encendidos", () => {
     assert.equal(body.unreadTotal, 4);
     assert.equal(body.unassignedCount, 2);
     assert.deepEqual(body.numbers, [
-        { id: "n1", displayName: "Ventas", phoneNumber: "5211111111111", unreadCount: 3 },
-        { id: "n3", displayName: "Cobranza", phoneNumber: "5233333333333", unreadCount: 6 }
+        { id: "n1", displayName: "Ventas", phoneNumber: "5211111111111", businessAccountName: "Tienda MX", businessAccountId: "waba-a", unreadCount: 3 },
+        { id: "n3", displayName: "Cobranza", phoneNumber: "5233333333333", businessAccountName: "Atención", businessAccountId: "waba-b", unreadCount: 6 }
     ]);
 });
 

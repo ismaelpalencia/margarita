@@ -65,11 +65,17 @@ export class CampaignService {
         });
     }
 
-    static async getCreateData(workspaceId: string) {
+    static async getCreateData(workspaceId: string, whatsappNumberId: string) {
+        const number = await WhatsAppNumberService.getById(workspaceId, whatsappNumberId);
+        if (!number || !number.isActive) {
+            throw new Error("Selecciona un número activo para crear la campaña.");
+        }
+
         const [templates, contacts] = await Promise.all([
             prisma.template.findMany({
                 where: {
                     workspaceId,
+                    whatsappAccountId: number.whatsappAccountId,
                     status: "APPROVED"
                 },
                 orderBy: {
@@ -162,10 +168,16 @@ export class CampaignService {
             throw new Error("Selecciona al menos un contacto.");
         }
 
+        const selectedNumber = await WhatsAppNumberService.getById(workspaceId, whatsappNumberId);
+        if (!selectedNumber || !selectedNumber.isActive) {
+            throw new Error("Selecciona un número activo para la campaña.");
+        }
+
         const template = await prisma.template.findFirst({
             where: {
                 id: input.templateId,
                 workspaceId,
+                whatsappAccountId: selectedNumber.whatsappAccountId,
                 status: "APPROVED"
             }
         });
@@ -500,6 +512,10 @@ export class CampaignService {
             );
         }
 
+        if (campaign.template.whatsappAccountId !== campaignNumber.whatsappAccountId) {
+            throw new Error("La plantilla y el número de la campaña pertenecen a cuentas de WhatsApp distintas.");
+        }
+
         const credentials = WhatsAppNumberService.credentialsFor(campaignNumber);
 
         /**
@@ -633,6 +649,33 @@ export class CampaignService {
         }
 
         const credentials = WhatsAppNumberService.credentialsFor(campaignNumber);
+
+        if (campaign.template.whatsappAccountId !== credentials.whatsappAccountId) {
+            const reason = "La campaña se pausó porque su plantilla y su número pertenecen a cuentas de WhatsApp distintas.";
+            await prisma.campaign.update({
+                where: { id: campaign.id },
+                data: { status: CampaignStatus.PAUSED }
+            });
+            await LogService.create({
+                workspaceId,
+                level: LogLevel.ERROR,
+                module: LogModule.CAMPAIGN,
+                action: "CAMPAIGN_PAUSED_ACCOUNT_MISMATCH",
+                message: reason,
+                payload: {
+                    campaignId: campaign.id,
+                    templateAccountId: campaign.template.whatsappAccountId,
+                    numberAccountId: credentials.whatsappAccountId
+                }
+            });
+            return {
+                sent: 0,
+                failed: 0,
+                remaining: campaign.recipients.length,
+                stopped: true,
+                reason
+            };
+        }
 
         let sentCount = 0;
         let failedCount = 0;

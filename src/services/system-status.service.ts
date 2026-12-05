@@ -107,7 +107,7 @@ export class SystemStatusService {
     static async getAdminStatus(workspaceId: string) {
         const [
             workspace,
-            whatsappAccount,
+            whatsappAccounts,
             approvedTemplates,
             totalTemplates,
             totalContacts,
@@ -127,10 +127,9 @@ export class SystemStatusService {
                 }
             }),
 
-            prisma.whatsAppAccount.findUnique({
-                where: {
-                    workspaceId
-                }
+            prisma.whatsAppAccount.findMany({
+                where: { workspaceId, isActive: true },
+                orderBy: { createdAt: "asc" }
             }),
 
             prisma.template.count({
@@ -207,6 +206,8 @@ export class SystemStatusService {
             })
         ]);
 
+        const whatsappAccount = whatsappAccounts.length === 1 ? whatsappAccounts[0] : null;
+        const whatsappAccountAmbiguous = whatsappAccounts.length > 1;
         const webhookUrl = `${appConfig.appUrl}/webhooks/meta/whatsapp`;
 
         const encryption = await this.inspectEncryption(workspaceId);
@@ -216,6 +217,7 @@ export class SystemStatusService {
         return {
             workspace,
             whatsappAccount,
+            whatsappAccountAmbiguous,
             approvedTemplates,
             totalTemplates,
             totalContacts,

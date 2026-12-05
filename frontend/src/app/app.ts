@@ -14,6 +14,8 @@ interface ShellNumber {
   id: string;
   displayName: string | null;
   phoneNumber: string;
+  businessAccountName: string;
+  businessAccountId: string;
   unreadCount: number;
 }
 

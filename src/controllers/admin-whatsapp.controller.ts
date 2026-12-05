@@ -17,14 +17,36 @@ import {
 } from "../validations/whatsapp-number.validation";
 
 export class AdminWhatsAppController {
+    private static panelUrl(req: Request, outcome: "success" | "error", value: string, accountId?: string): string {
+        const params = new URLSearchParams();
+        const selectedAccountId = accountId || (typeof req.body?.whatsappAccountId === "string" ? req.body.whatsappAccountId : undefined);
+        const section = typeof req.body?.section === "string" && ["overview", "numbers", "flows", "account"].includes(req.body.section)
+            ? req.body.section
+            : undefined;
+        const phoneId = typeof req.body?.phoneId === "string" && req.body.phoneId
+            ? req.body.phoneId
+            : undefined;
+        if (selectedAccountId) params.set("accountId", selectedAccountId);
+        if (section) params.set("section", section);
+        if (phoneId) params.set("phoneId", phoneId);
+        params.set(outcome, value);
+        return `/panel/admin/whatsapp?${params.toString()}`;
+    }
+
     static async show(req: Request, res: Response) {
         const webhookUrl = `${appConfig.appUrl}/webhooks/meta/whatsapp`;
 
         try {
-            const [account, numbers] = await Promise.all([
-                WhatsAppAccountService.getAccount(req.user!.workspaceId),
-                WhatsAppNumberService.listNumbers(req.user!.workspaceId)
+            const [accounts, managedNumbers] = await Promise.all([
+                WhatsAppAccountService.listAccounts(req.user!.workspaceId),
+                WhatsAppNumberService.listManagedNumbers(req.user!.workspaceId)
             ]);
+            const requestedAccountId = typeof req.query.accountId === "string" ? req.query.accountId : undefined;
+            const activeNumberAccountId = req.activeNumber?.whatsappAccountId;
+            const selectedAccountId = [requestedAccountId, activeNumberAccountId, accounts.find((item) => item.isActive)?.id, accounts[0]?.id]
+                .find((id) => id && accounts.some((item) => item.id === id));
+            const account = selectedAccountId ? await WhatsAppAccountService.getAccount(req.user!.workspaceId, selectedAccountId) : null;
+            const numbers = managedNumbers.filter((number) => number.whatsappAccountId === selectedAccountId);
 
             /**
              * Tramo del mes: cuánto servicio lleva cada número, cuánto queda y
@@ -34,10 +56,12 @@ export class AdminWhatsAppController {
             const timezone = await SendPolicyService.timezoneFor(
                 req.user!.workspaceId
             );
-            const usage = await NumberUsageService.forWorkspace(
+            const allUsage = await NumberUsageService.forWorkspace(
                 req.user!.workspaceId,
                 startOfMonthIn(timezone)
             );
+            const selectedNumberIds = new Set(numbers.map((number) => number.id));
+            const usage = allUsage.filter((row) => selectedNumberIds.has(row.numberId));
 
             await NumberUsageService.alertIfNeeded(
                 req.user!.workspaceId,
@@ -50,14 +74,19 @@ export class AdminWhatsAppController {
             if (req.accepts("json") && !req.accepts("html")) {
                 return res.json({
                     webhookUrl,
-                    account: {
+                    accounts,
+                    selectedAccountId: selectedAccountId || null,
+                    account: account ? {
+                        id: account.id,
+                        displayName: account.displayName,
                         businessAccountId: account.businessAccountId,
+                        isActive: account.isActive,
                         apiVersion: account.apiVersion,
                         maskedAccessToken: account.maskedAccessToken,
                         maskedVerifyToken: account.maskedVerifyToken,
                         encryptedAtRest: account.encryptedAtRest
-                    },
-                    numbers: numbers.map(({ id, displayName, phoneNumber, phoneNumberId, isActive, aiEnabled, flowsEnabled, guidedFlowsEnabled, status, qualityRating }) => ({ id, displayName, phoneNumber, phoneNumberId, isActive, aiEnabled, flowsEnabled, guidedFlowsEnabled, status, qualityRating })),
+                    } : null,
+                    numbers: numbers.map(({ id, whatsappAccountId, displayName, phoneNumber, phoneNumberId, isActive, aiEnabled, flowsEnabled, guidedFlowsEnabled, status, qualityRating, whatsappAccount }) => ({ id, whatsappAccountId, accountActive: whatsappAccount.isActive, displayName, phoneNumber, phoneNumberId, isActive, aiEnabled, flowsEnabled, guidedFlowsEnabled, status, qualityRating })),
                     usage,
                     suggestedNumberId: suggested?.numberId || null,
                     success: req.query.success || null,
@@ -73,7 +102,7 @@ export class AdminWhatsAppController {
                     : "No se pudo cargar la cuenta de WhatsApp.";
             if (req.accepts("json") && !req.accepts("html")) {
                 if (message === "No hay cuenta de WhatsApp configurada.") {
-                    return res.json({ account: null, numbers: [], usage: [], suggestedNumberId: null, webhookUrl, error: null });
+                    return res.json({ account: null, accounts: [], selectedAccountId: null, numbers: [], usage: [], suggestedNumberId: null, webhookUrl, error: null });
                 }
                 return res.status(500).json({ error: message });
             }
@@ -89,16 +118,30 @@ export class AdminWhatsAppController {
         }
 
         try {
-            await WhatsAppAccountService.createAccount(req.user!.workspaceId, {
+            const account = await WhatsAppAccountService.createAccount(req.user!.workspaceId, {
+                displayName: parsed.data.displayName,
                 businessAccountId: parsed.data.businessAccountId,
                 apiVersion: parsed.data.apiVersion,
                 accessToken: parsed.data.accessToken,
                 verifyToken: parsed.data.verifyToken
             });
 
-            return res.redirect("/panel/admin/whatsapp?success=account_created");
+            return res.redirect(this.panelUrl(req, "success", "account_created", account.id));
         } catch {
-            return res.redirect("/panel/admin/whatsapp?error=account_create");
+            return res.redirect(this.panelUrl(req, "error", "account_create"));
+        }
+    }
+
+    static async toggleAccount(req: Request, res: Response) {
+        const accountId = getRequiredParam(req, "accountId");
+        const account = (await WhatsAppAccountService.listAccounts(req.user!.workspaceId))
+            .find((item) => item.id === accountId);
+        if (!account) return res.redirect(this.panelUrl(req, "error", "account_update", accountId));
+        try {
+            await WhatsAppAccountService.setActive(req.user!.workspaceId, accountId, !account.isActive);
+            return res.redirect(this.panelUrl(req, "success", "account_updated", accountId));
+        } catch {
+            return res.redirect(this.panelUrl(req, "error", "account_update", accountId));
         }
     }
 
@@ -106,18 +149,19 @@ export class AdminWhatsAppController {
         const parsed = updateWhatsAppCredentialsSchema.safeParse(req.body);
 
         if (!parsed.success) {
-            return res.redirect("/panel/admin/whatsapp?error=validation");
+            return res.redirect(this.panelUrl(req, "error", "validation"));
         }
 
         try {
             await WhatsAppAccountService.updateCredentials(
                 req.user!.workspaceId,
-                parsed.data
+                parsed.data,
+                typeof req.body?.whatsappAccountId === "string" ? req.body.whatsappAccountId : undefined
             );
 
-            return res.redirect("/panel/admin/whatsapp?success=updated");
+            return res.redirect(this.panelUrl(req, "success", "updated"));
         } catch {
-            return res.redirect("/panel/admin/whatsapp?error=update");
+            return res.redirect(this.panelUrl(req, "error", "update"));
         }
     }
 
@@ -125,19 +169,20 @@ export class AdminWhatsAppController {
         const parsed = createNumberSchema.safeParse(req.body);
 
         if (!parsed.success) {
-            return res.redirect("/panel/admin/whatsapp?error=number_validation");
+            return res.redirect(this.panelUrl(req, "error", "number_validation"));
         }
 
         try {
             await WhatsAppNumberService.createNumber(req.user!.workspaceId, {
+                whatsappAccountId: parsed.data.whatsappAccountId,
                 displayName: parsed.data.displayName,
                 phoneNumber: parsed.data.phoneNumber,
                 phoneNumberId: parsed.data.phoneNumberId
             });
 
-            return res.redirect("/panel/admin/whatsapp?success=number_created");
+            return res.redirect(this.panelUrl(req, "success", "number_created"));
         } catch {
-            return res.redirect("/panel/admin/whatsapp?error=number_create");
+            return res.redirect(this.panelUrl(req, "error", "number_create"));
         }
     }
 
@@ -146,7 +191,7 @@ export class AdminWhatsAppController {
         const parsed = updateNumberSchema.safeParse(req.body);
 
         if (!parsed.success) {
-            return res.redirect("/panel/admin/whatsapp?error=number_validation");
+            return res.redirect(this.panelUrl(req, "error", "number_validation"));
         }
 
         try {
@@ -156,9 +201,9 @@ export class AdminWhatsAppController {
                 parsed.data
             );
 
-            return res.redirect("/panel/admin/whatsapp?success=number_updated");
+            return res.redirect(this.panelUrl(req, "success", "number_updated"));
         } catch {
-            return res.redirect("/panel/admin/whatsapp?error=number_update");
+            return res.redirect(this.panelUrl(req, "error", "number_update"));
         }
     }
 
@@ -172,7 +217,7 @@ export class AdminWhatsAppController {
             );
 
             if (!number) {
-                return res.redirect("/panel/admin/whatsapp?error=number_update");
+                return res.redirect(this.panelUrl(req, "error", "number_update"));
             }
 
             await WhatsAppNumberService.setActive(
@@ -181,9 +226,9 @@ export class AdminWhatsAppController {
                 !number.isActive
             );
 
-            return res.redirect("/panel/admin/whatsapp?success=number_updated");
+            return res.redirect(this.panelUrl(req, "success", "number_updated"));
         } catch {
-            return res.redirect("/panel/admin/whatsapp?error=number_update");
+            return res.redirect(this.panelUrl(req, "error", "number_update"));
         }
     }
 
@@ -198,7 +243,7 @@ export class AdminWhatsAppController {
             );
 
             if (!number) {
-                return res.redirect("/panel/admin/whatsapp?error=number_update");
+                return res.redirect(this.panelUrl(req, "error", "number_update"));
             }
 
             await WhatsAppNumberService.setAiEnabled(
@@ -218,9 +263,9 @@ export class AdminWhatsAppController {
                 payload: { numberId, phoneNumber: number.phoneNumber }
             }).catch(() => undefined);
 
-            return res.redirect("/panel/admin/whatsapp?success=number_ai");
+            return res.redirect(this.panelUrl(req, "success", "number_ai"));
         } catch {
-            return res.redirect("/panel/admin/whatsapp?error=number_update");
+            return res.redirect(this.panelUrl(req, "error", "number_update"));
         }
     }
 
@@ -235,7 +280,7 @@ export class AdminWhatsAppController {
             );
 
             if (!number) {
-                return res.redirect("/panel/admin/whatsapp?error=number_update");
+                return res.redirect(this.panelUrl(req, "error", "number_update"));
             }
 
             await WhatsAppNumberService.setFlowsEnabled(
@@ -255,9 +300,9 @@ export class AdminWhatsAppController {
                 payload: { numberId, phoneNumber: number.phoneNumber }
             }).catch(() => undefined);
 
-            return res.redirect("/panel/admin/whatsapp?success=number_flows");
+            return res.redirect(this.panelUrl(req, "success", "number_flows"));
         } catch {
-            return res.redirect("/panel/admin/whatsapp?error=number_update");
+            return res.redirect(this.panelUrl(req, "error", "number_update"));
         }
     }
 
@@ -272,7 +317,7 @@ export class AdminWhatsAppController {
             );
 
             if (!number) {
-                return res.redirect("/panel/admin/whatsapp?error=number_update");
+                return res.redirect(this.panelUrl(req, "error", "number_update"));
             }
 
             await WhatsAppNumberService.setGuidedFlowsEnabled(
@@ -294,9 +339,9 @@ export class AdminWhatsAppController {
                 payload: { numberId, phoneNumber: number.phoneNumber }
             }).catch(() => undefined);
 
-            return res.redirect("/panel/admin/whatsapp?success=number_guided_flows");
+            return res.redirect(this.panelUrl(req, "success", "number_guided_flows"));
         } catch {
-            return res.redirect("/panel/admin/whatsapp?error=number_update");
+            return res.redirect(this.panelUrl(req, "error", "number_update"));
         }
     }
 
@@ -309,25 +354,26 @@ export class AdminWhatsAppController {
         );
 
         if (result.ok) {
-            return res.redirect("/panel/admin/whatsapp?success=connection");
+            return res.redirect(this.panelUrl(req, "success", "connection"));
         }
 
-        return res.redirect("/panel/admin/whatsapp?error=connection");
+        return res.redirect(this.panelUrl(req, "error", "connection"));
     }
 
     static async encryptSecrets(req: Request, res: Response) {
         try {
             const result = await WhatsAppAccountService.encryptStoredCredentials(
-                req.user!.workspaceId
+                req.user!.workspaceId,
+                typeof req.body?.whatsappAccountId === "string" ? req.body.whatsappAccountId : undefined
             );
 
             return res.redirect(
                 result.changed
-                    ? "/panel/admin/whatsapp?success=encrypted"
-                    : "/panel/admin/whatsapp?success=already_encrypted"
+                    ? this.panelUrl(req, "success", "encrypted")
+                    : this.panelUrl(req, "success", "already_encrypted")
             );
         } catch {
-            return res.redirect("/panel/admin/whatsapp?error=encrypt");
+            return res.redirect(this.panelUrl(req, "error", "encrypt"));
         }
     }
 }

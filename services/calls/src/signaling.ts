@@ -2,7 +2,7 @@ import crypto from "node:crypto";
 import { IncomingMessage, Server } from "node:http";
 import { WebSocket, WebSocketServer } from "ws";
 import { CallClaims, verifyCallToken } from "./auth";
-import { MetaCallAction, MetaCallApiError, ParsedCall, parseCallWebhooks, sendMetaCallAction } from "./meta-calls";
+import { callEventMatchesBusinessAccount, MetaCallAction, MetaCallApiError, ParsedCall, parseCallWebhooks, sendMetaCallAction } from "./meta-calls";
 import { chooseIncomingRecipient, CallStateStore, finalCallStatus, safeCallEventPayload } from "./state";
 import type { CallRecord } from "./state";
 import { getTurnCredentials } from "./turn";
@@ -14,6 +14,7 @@ type CallContext = {
   phone: string;
   agentId: string;
   phoneNumberId: string;
+  businessAccountId: string;
   apiVersion: string;
   metaAccessToken: string;
   canCall: boolean;
@@ -181,6 +182,10 @@ async function handleMetaCall(incoming: ParsedCall): Promise<void> {
       purpose: "incoming", phoneNumberId: incoming.phoneNumberId, phone: incoming.from, callId: incoming.id
     });
     const context = result.context;
+    if (context && !callEventMatchesBusinessAccount(incoming, context.businessAccountId)) {
+      console.warn("Webhook de llamada con WABA y número inconsistentes.", { callIdSuffix: incoming.id.slice(-6) });
+      return;
+    }
     const recipientIds = context?.eligibleRecipientIds || [];
     const candidates = [...agentSockets.entries()].map(([userId, candidate]) => {
       const claims = socketClaims.get(candidate);
@@ -221,6 +226,10 @@ async function handleMetaCall(incoming: ParsedCall): Promise<void> {
   if (!current) return;
   if (current.direction === "OUTBOUND" && incoming.id !== current.callId) current.metaCallId = incoming.id;
   const context = current.context as CallContext;
+  if (!callEventMatchesBusinessAccount(incoming, context.businessAccountId)) {
+    console.warn("Estado de llamada recibido para otra WABA.", { callIdSuffix: incoming.id.slice(-6) });
+    return;
+  }
   const socket = current.peer as WebSocket;
   if (incoming.event === "rejected" || incoming.status === "REJECTED") {
     const rejectionStatus = current.direction === "INBOUND" && current.phase === "terminating" ? "MISSED" : "REJECTED";

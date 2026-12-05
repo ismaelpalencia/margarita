@@ -5,6 +5,7 @@ interface ShellNumber {
     displayName: string | null;
     phoneNumber: string;
     isActive: boolean;
+    whatsappAccount: { displayName: string; businessAccountId: string };
 }
 
 /**
@@ -26,10 +27,12 @@ export class PanelShellController {
             collectionsEnabled: Boolean(res.locals.collectionsEnabled),
             activeNumberId: active?.id || null,
             numbers: activeNumbers
-                .map(({ id, displayName, phoneNumber }) => ({
+                .map(({ id, displayName, phoneNumber, whatsappAccount }) => ({
                     id,
                     displayName,
                     phoneNumber,
+                    businessAccountName: whatsappAccount.displayName,
+                    businessAccountId: whatsappAccount.businessAccountId,
                     unreadCount: unreadByNumber[id] || 0
                 })),
             unreadTotal: Number(res.locals.unreadTotal) || 0,

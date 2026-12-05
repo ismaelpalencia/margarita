@@ -19,7 +19,7 @@ export class ConversationWhatsAppFlowController {
             if (conversation.status !== "OPEN" || conversation.contact.optOutAt || conversation.whatsappBlockedAt) {
                 return res.status(409).json({ error: "Este chat no puede recibir un Flow en su estado actual." });
             }
-            return res.json({ flows: await WhatsAppCloudOperationsService.listPublishedFlows(req.user!.workspaceId) });
+            return res.json({ flows: await WhatsAppCloudOperationsService.listPublishedFlowsForConversation(req.user!.workspaceId, conversation.id) });
         } catch (error) {
             const message = error instanceof Error ? error.message : "No se pudieron consultar los Flows.";
             return res.status(message === "Conversación no encontrada." ? 404 : 502).json({ error: message });

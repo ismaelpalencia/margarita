@@ -18,12 +18,12 @@
           <input type="hidden" name="redirectTo" value="">
           <select name="numberId" aria-label="Número activo">
             @for (number of data.numbers; track number.id) {
-              <option [value]="number.id" [selected]="number.id === data.activeNumberId">{{ number.displayName || number.phoneNumber }}{{ number.unreadCount ? ' · ' + number.unreadCount + ' sin leer' : '' }}</option>
+              <option [value]="number.id" [selected]="number.id === data.activeNumberId">{{ number.displayName ? number.displayName + ' · ' : '' }}{{ number.phoneNumber }} · WABA {{ number.businessAccountName }} · ID {{ number.businessAccountId }}{{ number.unreadCount ? ' · ' + number.unreadCount + ' sin leer' : '' }}</option>
             }
           </select>
         </form>
       } @else if (data.numbers.length === 1) {
-        <p class="number-single">{{ data.numbers[0].displayName || data.numbers[0].phoneNumber }}</p>
+        <p class="number-single">{{ data.numbers[0].displayName || data.numbers[0].phoneNumber }} · WABA {{ data.numbers[0].businessAccountName }} · ID {{ data.numbers[0].businessAccountId }}</p>
       }
     }
     <ng-template #panelNavigation>

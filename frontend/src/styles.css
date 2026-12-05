@@ -460,3 +460,63 @@ app-whatsapp-flow-builder .json-dialog :focus-visible { outline:3px solid #d6ad5
 @media(prefers-reduced-motion:reduce) {
   app-whatsapp-flow-builder .json-dialog[open] { animation:none; }
 }
+/* Selector de línea dentro de la administración de WhatsApp. */
+.wa-phone-switch {
+  display: grid;
+  grid-template-columns: minmax(180px, 320px) minmax(0, 1fr);
+  align-items: center;
+  gap: 6px 14px;
+  margin: 0 0 18px;
+  padding: 14px 16px;
+  border: 1px solid var(--ui-border, #dfe8e2);
+  border-radius: 12px;
+  background: var(--ui-surface, #fff);
+  color: var(--ui-text, #233b35);
+  font-size: var(--fs13, 13px);
+  font-weight: 650;
+}
+
+.wa-phone-switch select {
+  grid-column: 1;
+  width: 100%;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid #ccd8d1;
+  border-radius: 8px;
+  background: var(--ui-surface, #fff);
+  color: inherit;
+  font: inherit;
+}
+
+.wa-phone-switch span {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  color: var(--color-text-muted, #6b7b75);
+  font-size: var(--fs12, 12px);
+  font-weight: 450;
+}
+
+.wa-phone-switch :focus-visible {
+  outline: 3px solid #d59b30;
+  outline-offset: 2px;
+}
+
+html[data-theme="dark"] .wa-phone-switch select {
+  border-color: #334155;
+  background: #0b1220;
+  color: #e2e8f0;
+}
+
+@media (max-width: 650px) {
+  .wa-phone-switch {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 7px;
+    padding: 12px;
+  }
+
+  .wa-phone-switch select,
+  .wa-phone-switch span {
+    grid-column: 1;
+    grid-row: auto;
+  }
+}

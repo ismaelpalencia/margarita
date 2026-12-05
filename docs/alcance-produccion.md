@@ -1,6 +1,6 @@
 # Margarita: alcance de producto y producción
 
-**Revisión:** 30 de noviembre de 2026. Este documento describe el estado del código del repositorio; no verifica el estado de un despliegue concreto. La disponibilidad de WhatsApp, llamadas, IA y almacenamiento depende de las cuentas y servicios configurados en cada instalación.
+**Revisión:** 4 de diciembre de 2026. Este documento describe el estado del código del repositorio; no verifica el estado de un despliegue concreto. La disponibilidad de WhatsApp, llamadas, IA y almacenamiento depende de las cuentas y servicios configurados en cada instalación.
 
 Los precios y límites comerciales se mantienen en [`precios.md`](precios.md). Para dar de alta un negocio usa [`configuracion-por-negocio.md`](configuracion-por-negocio.md).
 
@@ -9,6 +9,8 @@ Los precios y límites comerciales se mantienen en [`precios.md`](precios.md). P
 Margarita es una aplicación web para operar WhatsApp Business Cloud API con un equipo. Cada instalación se configura para un negocio (single-tenant por instalación). El panel operativo actual es Angular; Express/TypeScript controla rutas, sesión, permisos, lógica e integraciones.
 
 La aplicación puede recibir mensajes y estados desde el webhook firmado de Meta, mostrar conversaciones y contactos, asignar hilos, responder con mensajes/medios/plantillas y registrar seguimiento. Campañas, IA, llamadas, notificaciones y almacenamiento externo requieren sus respectivas configuraciones y aceptación del cliente.
+
+La versión desplegable actual está limitada a una WABA por workspace. La rama `feat/multi-waba` contiene nombre descriptivo por WABA, selección administrativa, identificación de la WABA junto a cada teléfono, filtro de líneas por cuenta y aislamiento por WABA, incluida la validación del WABA de eventos de llamada. Se simuló en local con dos WABA y tres teléfonos ficticios; aún requiere pruebas integrales con dos cuentas Meta y repetir la migración con respaldo sanitizado de producción. No agregues una segunda cuenta en producción hasta completar esas validaciones.
 
 ## Funcionalidades disponibles en el código
 
@@ -109,6 +111,7 @@ Antes de habilitar clientes, completa [`configuracion-por-negocio.md`](configura
 
 ## Pendientes conocidos
 
+- Completar y validar soporte multi-WABA: resolución de todos los recursos por cuenta, aislamiento de plantillas/Flows/campañas/webhooks/llamadas, migración ensayada con datos representativos y pruebas con dos WABA antes de habilitarlo en producción.
 - Implementar y validar RAG antes de ofertarlo como función disponible.
 - Probar llamadas entrantes/salientes por cada configuración Meta/país elegible, incluyendo TURN, estados de colgado, servicio caído y política cuando PWA/agent no está disponible.
 - Definir/pactar límites de IA, llamadas/minutos y política de consumo de cada cuenta.

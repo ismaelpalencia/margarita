@@ -13,6 +13,7 @@ function optionalText(maxLength: number) {
  * Credenciales de la WABA: se comparten entre todos los números.
  */
 export const updateWhatsAppCredentialsSchema = z.object({
+    displayName: z.string().trim().min(1, "Escribe un nombre para identificar la WABA.").max(100, "El nombre no puede superar los 100 caracteres.").optional(),
     businessAccountId: optionalText(40),
     apiVersion: z
         .string()
@@ -33,6 +34,7 @@ export type UpdateWhatsAppCredentialsInput = z.infer<
  * instalación nueva.
  */
 export const createWhatsAppAccountSchema = z.object({
+    displayName: z.string().trim().min(1, "Escribe un nombre para identificar la WABA.").max(100, "El nombre no puede superar los 100 caracteres."),
     businessAccountId: z
         .string()
         .trim()

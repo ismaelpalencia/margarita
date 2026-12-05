@@ -10,6 +10,7 @@ function optionalText(maxLength: number) {
 }
 
 export const createNumberSchema = z.object({
+    whatsappAccountId: optionalText(100),
     displayName: optionalText(120),
     phoneNumber: z
         .string()

@@ -2,11 +2,23 @@ import axios from "axios";
 import { appConfig } from "../config/app.config";
 import { prisma } from "../config/prisma";
 import { decryptSecret } from "../utils/crypto";
+import { WhatsAppAccountContextService } from "./whatsapp-account-context.service";
 import { WhatsAppNumberService } from "./whatsapp-number.service";
 
 const PROFILE_FIELDS = ["about", "address", "description", "email", "profile_picture_url", "websites", "vertical"] as const;
 export type WhatsAppProfile = Partial<Record<(typeof PROFILE_FIELDS)[number], string | string[]>>;
 export type PublishedWhatsAppFlow = { id: string; name: string };
+
+async function accountFor(workspaceId: string, whatsappAccountId?: string) {
+    if (!whatsappAccountId) {
+        return WhatsAppAccountContextService.requireSingleActiveAccount(workspaceId);
+    }
+    const account = await prisma.whatsAppAccount.findFirst({
+        where: { id: whatsappAccountId, workspaceId, isActive: true }
+    });
+    if (!account) throw new Error("La cuenta de WhatsApp seleccionada no está disponible.");
+    return account;
+}
 
 function numberValue(value: unknown): number {
     const parsed = typeof value === "number" ? value : Number(value);
@@ -55,28 +67,27 @@ async function graph<T>(numberId: string, workspaceId: string, method: "GET" | "
 }
 
 export class WhatsAppCloudOperationsService {
-    private static async accountGraphRequest<T>(workspaceId: string, method: "GET" | "POST" | "DELETE", path: string, data?: unknown, params?: Record<string, string>) {
-        const account = await prisma.whatsAppAccount.findUnique({ where: { workspaceId } });
-        if (!account) throw new Error("No hay cuenta de WhatsApp configurada.");
+    private static async accountGraphRequest<T>(workspaceId: string, method: "GET" | "POST" | "DELETE", path: string, data?: unknown, params?: Record<string, string>, whatsappAccountId?: string) {
+        const account = await accountFor(workspaceId, whatsappAccountId);
         const response = await axios.request<T>({ method, url: `${appConfig.graphBaseUrl}/${account.apiVersion}/${path}`, headers: { Authorization: `Bearer ${decryptSecret(account.accessToken)}` }, ...(data ? { data } : {}), ...(params ? { params } : {}), timeout: 20000, maxBodyLength: 1_500_000 });
         return response.data;
     }
 
-    static async listFlows(workspaceId: string) {
-        return this.accountGraphRequest<{ data?: unknown[] }>(workspaceId, "GET", `${await this.requireAccountId(workspaceId)}/flows`, undefined, { fields: "id,name,categories,status,health_status,validation_errors,endpoint_uri" });
+    static async listFlows(workspaceId: string, whatsappAccountId?: string) {
+        return this.accountGraphRequest<{ data?: unknown[] }>(workspaceId, "GET", `${await this.requireAccountId(workspaceId, whatsappAccountId)}/flows`, undefined, { fields: "id,name,categories,status,health_status,validation_errors,endpoint_uri" }, whatsappAccountId);
     }
 
-    private static async getFlowMeta(workspaceId: string, flowId: string) {
+    private static async getFlowMeta(workspaceId: string, flowId: string, whatsappAccountId?: string) {
         return this.accountGraphRequest<{ id: string; name?: string; categories?: string[]; status: string; validation_errors?: unknown[] }>(
-            workspaceId, "GET", encodeURIComponent(flowId), undefined, { fields: "id,name,categories,status,validation_errors" }
+            workspaceId, "GET", encodeURIComponent(flowId), undefined, { fields: "id,name,categories,status,validation_errors" }, whatsappAccountId
         );
     }
 
-    static async getEditableFlow(workspaceId: string, flowId: string) {
-        const flow = await this.getFlowMeta(workspaceId, flowId);
+    static async getEditableFlow(workspaceId: string, flowId: string, whatsappAccountId?: string) {
+        const flow = await this.getFlowMeta(workspaceId, flowId, whatsappAccountId);
         if (flow.status !== "DRAFT") throw new Error("Solo se pueden editar borradores desde este panel.");
         const assets = await this.accountGraphRequest<{ data?: Array<{ asset_type?: string; download_url?: string }> }>(
-            workspaceId, "GET", `${encodeURIComponent(flowId)}/assets`
+            workspaceId, "GET", `${encodeURIComponent(flowId)}/assets`, undefined, undefined, whatsappAccountId
         );
         const asset = assets.data?.find((candidate) => candidate.asset_type === "FLOW_JSON" && candidate.download_url);
         if (!asset?.download_url) throw new Error("Meta no devolvió el diseño de este borrador.");
@@ -87,13 +98,12 @@ export class WhatsAppCloudOperationsService {
         return { id: flow.id, name: flow.name || "Flow sin nombre", categories: flow.categories || [], flowJson: response.data };
     }
 
-    static async updateDraftFlow(workspaceId: string, flowId: string, input: { name: string; categories: string[]; flowJson: Record<string, unknown> }) {
-        const flow = await this.getFlowMeta(workspaceId, flowId);
+    static async updateDraftFlow(workspaceId: string, flowId: string, input: { name: string; categories: string[]; flowJson: Record<string, unknown> }, whatsappAccountId?: string) {
+        const flow = await this.getFlowMeta(workspaceId, flowId, whatsappAccountId);
         if (flow.status !== "DRAFT") throw new Error("Meta solo permite editar un borrador.");
         const serialized = JSON.stringify(input.flowJson);
         if (Buffer.byteLength(serialized, "utf8") > 1_000_000) throw new Error("El diseño del Flow supera el límite de 1 MB.");
-        const account = await prisma.whatsAppAccount.findUnique({ where: { workspaceId } });
-        if (!account) throw new Error("No hay cuenta de WhatsApp configurada.");
+        const account = await accountFor(workspaceId, whatsappAccountId);
         const token = decryptSecret(account.accessToken);
         const form = new FormData();
         form.set("file", new Blob([serialized], { type: "application/json" }), "flow.json");
@@ -103,33 +113,33 @@ export class WhatsAppCloudOperationsService {
             `${appConfig.graphBaseUrl}/${account.apiVersion}/${encodeURIComponent(flowId)}/assets`, form,
             { headers: { Authorization: `Bearer ${token}` }, timeout: 25000, maxBodyLength: 1_500_000 }
         );
-        await this.accountGraphRequest(workspaceId, "POST", encodeURIComponent(flowId), { name: input.name, categories: input.categories });
+        await this.accountGraphRequest(workspaceId, "POST", encodeURIComponent(flowId), { name: input.name, categories: input.categories }, undefined, whatsappAccountId);
         return { ...uploaded.data, flowId };
     }
 
-    static async deleteDraftFlow(workspaceId: string, flowId: string) {
-        const flow = await this.getFlowMeta(workspaceId, flowId);
+    static async deleteDraftFlow(workspaceId: string, flowId: string, whatsappAccountId?: string) {
+        const flow = await this.getFlowMeta(workspaceId, flowId, whatsappAccountId);
         if (flow.status !== "DRAFT") throw new Error("Meta solo permite eliminar borradores. Para dejar de usar un publicado, retíralo.");
-        return this.accountGraphRequest(workspaceId, "DELETE", encodeURIComponent(flowId));
+        return this.accountGraphRequest(workspaceId, "DELETE", encodeURIComponent(flowId), undefined, undefined, whatsappAccountId);
     }
 
-    static async clonePublishedFlow(workspaceId: string, flowId: string) {
-        const source = await this.getFlowMeta(workspaceId, flowId);
+    static async clonePublishedFlow(workspaceId: string, flowId: string, whatsappAccountId?: string) {
+        const source = await this.getFlowMeta(workspaceId, flowId, whatsappAccountId);
         if (source.status !== "PUBLISHED") throw new Error("Solo puedes duplicar Flows publicados.");
         const name = `Copia de ${source.name || "Flow"}`.slice(0, 60);
-        return this.accountGraphRequest(workspaceId, "POST", `${await this.requireAccountId(workspaceId)}/flows`, {
+        return this.accountGraphRequest(workspaceId, "POST", `${await this.requireAccountId(workspaceId, whatsappAccountId)}/flows`, {
             name, categories: source.categories?.length ? source.categories : ["OTHER"], clone_flow_id: flowId
-        });
+        }, undefined, whatsappAccountId);
     }
 
-    static async deprecatePublishedFlow(workspaceId: string, flowId: string) {
-        const flow = await this.getFlowMeta(workspaceId, flowId);
+    static async deprecatePublishedFlow(workspaceId: string, flowId: string, whatsappAccountId?: string) {
+        const flow = await this.getFlowMeta(workspaceId, flowId, whatsappAccountId);
         if (flow.status !== "PUBLISHED") throw new Error("Solo puedes retirar un Flow publicado.");
-        return this.accountGraphRequest(workspaceId, "DELETE", `${encodeURIComponent(flowId)}/deprecate`);
+        return this.accountGraphRequest(workspaceId, "DELETE", `${encodeURIComponent(flowId)}/deprecate`, undefined, undefined, whatsappAccountId);
     }
 
-    static async listPublishedFlows(workspaceId: string): Promise<PublishedWhatsAppFlow[]> {
-        const result = await this.listFlows(workspaceId);
+    static async listPublishedFlows(workspaceId: string, whatsappAccountId?: string): Promise<PublishedWhatsAppFlow[]> {
+        const result = await this.listFlows(workspaceId, whatsappAccountId);
         return (result.data ?? []).flatMap((value) => {
             if (!value || typeof value !== "object") return [];
             const flow = value as Record<string, unknown>;
@@ -140,36 +150,45 @@ export class WhatsAppCloudOperationsService {
         });
     }
 
-    private static async requireAccountId(workspaceId: string): Promise<string> {
-        const account = await prisma.whatsAppAccount.findUnique({ where: { workspaceId }, select: { businessAccountId: true } });
-        if (!account) throw new Error("No hay cuenta de WhatsApp configurada.");
+    static async listPublishedFlowsForConversation(workspaceId: string, conversationId: string): Promise<PublishedWhatsAppFlow[]> {
+        const conversation = await prisma.conversation.findFirst({
+            where: { id: conversationId, workspaceId },
+            select: { whatsappNumberId: true }
+        });
+        if (!conversation) throw new Error("Conversación no encontrada.");
+        const number = await WhatsAppNumberService.getById(workspaceId, conversation.whatsappNumberId);
+        if (!number) throw new Error("La conversación no tiene un número activo.");
+        return this.listPublishedFlows(workspaceId, number.whatsappAccountId);
+    }
+
+    private static async requireAccountId(workspaceId: string, whatsappAccountId?: string): Promise<string> {
+        const account = await accountFor(workspaceId, whatsappAccountId);
         return account.businessAccountId;
     }
 
-    static async createFlow(workspaceId: string, input: { name: string; categories: string[]; flowJson?: Record<string, unknown>; publish?: boolean }) {
+    static async createFlow(workspaceId: string, input: { name: string; categories: string[]; flowJson?: Record<string, unknown>; publish?: boolean }, whatsappAccountId?: string) {
         const body: Record<string, unknown> = { name: input.name, categories: input.categories };
         // Meta's Graph API defines `flow_json` as a string parameter, even
         // when the request itself uses a JSON body.
         if (input.flowJson) body.flow_json = JSON.stringify(input.flowJson);
         if (input.publish) body.publish = true;
-        return this.accountGraphRequest(workspaceId, "POST", `${await this.requireAccountId(workspaceId)}/flows`, body);
+        return this.accountGraphRequest(workspaceId, "POST", `${await this.requireAccountId(workspaceId, whatsappAccountId)}/flows`, body, undefined, whatsappAccountId);
     }
 
-    static publishFlow(workspaceId: string, flowId: string) {
-        return this.accountGraphRequest(workspaceId, "POST", `${encodeURIComponent(flowId)}/publish`, {});
+    static publishFlow(workspaceId: string, flowId: string, whatsappAccountId?: string) {
+        return this.accountGraphRequest(workspaceId, "POST", `${encodeURIComponent(flowId)}/publish`, {}, undefined, whatsappAccountId);
     }
 
-    static async listCatalogs(workspaceId: string) {
-        return this.accountGraphRequest<{ data?: unknown[] }>(workspaceId, "GET", `${await this.requireAccountId(workspaceId)}/product_catalogs`, undefined, { fields: "id,name,vertical" });
+    static async listCatalogs(workspaceId: string, whatsappAccountId?: string) {
+        return this.accountGraphRequest<{ data?: unknown[] }>(workspaceId, "GET", `${await this.requireAccountId(workspaceId, whatsappAccountId)}/product_catalogs`, undefined, { fields: "id,name,vertical" }, whatsappAccountId);
     }
 
-    static listCatalogProducts(workspaceId: string, catalogId: string) {
-        return this.accountGraphRequest<{ data?: unknown[]; paging?: unknown }>(workspaceId, "GET", `${encodeURIComponent(catalogId)}/products`, undefined, { fields: "id,retailer_id,name,description,availability,price,currency,image_url,url" });
+    static listCatalogProducts(workspaceId: string, catalogId: string, whatsappAccountId?: string) {
+        return this.accountGraphRequest<{ data?: unknown[]; paging?: unknown }>(workspaceId, "GET", `${encodeURIComponent(catalogId)}/products`, undefined, { fields: "id,retailer_id,name,description,availability,price,currency,image_url,url" }, whatsappAccountId);
     }
 
-    static async accountHealth(workspaceId: string) {
-        const account = await prisma.whatsAppAccount.findUnique({ where: { workspaceId } });
-        if (!account) throw new Error("No hay cuenta de WhatsApp configurada.");
+    static async accountHealth(workspaceId: string, whatsappAccountId?: string) {
+        const account = await accountFor(workspaceId, whatsappAccountId);
         const accessToken = decryptSecret(account.accessToken);
         const base = `${appConfig.graphBaseUrl}/${account.apiVersion}/${account.businessAccountId}`;
         const [accountResult, appsResult] = await Promise.allSettled([
@@ -185,9 +204,8 @@ export class WhatsAppCloudOperationsService {
         };
     }
 
-    static async accountAnalytics(workspaceId: string, start: number, end: number) {
-        const account = await prisma.whatsAppAccount.findUnique({ where: { workspaceId } });
-        if (!account) throw new Error("No hay cuenta de WhatsApp configurada.");
+    static async accountAnalytics(workspaceId: string, start: number, end: number, whatsappAccountId?: string) {
+        const account = await accountFor(workspaceId, whatsappAccountId);
         const accessToken = decryptSecret(account.accessToken);
         const base = `${appConfig.graphBaseUrl}/${account.apiVersion}/${account.businessAccountId}`;
         const params = { start, end, granularity: "DAILY", metric_types: "VOLUME,COST", dimensions: "PHONE,PRICING_CATEGORY" };
@@ -291,12 +309,12 @@ export class WhatsAppCloudOperationsService {
         return { number: details, numbers: listing.data?.data || [] };
     }
 
-    static async deleteRemoteMedia(workspaceId: string, mediaId: string) {
-        const account = await prisma.whatsAppAccount.findUnique({ where: { workspaceId } });
-        if (!account) throw new Error("No hay cuenta de WhatsApp configurada.");
-        const { decryptSecret } = await import("../utils/crypto");
-        const response = await axios.delete(`${appConfig.graphBaseUrl}/${account.apiVersion}/${encodeURIComponent(mediaId)}`, {
-            params: { access_token: decryptSecret(account.accessToken) }, timeout: 15000
+    static async deleteRemoteMedia(workspaceId: string, mediaId: string, numberId: string) {
+        const number = await WhatsAppNumberService.getById(workspaceId, numberId);
+        if (!number) throw new Error("Número de WhatsApp no encontrado.");
+        const credentials = WhatsAppNumberService.credentialsFor(number);
+        const response = await axios.delete(`${appConfig.graphBaseUrl}/${credentials.apiVersion}/${encodeURIComponent(mediaId)}`, {
+            params: { access_token: credentials.accessToken }, timeout: 15000
         });
         return response.data;
     }

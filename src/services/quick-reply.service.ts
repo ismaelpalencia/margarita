@@ -26,14 +26,16 @@ function quickReplyContent(input: CreateQuickReplyInput | UpdateQuickReplyInput)
     };
 }
 
-async function contentFor(workspaceId: string, input: CreateQuickReplyInput | UpdateQuickReplyInput) {
-    if (input.type !== "FLOW") return quickReplyContent(input);
-    const flow = (await WhatsAppCloudOperationsService.listPublishedFlows(workspaceId))
+async function contentFor(workspaceId: string, input: CreateQuickReplyInput | UpdateQuickReplyInput, whatsappAccountId?: string) {
+    if (input.type !== "FLOW") return { ...quickReplyContent(input), whatsappAccountId: null };
+    if (!whatsappAccountId) throw new Error("Selecciona un número de WhatsApp para asociar este Flow.");
+    const flow = (await WhatsAppCloudOperationsService.listPublishedFlows(workspaceId, whatsappAccountId))
         .find(({ id }) => id === input.flowId);
     if (!flow) throw new Error("El WhatsApp Flow ya no está publicado o no pertenece a esta cuenta.");
     return {
         type: input.type,
         body: input.body,
+        whatsappAccountId,
         interactiveData: {
             flowId: flow.id,
             flowName: flow.name,
@@ -78,6 +80,35 @@ export class QuickReplyService {
         });
     }
 
+    static async listActiveForConversation(workspaceId: string, conversationId: string) {
+        const conversation = await prisma.conversation.findFirst({
+            where: { id: conversationId, workspaceId },
+            select: { whatsappNumberId: true }
+        });
+        if (!conversation) throw new Error("Conversación no encontrada.");
+
+        const number = await prisma.whatsAppNumber.findFirst({
+            where: {
+                id: conversation.whatsappNumberId,
+                whatsappAccount: { workspaceId, isActive: true }
+            },
+            select: { whatsappAccountId: true }
+        });
+        if (!number) throw new Error("La conversación no tiene una cuenta de WhatsApp activa.");
+
+        return prisma.quickReply.findMany({
+            where: {
+                workspaceId,
+                isActive: true,
+                OR: [
+                    { type: { not: "FLOW" } },
+                    { whatsappAccountId: number.whatsappAccountId }
+                ]
+            },
+            orderBy: { title: "asc" }
+        });
+    }
+
     static async getById(workspaceId: string, quickReplyId: string) {
         const quickReply = await prisma.quickReply.findFirst({
             where: {
@@ -96,9 +127,10 @@ export class QuickReplyService {
     static async create(
         workspaceId: string,
         userId: string,
-        input: CreateQuickReplyInput
+        input: CreateQuickReplyInput,
+        whatsappAccountId?: string
     ) {
-        const content = await contentFor(workspaceId, input);
+        const content = await contentFor(workspaceId, input, whatsappAccountId);
         const existing = await prisma.quickReply.findUnique({
             where: {
                 workspaceId_title: {
@@ -150,10 +182,11 @@ export class QuickReplyService {
     static async update(
         workspaceId: string,
         quickReplyId: string,
-        input: UpdateQuickReplyInput
+        input: UpdateQuickReplyInput,
+        whatsappAccountId?: string
     ) {
         await this.getById(workspaceId, quickReplyId);
-        const content = await contentFor(workspaceId, input);
+        const content = await contentFor(workspaceId, input, whatsappAccountId);
 
         const clash = await prisma.quickReply.findUnique({
             where: {

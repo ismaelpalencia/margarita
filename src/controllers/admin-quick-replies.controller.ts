@@ -13,12 +13,10 @@ export class AdminQuickRepliesController {
     }
 
     static async index(req: Request, res: Response) {
-        const quickReplies = await QuickReplyService.listAll(
-            req.user!.workspaceId
-        );
+        const quickReplies = await QuickReplyService.listAll(req.user!.workspaceId);
 
         if (AdminQuickRepliesController.wantsJson(req)) {
-            return res.json({ quickReplies: quickReplies.map(({ id, title, type, body, interactiveData, isActive, updatedAt }) => ({ id, title, type, body, interactiveData, isActive, updatedAt })) });
+            return res.json({ quickReplies: quickReplies.map(({ id, title, type, body, interactiveData, whatsappAccountId, isActive, updatedAt }) => ({ id, title, type, body, interactiveData, whatsappAccountId, isActive, updatedAt })) });
         }
         return res.redirect("/panel/admin/quick-replies");
     }
@@ -35,7 +33,8 @@ export class AdminQuickRepliesController {
             await QuickReplyService.create(
                 req.user!.workspaceId,
                 req.user!.id,
-                parsed.data
+                parsed.data,
+                req.activeNumber?.whatsappAccountId
             );
 
             if (req.is("application/json")) return res.status(201).json({ ok: true });
@@ -90,7 +89,8 @@ export class AdminQuickRepliesController {
             await QuickReplyService.update(
                 req.user!.workspaceId,
                 id,
-                parsed.data
+                parsed.data,
+                req.activeNumber?.whatsappAccountId
             );
 
             if (req.is("application/json")) return res.json({ ok: true });

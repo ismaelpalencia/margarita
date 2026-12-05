@@ -7,6 +7,7 @@ const router = Router();
 
 router.get("/", AdminWhatsAppController.show);
 router.post("/account", AdminWhatsAppController.createAccount);
+router.post("/accounts/:accountId/toggle", AdminWhatsAppController.toggleAccount);
 router.post("/credentials", AdminWhatsAppController.updateCredentials);
 router.post("/encrypt-secrets", AdminWhatsAppController.encryptSecrets);
 router.post("/numbers", AdminWhatsAppController.createNumber);

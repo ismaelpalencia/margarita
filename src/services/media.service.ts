@@ -101,18 +101,25 @@ async function downloadFromMeta(message: Message): Promise<{
         throw new MediaDownloadError("Este mensaje no tiene archivo adjunto.");
     }
 
-    const account = await prisma.whatsAppAccount.findUnique({
+    const conversation = await prisma.conversation.findFirst({
+        where: { id: message.conversationId, workspaceId: message.workspaceId },
+        select: { whatsappNumberId: true }
+    });
+    const number = conversation && await prisma.whatsAppNumber.findFirst({
         where: {
-            workspaceId: message.workspaceId
-        }
+            id: conversation.whatsappNumberId,
+            whatsappAccount: { workspaceId: message.workspaceId, isActive: true }
+        },
+        include: { whatsappAccount: true }
     });
 
-    if (!account) {
+    if (!number) {
         throw new MediaDownloadError(
-            "No hay cuenta de WhatsApp configurada para descargar el archivo."
+            "No hay una cuenta activa asociada a este archivo."
         );
     }
 
+    const account = number.whatsappAccount;
     const accessToken = decryptSecret(account.accessToken);
 
     const info = await axios.get<MetaMediaInfo>(

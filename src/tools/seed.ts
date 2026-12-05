@@ -163,11 +163,21 @@ export async function runSeed() {
             }
         });
 
+        const existingWhatsAppAccount = await prisma.whatsAppAccount.findUnique({
+            where: { businessAccountId: metaBusinessAccountId }
+        });
+        if (existingWhatsAppAccount && existingWhatsAppAccount.workspaceId !== workspace.id) {
+            throw new Error("La WABA configurada ya pertenece a otro workspace; no se reasignó para proteger su historial.");
+        }
+
         const whatsappAccount = await prisma.whatsAppAccount.upsert({
             where: {
-                workspaceId: workspace.id
+                businessAccountId: metaBusinessAccountId
             },
             update: {
+                displayName: existingWhatsAppAccount && existingWhatsAppAccount.displayName !== existingWhatsAppAccount.businessAccountId
+                    ? existingWhatsAppAccount.displayName
+                    : workspaceName,
                 businessAccountId: metaBusinessAccountId,
                 accessToken: encryptSecret(metaAccessToken),
                 verifyToken: encryptSecret(metaVerifyToken),
@@ -175,6 +185,7 @@ export async function runSeed() {
             },
             create: {
                 workspaceId: workspace.id,
+                displayName: workspaceName,
                 businessAccountId: metaBusinessAccountId,
                 accessToken: encryptSecret(metaAccessToken),
                 verifyToken: encryptSecret(metaVerifyToken),

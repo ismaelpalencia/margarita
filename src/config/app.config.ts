@@ -220,6 +220,13 @@ export const appConfig = {
     metaAppSecret: process.env.META_APP_SECRET || "",
 
     /**
+     * Token compartido de verificación del callback de Meta. No pertenece a
+     * una WABA individual; todas las WABA suscritas a esta app usan el mismo
+     * endpoint de webhook.
+     */
+    metaVerifyToken: process.env.META_VERIFY_TOKEN?.trim() || "",
+
+    /**
      * Base de la Graph API. Es configurable para poder apuntar a un
      * servidor de prueba en desarrollo; en producción se deja el valor
      * por defecto.

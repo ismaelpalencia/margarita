@@ -386,7 +386,7 @@ model Workspace {
   autoAssignToAdmin        Boolean @default(true)
 
   settings                 WorkspaceSettings?
-  whatsappAccount          WhatsAppAccount?
+  whatsappAccounts         WhatsAppAccount[]
   users                    User[]
   contacts                 Contact[]
   tags                     Tag[]
@@ -678,18 +678,28 @@ model UserSession {
 
 model WhatsAppAccount {
   id          String    @id @default(cuid())
-  workspaceId String    @unique
+  workspaceId String
   workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
 
-  businessAccountId String
+  /// Nombre que el equipo asigna para reconocer la WABA.
+  displayName       String
+  /// Identificador de la WABA dentro del negocio.
+  businessAccountId String @unique
   accessToken       String
+  /// Valor legado; el handshake compartido usa META_VERIFY_TOKEN.
   verifyToken       String
   apiVersion        String @default("v23.0")
 
-  numbers WhatsAppNumber[]
+  isActive Boolean @default(true)
+
+  numbers      WhatsAppNumber[]
+  templates    Template[]
+  quickReplies QuickReply[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  @@index([workspaceId])
 }
 
 /**
@@ -886,6 +896,9 @@ model Template {
   workspaceId String
   workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
 
+  whatsappAccountId String?
+  whatsappAccount   WhatsAppAccount? @relation(fields: [whatsappAccountId], references: [id], onDelete: SetNull)
+
   metaTemplateId String?
   name           String
   language       String
@@ -900,8 +913,9 @@ model Template {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  @@unique([workspaceId, name, language])
+  @@unique([whatsappAccountId, name, language])
   @@index([workspaceId])
+  @@index([whatsappAccountId])
   @@index([status])
 }
 
@@ -1188,6 +1202,10 @@ model QuickReply {
   workspaceId String
   workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
 
+  /// Solo se establece para respuestas rápidas que envían un Flow de Meta.
+  whatsappAccountId String?
+  whatsappAccount   WhatsAppAccount? @relation(fields: [whatsappAccountId], references: [id], onDelete: SetNull)
+
   title String
   /// TEXT, BUTTONS o LIST. El formato interactivo se valida contra los límites de WhatsApp.
   type String @default("TEXT")
@@ -1208,6 +1226,7 @@ model QuickReply {
 
   @@unique([workspaceId, title])
   @@index([workspaceId])
+  @@index([whatsappAccountId])
   @@index([isActive])
 }
 

@@ -88,13 +88,24 @@ export class BackupService {
                 })
             ]);
 
-        const account = await prisma.whatsAppAccount.findUnique({
+        const accounts = await prisma.whatsAppAccount.findMany({
             where: { workspaceId },
-            include: {
-                numbers: {
-                    orderBy: { createdAt: "asc" }
-                }
-            }
+            include: { numbers: { orderBy: { createdAt: "asc" } } },
+            orderBy: { createdAt: "asc" }
+        });
+        const backupAccount = (account: (typeof accounts)[number]) => ({
+            businessAccountId: account.businessAccountId,
+            apiVersion: account.apiVersion,
+            numbers: account.numbers.map((number) => ({
+                phoneNumberId: number.phoneNumberId,
+                phoneNumber: number.phoneNumber,
+                displayName: number.displayName,
+                status: number.status,
+                qualityRating: number.qualityRating,
+                isActive: number.isActive
+            })),
+            accessToken: maskSecret(account.accessToken),
+            verifyToken: maskSecret(account.verifyToken)
         });
 
         return {
@@ -107,22 +118,8 @@ export class BackupService {
             ],
             workspace,
             settings: workspace?.settings || null,
-            whatsappAccount: account
-                ? {
-                      businessAccountId: account.businessAccountId,
-                      apiVersion: account.apiVersion,
-                      numbers: account.numbers.map((number) => ({
-                          phoneNumberId: number.phoneNumberId,
-                          phoneNumber: number.phoneNumber,
-                          displayName: number.displayName,
-                          status: number.status,
-                          qualityRating: number.qualityRating,
-                          isActive: number.isActive
-                      })),
-                      accessToken: maskSecret(account.accessToken),
-                      verifyToken: maskSecret(account.verifyToken)
-                  }
-                : null,
+            whatsappAccount: accounts.length === 1 ? backupAccount(accounts[0]) : null,
+            whatsappAccounts: accounts.map(backupAccount),
             users,
             contacts: contacts.map((contact) => ({
                 ...contact,

@@ -5,8 +5,10 @@ import { prisma } from "../config/prisma";
 import { decryptSecret, encryptSecret, isEncrypted } from "../utils/crypto";
 import { maskSecret } from "../utils/mask";
 import { LogService } from "./log.service";
+import { WhatsAppAccountContextService } from "./whatsapp-account-context.service";
 
 type UpdateAccountInput = {
+    displayName?: string;
     businessAccountId?: string;
     apiVersion?: string;
     accessToken?: string;
@@ -18,32 +20,38 @@ type UpdateAccountInput = {
  * comparten todos los números, más el verify token del webhook.
  */
 export class WhatsAppAccountService {
-    /**
-     * Crea la cuenta en una instalación nueva. En un despliegue que ya
-     * estaba andando la cuenta existe, así que no se permite duplicar.
-     */
+    /** Agrega una WABA al workspace sin alterar las ya conectadas. */
     static async createAccount(
         workspaceId: string,
         input: {
+            displayName: string;
             businessAccountId: string;
             apiVersion?: string;
             accessToken: string;
             verifyToken: string;
         }
     ) {
-        const existing = await prisma.whatsAppAccount.findUnique({
-            where: {
-                workspaceId
-            }
+        const duplicate = await prisma.whatsAppAccount.findUnique({
+            where: { businessAccountId: input.businessAccountId }
         });
+        if (duplicate) throw new Error("Esta WABA ya está conectada a un workspace.");
 
-        if (existing) {
-            throw new Error("Esta instalación ya tiene una cuenta configurada.");
+        const existingAccounts = await prisma.whatsAppAccount.findMany({
+            select: { verifyToken: true }
+        });
+        const legacyTokens = [...new Set(existingAccounts.map(({ verifyToken }) => decryptSecret(verifyToken)))];
+        if (!appConfig.metaVerifyToken && legacyTokens.length > 1) {
+            throw new Error("Las WABA existentes tienen tokens de webhook distintos. Configura META_VERIFY_TOKEN antes de agregar otra cuenta.");
+        }
+        const expectedVerifyToken = appConfig.metaVerifyToken || legacyTokens[0];
+        if (expectedVerifyToken && input.verifyToken !== expectedVerifyToken) {
+            throw new Error("Usa el mismo verify token global configurado para la aplicación Meta.");
         }
 
         const account = await prisma.whatsAppAccount.create({
             data: {
                 workspaceId,
+                displayName: input.displayName,
                 businessAccountId: input.businessAccountId,
                 apiVersion: input.apiVersion || "v23.0",
                 accessToken: encryptSecret(input.accessToken),
@@ -68,17 +76,15 @@ export class WhatsAppAccountService {
         };
     }
 
-    static async getAccount(workspaceId: string) {
+    static async getAccount(workspaceId: string, whatsappAccountId?: string) {
+        const accountContext = whatsappAccountId
+            ? await prisma.whatsAppAccount.findFirst({ where: { id: whatsappAccountId, workspaceId } })
+            : await WhatsAppAccountContextService.requireSingleActiveAccount(workspaceId);
+        if (!accountContext) throw new Error("No hay cuenta de WhatsApp configurada.");
         const account = await prisma.whatsAppAccount.findUnique({
-            where: {
-                workspaceId
-            },
+            where: { id: accountContext.id },
             include: {
-                numbers: {
-                    orderBy: {
-                        createdAt: "asc"
-                    }
-                }
+                numbers: { orderBy: { createdAt: "asc" } }
             }
         });
 
@@ -109,22 +115,59 @@ export class WhatsAppAccountService {
               * extensión de Prisma el token ya viene descifrado, así que
               * `isEncrypted` siempre diría que no lo está.
              */
-            encryptedAtRest: await this.credentialsAreEncrypted(workspaceId)
+            encryptedAtRest: await this.credentialsAreEncrypted(workspaceId, account.id)
         };
+    }
+
+    static async listAccounts(workspaceId: string) {
+        const accounts = await prisma.whatsAppAccount.findMany({
+            where: { workspaceId },
+            include: { numbers: { orderBy: { createdAt: "asc" } } },
+            orderBy: { createdAt: "asc" }
+        });
+        return Promise.all(accounts.map(async (account) => ({
+            id: account.id,
+            displayName: account.displayName,
+            businessAccountId: account.businessAccountId,
+            apiVersion: account.apiVersion,
+            isActive: account.isActive,
+            numbers: account.numbers,
+            maskedAccessToken: maskSecret(decryptSecret(account.accessToken)),
+            encryptedAtRest: await this.credentialsAreEncrypted(workspaceId, account.id)
+        })));
+    }
+
+    static async setActive(workspaceId: string, whatsappAccountId: string, isActive: boolean) {
+        const account = await prisma.whatsAppAccount.findFirst({
+            where: { id: whatsappAccountId, workspaceId },
+            select: { id: true, businessAccountId: true, isActive: true }
+        });
+        if (!account) throw new Error("La cuenta de WhatsApp seleccionada no está disponible.");
+        if (account.isActive === isActive) return account;
+        const updated = await prisma.whatsAppAccount.update({
+            where: { id: account.id },
+            data: { isActive }
+        });
+        await LogService.create({
+            workspaceId,
+            level: isActive ? LogLevel.INFO : LogLevel.WARN,
+            module: LogModule.WHATSAPP_ACCOUNT,
+            action: isActive ? "WHATSAPP_ACCOUNT_ENABLED" : "WHATSAPP_ACCOUNT_DISABLED",
+            message: isActive ? "Se reactivó una cuenta de WhatsApp." : "Se desactivó una cuenta de WhatsApp.",
+            payload: { businessAccountId: account.businessAccountId }
+        });
+        return { id: updated.id, isActive: updated.isActive };
     }
 
     /**
      * Revisa las columnas tal como están guardadas, sin pasar por el
      * descifrado transparente.
      */
-    static async credentialsAreEncrypted(workspaceId: string): Promise<boolean> {
+    static async credentialsAreEncrypted(workspaceId: string, whatsappAccountId?: string): Promise<boolean> {
         try {
-            const rows = await prisma.$queryRaw<
-                Array<{ accessToken: string | null; verifyToken: string | null }>
-            >`SELECT "accessToken", "verifyToken"
-                FROM "WhatsAppAccount"
-               WHERE "workspaceId" = ${workspaceId}
-               LIMIT 1`;
+            const rows = whatsappAccountId
+                ? await prisma.$queryRaw<Array<{ accessToken: string | null; verifyToken: string | null }>>`SELECT "accessToken", "verifyToken" FROM "WhatsAppAccount" WHERE "workspaceId" = ${workspaceId} AND "id" = ${whatsappAccountId} LIMIT 1`
+                : await prisma.$queryRaw<Array<{ accessToken: string | null; verifyToken: string | null }>>`SELECT "accessToken", "verifyToken" FROM "WhatsAppAccount" WHERE "workspaceId" = ${workspaceId} LIMIT 1`;
 
             const account = rows[0];
 
@@ -140,20 +183,34 @@ export class WhatsAppAccountService {
 
     static async updateCredentials(
         workspaceId: string,
-        input: UpdateAccountInput
+        input: UpdateAccountInput,
+        whatsappAccountId?: string
     ) {
-        const account = await prisma.whatsAppAccount.findUnique({
-            where: {
-                workspaceId
+        const account = whatsappAccountId
+            ? await prisma.whatsAppAccount.findFirst({ where: { id: whatsappAccountId, workspaceId } })
+            : await WhatsAppAccountContextService.requireSingleActiveAccount(workspaceId);
+        if (!account) throw new Error("La cuenta de WhatsApp seleccionada no está disponible.");
+        if (input.verifyToken) {
+            const accounts = await prisma.whatsAppAccount.findMany({
+                select: { id: true, verifyToken: true }
+            });
+            const savedTokens = [...new Set(accounts.map(({ verifyToken }) => decryptSecret(verifyToken)))];
+            if (!appConfig.metaVerifyToken && savedTokens.length > 1) {
+                throw new Error("Las WABA existentes tienen tokens de webhook distintos. Configura META_VERIFY_TOKEN primero.");
             }
-        });
-
-        if (!account) {
-            throw new Error("No hay cuenta de WhatsApp configurada.");
+            const expectedVerifyToken = appConfig.metaVerifyToken || savedTokens[0] || decryptSecret(account.verifyToken);
+            if (input.verifyToken !== expectedVerifyToken) {
+                throw new Error("El verify token debe coincidir con META_VERIFY_TOKEN y con el resto de las cuentas conectadas.");
+            }
         }
 
         const data: Prisma.WhatsAppAccountUpdateInput = {};
         const changedFields: string[] = [];
+
+        if (input.displayName) {
+            data.displayName = input.displayName;
+            changedFields.push("displayName");
+        }
 
         if (input.businessAccountId) {
             data.businessAccountId = input.businessAccountId;
@@ -206,16 +263,11 @@ export class WhatsAppAccountService {
         };
     }
 
-    static async encryptStoredCredentials(workspaceId: string) {
-        const account = await prisma.whatsAppAccount.findUnique({
-            where: {
-                workspaceId
-            }
-        });
-
-        if (!account) {
-            throw new Error("No hay cuenta de WhatsApp configurada.");
-        }
+    static async encryptStoredCredentials(workspaceId: string, whatsappAccountId?: string) {
+        const account = whatsappAccountId
+            ? await prisma.whatsAppAccount.findFirst({ where: { id: whatsappAccountId, workspaceId } })
+            : await WhatsAppAccountContextService.requireSingleActiveAccount(workspaceId);
+        if (!account) throw new Error("La cuenta de WhatsApp seleccionada no está disponible.");
 
         if (!appConfig.encryptionKey) {
             throw new Error(

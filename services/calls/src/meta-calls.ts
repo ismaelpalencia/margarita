@@ -48,6 +48,7 @@ export type ParsedCall = {
   from: string;
   to: string;
   phoneNumberId: string;
+  businessAccountId?: string;
   sdp?: string;
   sdpType?: string;
   status?: string;
@@ -57,6 +58,10 @@ export type ParsedCall = {
   error?: string;
   callbackData?: string;
 };
+
+export function callEventMatchesBusinessAccount(call: ParsedCall, businessAccountId: string): boolean {
+  return !call.businessAccountId || call.businessAccountId === businessAccountId;
+}
 
 export function parseCallWebhooks(payload: unknown): ParsedCall[] {
   if (!payload || typeof payload !== "object") return [];
@@ -71,6 +76,7 @@ export function parseCallWebhooks(payload: unknown): ParsedCall[] {
       if (!change || typeof change !== "object" || (change as { field?: string }).field !== "calls") continue;
       const value = (change as { value?: { metadata?: { phone_number_id?: string }; calls?: unknown[]; statuses?: unknown[] } }).value;
       const phoneNumberId = value?.metadata?.phone_number_id;
+      const businessAccountId = typeof (entry as { id?: unknown }).id === "string" ? (entry as { id: string }).id : undefined;
       if (!phoneNumberId) continue;
       for (const raw of [...(value.calls ?? []), ...(value.statuses ?? [])]) {
         if (!raw || typeof raw !== "object") continue;
@@ -87,6 +93,7 @@ export function parseCallWebhooks(payload: unknown): ParsedCall[] {
           from: String(item.from ?? item.recipient_id ?? ""),
           to: String(item.to ?? ""),
           phoneNumberId,
+          ...(businessAccountId ? { businessAccountId } : {}),
           ...(typeof session?.sdp === "string" ? { sdp: session.sdp } : {}),
           ...(typeof session?.sdp_type === "string" ? { sdpType: session.sdp_type } : {}),
           ...(typeof item.status === "string" ? { status: item.status } : {}),

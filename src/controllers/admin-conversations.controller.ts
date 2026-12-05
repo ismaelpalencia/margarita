@@ -59,7 +59,7 @@ export class AdminConversationsController {
         }
         await ConversationService.markAsRead(req.user!.workspaceId, conversation.id);
         const [quickReplies, timezone] = await Promise.all([
-            QuickReplyService.listActive(req.user!.workspaceId),
+            QuickReplyService.listActiveForConversation(req.user!.workspaceId, conversationId),
             SendPolicyService.timezoneFor(req.user!.workspaceId)
         ]);
         const lastIncomingAt = conversation.lastIncomingMessageAt;
@@ -274,8 +274,8 @@ export class AdminConversationsController {
                 { includeDeleted }
             ),
             UserService.listActiveAgents(workspaceId),
-            TemplateService.listApprovedTemplates(workspaceId),
-            QuickReplyService.listActive(workspaceId),
+            TemplateService.listApprovedTemplatesForConversation(workspaceId, conversationId),
+            QuickReplyService.listActiveForConversation(workspaceId, conversationId),
             aiOn
                 ? AiSettingsService.get(workspaceId).catch(() =>
                       AiSettingsService.defaults()

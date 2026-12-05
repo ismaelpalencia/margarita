@@ -69,7 +69,7 @@ export class AgentConversationsController {
                 conversation.whatsappNumberId,
                 {}
             ),
-            QuickReplyService.listActive(req.user!.workspaceId),
+            QuickReplyService.listActiveForConversation(req.user!.workspaceId, conversationId),
             SendPolicyService.timezoneFor(req.user!.workspaceId)
         ]);
 
@@ -284,8 +284,8 @@ export class AgentConversationsController {
                 req.user!.id,
                 conversationId
             ),
-            TemplateService.listApprovedTemplates(workspaceId),
-            QuickReplyService.listActive(workspaceId),
+            TemplateService.listApprovedTemplatesForConversation(workspaceId, conversationId),
+            QuickReplyService.listActiveForConversation(workspaceId, conversationId),
             aiOn
                 ? AiSettingsService.get(workspaceId).catch(() =>
                       AiSettingsService.defaults()

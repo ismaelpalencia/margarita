@@ -102,7 +102,8 @@ export class AdminCampaignsController {
 
     static async create(req: Request, res: Response) {
         const data = await CampaignService.getCreateData(
-            req.user!.workspaceId
+            req.user!.workspaceId,
+            AdminCampaignsController.requireActiveNumber(req)
         );
 
         if (req.accepts("json") && !req.accepts("html")) return res.json({ templates: data.templates.map(({ id, name, language, variableCount, headerVariableCount, urlVariableCount }) => ({ id, name, language, variableCount, headerVariableCount, urlVariableCount })), contacts: data.contacts.map(({ id, phone, customName, profileName, optOutAt }) => ({ id, phone, customName, profileName, optedOut: Boolean(optOutAt) })) });
