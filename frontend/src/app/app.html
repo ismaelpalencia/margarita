@@ -16,14 +16,18 @@
       @if (data.numbers.length > 1) {
         <form class="number-switch" [action]="isAgent ? '/agent/number/switch' : '/admin/number/switch'" method="post" (change)="switchNumber($event)">
           <input type="hidden" name="redirectTo" value="">
-          <select name="numberId" aria-label="Número activo">
-            @for (number of data.numbers; track number.id) {
-              <option [value]="number.id" [selected]="number.id === data.activeNumberId">{{ number.displayName ? number.displayName + ' · ' : '' }}{{ number.phoneNumber }} · WABA {{ number.businessAccountName }} · ID {{ number.businessAccountId }}{{ number.unreadCount ? ' · ' + number.unreadCount + ' sin leer' : '' }}</option>
+          <select name="numberId" aria-label="Número activo" [value]="data.activeNumberId || ''">
+            @for (group of numberGroups(); track group.id) {
+              <optgroup [label]="group.name">
+                @for (number of group.numbers; track number.id) {
+                  <option [value]="number.id">{{ number.displayName ? number.displayName + ' · ' : '' }}{{ number.phoneNumber }}{{ number.unreadCount ? ' · ' + number.unreadCount + ' sin leer' : '' }}</option>
+                }
+              </optgroup>
             }
           </select>
         </form>
       } @else if (data.numbers.length === 1) {
-        <p class="number-single">{{ data.numbers[0].displayName || data.numbers[0].phoneNumber }} · WABA {{ data.numbers[0].businessAccountName }} · ID {{ data.numbers[0].businessAccountId }}</p>
+        <p class="number-single"><span>{{ data.numbers[0].businessAccountName }}</span><strong>{{ data.numbers[0].displayName || data.numbers[0].phoneNumber }}</strong><small>{{ data.numbers[0].phoneNumber }}</small></p>
       }
     }
     <ng-template #panelNavigation>

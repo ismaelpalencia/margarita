@@ -30,6 +30,12 @@ interface ShellData {
   unassignedCount: number;
 }
 
+interface ShellNumberGroup {
+  id: string;
+  name: string;
+  numbers: ShellNumber[];
+}
+
 interface LiveToast {
   title: string;
   body: string;
@@ -55,6 +61,19 @@ export class App {
   protected readonly callFeature = inject(CallFeatureService);
   protected readonly pageName = signal(this.resolvePageName(window.location.pathname));
   protected readonly shell = signal<ShellData | null>(null);
+  protected readonly numberGroups = computed(() => {
+    const groups = new Map<string, ShellNumberGroup>();
+    for (const number of this.shell()?.numbers || []) {
+      const group = groups.get(number.businessAccountId) || {
+        id: number.businessAccountId,
+        name: number.businessAccountName,
+        numbers: []
+      };
+      group.numbers.push(number);
+      groups.set(group.id, group);
+    }
+    return [...groups.values()];
+  });
   protected readonly unreadTotal = computed(() => this.shell()?.unreadTotal ?? 0);
   protected readonly unassignedCount = computed(() => this.shell()?.unassignedCount ?? 0);
   protected readonly userInitial = computed(() =>
@@ -236,6 +255,7 @@ export class App {
     try {
       const response = await fetch('/panel/shell', {
         credentials: 'same-origin',
+        cache: 'no-store',
         headers: { Accept: 'application/json' }
       });
       if (!response.ok) return;

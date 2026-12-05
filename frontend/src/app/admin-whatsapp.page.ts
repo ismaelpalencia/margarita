@@ -32,7 +32,7 @@ type WhatsAppSection = 'overview' | 'numbers' | 'flows' | 'account';
           <button type="button" [class.active]="activeSection() === 'account'" [attr.aria-current]="activeSection() === 'account' ? 'page' : null" (click)="openSection('account')"><ui-icon name="settings"/><span>Cuenta y webhook</span></button>
         </nav>
         <main class="wa-workspace-content">
-        @if ((data()?.accounts?.length || 0) > 1) { <form class="wa-account-switch" action="/panel/admin/whatsapp" method="get"><label>Cuenta de WhatsApp<select name="accountId" [value]="data()?.selectedAccountId || ''" (change)="($any($event.target).form).requestSubmit()">@for (account of data()?.accounts || []; track account.id) { <option [value]="account.id">{{ account.displayName }} · ID {{ account.businessAccountId }}{{ account.isActive ? '' : ' · Desactivada' }}</option> }</select></label><input type="hidden" name="section" [value]="activeSection()"><span>Los números y las acciones de esta pantalla se limitan a la cuenta elegida.</span></form> }
+        @if ((data()?.accounts?.length || 0) > 1) { <div class="wa-account-switch"><label>WABA activa<select [value]="data()?.selectedAccountId || ''" (change)="selectAccount($event)">@for (account of data()?.accounts || []; track account.id) { <option [value]="account.id">{{ account.displayName }}{{ account.isActive ? '' : ' · Desactivada' }}</option> }</select></label><span>El selector cambia la cuenta que estás administrando; las líneas se cambian desde el selector global.</span></div> }
         @if (activeSection() === 'numbers' && (data()?.numbers?.length || 0) > 0) { <label class="wa-phone-switch">Teléfono de esta WABA<select [value]="selectedPhoneId()" aria-label="Filtrar por teléfono" (change)="selectPhone($event)"><option value="all">Todos los teléfonos de esta WABA</option>@for (number of data()?.numbers || []; track number.id) { <option [value]="number.id">{{ number.displayName || number.phoneNumber }} · {{ number.phoneNumber }}</option> }</select><span>Elige una línea para ver y configurar sus datos.</span></label> }
         @if (activeSection() === 'overview') {
         <div class="wa-overview-grid wa-tab-panel">
@@ -420,12 +420,23 @@ export class AdminWhatsAppPage {
       this.blockLists.update((current) => ({ ...current, [id]: result })); this.message.set(method === 'POST' ? 'Usuario(s) bloqueado(s) en WhatsApp.' : 'Bloqueo(s) retirado(s) en WhatsApp.'); this.error.set(''); form.reset();
     } catch (reason) { this.error.set(reason instanceof Error ? reason.message : 'No se pudo cambiar el bloqueo.'); }
   }
+  protected selectAccount(event: Event): void {
+    const accountId = (event.target as HTMLSelectElement).value;
+    if (!this.data()?.accounts?.some((account) => account.id === accountId)) return;
+    const url = new URL(window.location.href);
+    url.searchParams.set('accountId', accountId);
+    url.searchParams.set('section', this.activeSection());
+    url.searchParams.delete('success');
+    url.searchParams.delete('error');
+    window.location.assign(url.toString());
+  }
+
   private async load(): Promise<void> {
     try {
       const query = new URLSearchParams(window.location.search);
       const accountId = query.get('accountId');
       const endpoint = accountId ? `/admin/whatsapp?accountId=${encodeURIComponent(accountId)}` : '/admin/whatsapp';
-      const response = await fetch(endpoint, { credentials: 'same-origin', headers: { Accept: 'application/json' } });
+      const response = await fetch(endpoint, { credentials: 'same-origin', cache: 'no-store', headers: { Accept: 'application/json' } });
       const result = await response.json() as WhatsAppData;
       if (!response.ok) throw new Error(result.error || 'No se pudo cargar la cuenta de WhatsApp.');
       this.data.set(result);
