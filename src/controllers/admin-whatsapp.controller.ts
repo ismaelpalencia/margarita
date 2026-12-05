@@ -126,9 +126,15 @@ export class AdminWhatsAppController {
                 verifyToken: parsed.data.verifyToken
             });
 
-            return res.redirect(this.panelUrl(req, "success", "account_created", account.id));
-        } catch {
-            return res.redirect(this.panelUrl(req, "error", "account_create"));
+            return res.redirect(AdminWhatsAppController.panelUrl(req, "success", "account_created", account.id));
+        } catch (error) {
+            const message = error instanceof Error ? error.message : "";
+            const errorCode = message.includes("ya está conectada")
+                ? "account_duplicate"
+                : message.toLowerCase().includes("verify token")
+                    ? "account_verify_token"
+                    : "account_create";
+            return res.redirect(AdminWhatsAppController.panelUrl(req, "error", errorCode));
         }
     }
 
@@ -136,12 +142,12 @@ export class AdminWhatsAppController {
         const accountId = getRequiredParam(req, "accountId");
         const account = (await WhatsAppAccountService.listAccounts(req.user!.workspaceId))
             .find((item) => item.id === accountId);
-        if (!account) return res.redirect(this.panelUrl(req, "error", "account_update", accountId));
+        if (!account) return res.redirect(AdminWhatsAppController.panelUrl(req, "error", "account_update", accountId));
         try {
             await WhatsAppAccountService.setActive(req.user!.workspaceId, accountId, !account.isActive);
-            return res.redirect(this.panelUrl(req, "success", "account_updated", accountId));
+            return res.redirect(AdminWhatsAppController.panelUrl(req, "success", "account_updated", accountId));
         } catch {
-            return res.redirect(this.panelUrl(req, "error", "account_update", accountId));
+            return res.redirect(AdminWhatsAppController.panelUrl(req, "error", "account_update", accountId));
         }
     }
 
@@ -149,7 +155,7 @@ export class AdminWhatsAppController {
         const parsed = updateWhatsAppCredentialsSchema.safeParse(req.body);
 
         if (!parsed.success) {
-            return res.redirect(this.panelUrl(req, "error", "validation"));
+            return res.redirect(AdminWhatsAppController.panelUrl(req, "error", "validation"));
         }
 
         try {
@@ -159,9 +165,9 @@ export class AdminWhatsAppController {
                 typeof req.body?.whatsappAccountId === "string" ? req.body.whatsappAccountId : undefined
             );
 
-            return res.redirect(this.panelUrl(req, "success", "updated"));
+            return res.redirect(AdminWhatsAppController.panelUrl(req, "success", "updated"));
         } catch {
-            return res.redirect(this.panelUrl(req, "error", "update"));
+            return res.redirect(AdminWhatsAppController.panelUrl(req, "error", "update"));
         }
     }
 
@@ -169,7 +175,7 @@ export class AdminWhatsAppController {
         const parsed = createNumberSchema.safeParse(req.body);
 
         if (!parsed.success) {
-            return res.redirect(this.panelUrl(req, "error", "number_validation"));
+            return res.redirect(AdminWhatsAppController.panelUrl(req, "error", "number_validation"));
         }
 
         try {
@@ -180,9 +186,9 @@ export class AdminWhatsAppController {
                 phoneNumberId: parsed.data.phoneNumberId
             });
 
-            return res.redirect(this.panelUrl(req, "success", "number_created"));
+            return res.redirect(AdminWhatsAppController.panelUrl(req, "success", "number_created"));
         } catch {
-            return res.redirect(this.panelUrl(req, "error", "number_create"));
+            return res.redirect(AdminWhatsAppController.panelUrl(req, "error", "number_create"));
         }
     }
 
@@ -191,7 +197,7 @@ export class AdminWhatsAppController {
         const parsed = updateNumberSchema.safeParse(req.body);
 
         if (!parsed.success) {
-            return res.redirect(this.panelUrl(req, "error", "number_validation"));
+            return res.redirect(AdminWhatsAppController.panelUrl(req, "error", "number_validation"));
         }
 
         try {
@@ -201,9 +207,9 @@ export class AdminWhatsAppController {
                 parsed.data
             );
 
-            return res.redirect(this.panelUrl(req, "success", "number_updated"));
+            return res.redirect(AdminWhatsAppController.panelUrl(req, "success", "number_updated"));
         } catch {
-            return res.redirect(this.panelUrl(req, "error", "number_update"));
+            return res.redirect(AdminWhatsAppController.panelUrl(req, "error", "number_update"));
         }
     }
 
@@ -217,7 +223,7 @@ export class AdminWhatsAppController {
             );
 
             if (!number) {
-                return res.redirect(this.panelUrl(req, "error", "number_update"));
+                return res.redirect(AdminWhatsAppController.panelUrl(req, "error", "number_update"));
             }
 
             await WhatsAppNumberService.setActive(
@@ -226,9 +232,9 @@ export class AdminWhatsAppController {
                 !number.isActive
             );
 
-            return res.redirect(this.panelUrl(req, "success", "number_updated"));
+            return res.redirect(AdminWhatsAppController.panelUrl(req, "success", "number_updated"));
         } catch {
-            return res.redirect(this.panelUrl(req, "error", "number_update"));
+            return res.redirect(AdminWhatsAppController.panelUrl(req, "error", "number_update"));
         }
     }
 
@@ -243,7 +249,7 @@ export class AdminWhatsAppController {
             );
 
             if (!number) {
-                return res.redirect(this.panelUrl(req, "error", "number_update"));
+                return res.redirect(AdminWhatsAppController.panelUrl(req, "error", "number_update"));
             }
 
             await WhatsAppNumberService.setAiEnabled(
@@ -263,9 +269,9 @@ export class AdminWhatsAppController {
                 payload: { numberId, phoneNumber: number.phoneNumber }
             }).catch(() => undefined);
 
-            return res.redirect(this.panelUrl(req, "success", "number_ai"));
+            return res.redirect(AdminWhatsAppController.panelUrl(req, "success", "number_ai"));
         } catch {
-            return res.redirect(this.panelUrl(req, "error", "number_update"));
+            return res.redirect(AdminWhatsAppController.panelUrl(req, "error", "number_update"));
         }
     }
 
@@ -280,7 +286,7 @@ export class AdminWhatsAppController {
             );
 
             if (!number) {
-                return res.redirect(this.panelUrl(req, "error", "number_update"));
+                return res.redirect(AdminWhatsAppController.panelUrl(req, "error", "number_update"));
             }
 
             await WhatsAppNumberService.setFlowsEnabled(
@@ -300,9 +306,9 @@ export class AdminWhatsAppController {
                 payload: { numberId, phoneNumber: number.phoneNumber }
             }).catch(() => undefined);
 
-            return res.redirect(this.panelUrl(req, "success", "number_flows"));
+            return res.redirect(AdminWhatsAppController.panelUrl(req, "success", "number_flows"));
         } catch {
-            return res.redirect(this.panelUrl(req, "error", "number_update"));
+            return res.redirect(AdminWhatsAppController.panelUrl(req, "error", "number_update"));
         }
     }
 
@@ -317,7 +323,7 @@ export class AdminWhatsAppController {
             );
 
             if (!number) {
-                return res.redirect(this.panelUrl(req, "error", "number_update"));
+                return res.redirect(AdminWhatsAppController.panelUrl(req, "error", "number_update"));
             }
 
             await WhatsAppNumberService.setGuidedFlowsEnabled(
@@ -339,9 +345,9 @@ export class AdminWhatsAppController {
                 payload: { numberId, phoneNumber: number.phoneNumber }
             }).catch(() => undefined);
 
-            return res.redirect(this.panelUrl(req, "success", "number_guided_flows"));
+            return res.redirect(AdminWhatsAppController.panelUrl(req, "success", "number_guided_flows"));
         } catch {
-            return res.redirect(this.panelUrl(req, "error", "number_update"));
+            return res.redirect(AdminWhatsAppController.panelUrl(req, "error", "number_update"));
         }
     }
 
@@ -354,10 +360,10 @@ export class AdminWhatsAppController {
         );
 
         if (result.ok) {
-            return res.redirect(this.panelUrl(req, "success", "connection"));
+            return res.redirect(AdminWhatsAppController.panelUrl(req, "success", "connection"));
         }
 
-        return res.redirect(this.panelUrl(req, "error", "connection"));
+        return res.redirect(AdminWhatsAppController.panelUrl(req, "error", "connection"));
     }
 
     static async encryptSecrets(req: Request, res: Response) {
@@ -369,11 +375,11 @@ export class AdminWhatsAppController {
 
             return res.redirect(
                 result.changed
-                    ? this.panelUrl(req, "success", "encrypted")
-                    : this.panelUrl(req, "success", "already_encrypted")
+                    ? AdminWhatsAppController.panelUrl(req, "success", "encrypted")
+                    : AdminWhatsAppController.panelUrl(req, "success", "already_encrypted")
             );
         } catch {
-            return res.redirect(this.panelUrl(req, "error", "encrypt"));
+            return res.redirect(AdminWhatsAppController.panelUrl(req, "error", "encrypt"));
         }
     }
 }

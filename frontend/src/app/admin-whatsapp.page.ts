@@ -409,5 +409,47 @@ export class AdminWhatsAppPage {
       this.blockLists.update((current) => ({ ...current, [id]: result })); this.message.set(method === 'POST' ? 'Usuario(s) bloqueado(s) en WhatsApp.' : 'Bloqueo(s) retirado(s) en WhatsApp.'); this.error.set(''); form.reset();
     } catch (reason) { this.error.set(reason instanceof Error ? reason.message : 'No se pudo cambiar el bloqueo.'); }
   }
-  private async load(): Promise<void> { try { const query = new URLSearchParams(window.location.search); const accountId = query.get('accountId'); const endpoint = accountId ? `/admin/whatsapp?accountId=${encodeURIComponent(accountId)}` : '/admin/whatsapp'; const response = await fetch(endpoint, { credentials: 'same-origin', headers: { Accept: 'application/json' } }); const result = await response.json() as WhatsAppData; if (!response.ok) throw new Error(result.error || 'No se pudo cargar la cuenta de WhatsApp.'); this.data.set(result); const phoneId = query.get('phoneId'); const validPhoneId = phoneId && result.numbers.some((number) => number.id === phoneId) ? phoneId : null; this.selectedPhoneId.set(validPhoneId || 'all'); if (phoneId && !validPhoneId) { query.delete('phoneId'); const url = new URL(window.location.href); url.searchParams.delete('phoneId'); window.history.replaceState(null, '', url); } if (result.error) this.error.set(result.error); const success = query.get('success'); if (success) this.message.set(success === 'connection' ? 'Conexión con Meta validada correctamente.' : success === 'encrypted' ? 'Credenciales cifradas en la base de datos.' : 'Cambios guardados correctamente.'); } catch (reason) { this.error.set(reason instanceof Error ? reason.message : 'Ocurrió un error inesperado.'); } finally { this.loading.set(false); } }
+  private async load(): Promise<void> {
+    try {
+      const query = new URLSearchParams(window.location.search);
+      const accountId = query.get('accountId');
+      const endpoint = accountId ? `/admin/whatsapp?accountId=${encodeURIComponent(accountId)}` : '/admin/whatsapp';
+      const response = await fetch(endpoint, { credentials: 'same-origin', headers: { Accept: 'application/json' } });
+      const result = await response.json() as WhatsAppData;
+      if (!response.ok) throw new Error(result.error || 'No se pudo cargar la cuenta de WhatsApp.');
+      this.data.set(result);
+      const phoneId = query.get('phoneId');
+      const validPhoneId = phoneId && result.numbers.some((number) => number.id === phoneId) ? phoneId : null;
+      this.selectedPhoneId.set(validPhoneId || 'all');
+      if (phoneId && !validPhoneId) {
+        const url = new URL(window.location.href);
+        url.searchParams.delete('phoneId');
+        window.history.replaceState(null, '', url);
+      }
+      if (result.error) this.error.set(result.error);
+
+      const operationError = query.get('error');
+      const knownErrors: Record<string, string> = {
+        account_duplicate: 'Esta WABA ya está conectada. Revisa las cuentas existentes antes de volver a agregarla.',
+        account_verify_token: 'El verify token debe coincidir con META_VERIFY_TOKEN y con el webhook configurado en Meta.',
+        account_create: 'No se pudo agregar la WABA. Verifica el Business Account ID y las credenciales; revisa si la cuenta ya aparece antes de reintentar.',
+      };
+      if (operationError) this.error.set(knownErrors[operationError] || 'No se pudo completar la operación de WhatsApp.');
+
+      const success = query.get('success');
+      if (success) {
+        this.message.set(success === 'connection'
+          ? 'Conexión con Meta validada correctamente.'
+          : success === 'encrypted'
+            ? 'Credenciales cifradas en la base de datos.'
+            : success === 'account_created'
+              ? 'Cuenta WABA agregada correctamente.'
+              : 'Cambios guardados correctamente.');
+      }
+    } catch (reason) {
+      this.error.set(reason instanceof Error ? reason.message : 'Ocurrió un error inesperado.');
+    } finally {
+      this.loading.set(false);
+    }
+  }
 }
