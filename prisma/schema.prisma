@@ -1202,9 +1202,11 @@ model QuickReply {
   workspaceId String
   workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
 
-  /// Solo se establece para respuestas rápidas que envían un Flow de Meta.
+  /// Alcance opcional por WABA; null significa compartida con todas las cuentas.
   whatsappAccountId String?
   whatsappAccount   WhatsAppAccount? @relation(fields: [whatsappAccountId], references: [id], onDelete: SetNull)
+  /// Clave de unicidad para respuestas compartidas o específicas de una WABA.
+  scopeKey String @default("SHARED")
 
   title String
   /// TEXT, BUTTONS o LIST. El formato interactivo se valida contra los límites de WhatsApp.
@@ -1224,7 +1226,7 @@ model QuickReply {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  @@unique([workspaceId, title])
+  @@unique([workspaceId, scopeKey, title])
   @@index([workspaceId])
   @@index([whatsappAccountId])
   @@index([isActive])

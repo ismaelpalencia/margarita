@@ -13,6 +13,7 @@ Centraliza conversaciones que antes se atendían desde teléfonos o cuentas indi
 - Mensajes de texto y medios, plantillas aprobadas por Meta, respuestas rápidas, botones y listas.
 - Al escoger una plantilla en una conversación, el formulario muestra solo las variables de cuerpo, encabezado y enlace que esa plantilla requiere; la validación final sigue en el servidor.
 - Gestión administrativa de respuestas rápidas: crear, editar, activar, desactivar y eliminar con confirmación; eliminar una respuesta no altera los mensajes ya enviados.
+- Respuestas rápidas con alcance por WABA o compartidas explícitamente; en cada conversación solo aparecen las compartidas y las de la cuenta asociada a su número.
 - Campañas con plantillas, cola, pausa y reintentos sujetos a las reglas de Meta.
 - Paneles de administración y agente, equipo, sesiones, reportes, bitácora y respaldos. Las pantallas Angular se cargan por ruta para reducir el peso inicial sin cambiar sus URLs.
 - El panel Angular mantiene contexto explícito del número activo y navegación responsive. WhatsApp separa resumen, números, Flows y cuenta; Sistema separa resumen, configuración, seguridad y actividad. La reorganización conserva las mismas rutas, formularios y acciones.
