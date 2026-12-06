@@ -14,9 +14,18 @@ export class AdminQuickRepliesController {
 
     static async index(req: Request, res: Response) {
         const quickReplies = await QuickReplyService.listAll(req.user!.workspaceId);
+        const activeAccount = await QuickReplyService.accountLabel(req.user!.workspaceId, req.activeNumber?.whatsappAccountId);
 
         if (AdminQuickRepliesController.wantsJson(req)) {
-            return res.json({ quickReplies: quickReplies.map(({ id, title, type, body, interactiveData, whatsappAccountId, isActive, updatedAt }) => ({ id, title, type, body, interactiveData, whatsappAccountId, isActive, updatedAt })) });
+            return res.json({
+                activeAccountId: req.activeNumber?.whatsappAccountId ?? null,
+                activeAccountName: activeAccount?.displayName ?? null,
+                quickReplies: quickReplies.map(({ id, title, type, body, interactiveData, whatsappAccountId, whatsappAccount, isActive, updatedAt }) => ({
+                    id, title, type, body, interactiveData, whatsappAccountId,
+                    whatsappAccountName: whatsappAccount?.displayName ?? null,
+                    isActive, updatedAt
+                }))
+            });
         }
         return res.redirect("/panel/admin/quick-replies");
     }
@@ -56,7 +65,7 @@ export class AdminQuickRepliesController {
             );
 
             if (AdminQuickRepliesController.wantsJson(req)) {
-                return res.json({ quickReply: { id: quickReply.id, title: quickReply.title, type: quickReply.type, body: quickReply.body, interactiveData: quickReply.interactiveData, isActive: quickReply.isActive } });
+                return res.json({ quickReply: { id: quickReply.id, title: quickReply.title, type: quickReply.type, body: quickReply.body, interactiveData: quickReply.interactiveData, whatsappAccountId: quickReply.whatsappAccountId, isActive: quickReply.isActive } });
             }
 
             return res.redirect(`/panel/admin/quick-replies?edit=${encodeURIComponent(id)}`);

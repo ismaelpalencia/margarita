@@ -97,6 +97,8 @@ Lo que conviene capturar desde el principio:
   Meta y ante una queja.
 - **Notas**: contexto que no debe ir al cliente.
 
+**Respuestas rápidas por WABA.** En **Respuestas**, cada texto, conjunto de botones o lista puede limitarse a la WABA del número activo o marcarse como compartido entre todas. En una conversación se muestran las respuestas compartidas y las asignadas a la WABA de ese número. Los WhatsApp Flows siempre pertenecen a una WABA y solo se ofrecen en sus conversaciones. Si no ves una respuesta de otra cuenta, cambia el número activo a uno de esa WABA; las respuestas compartidas sí aparecen con cualquier número.
+
 **Bajas.** Si el cliente escribe `BAJA` o `STOP`, la app lo da de baja al
 instante y deja de enviarle todo, incluso si estaba en una campaña en curso. Si
 la pide por teléfono o en el mostrador, se marca a mano en su ficha. Reactivar
