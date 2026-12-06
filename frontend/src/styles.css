@@ -94,6 +94,12 @@ body.conversation-expanded-open { overflow:hidden; }
 .page-content app-agent-conversation-page .composer-tools .composer-action-list { max-height:none; overflow:visible; }
 .page-content app-agent-conversation-page .chat-card > .composer > .send-form { flex:0 0 auto; margin:8px 0 0; padding:8px 0 0; border-top:1px solid var(--ui-border); background:var(--ui-surface); }
 .page-content app-agent-conversation-page .chat-card > .composer > .send-form textarea { min-height:58px; max-height:100px; }
+@media(min-width:851px) {
+  .page-content app-agent-conversation-page .chat-card { height:min(95dvh,1100px); min-height:640px; }
+  .page-content app-agent-conversation-page .chat-card > .message-thread { min-height:min(42dvh,480px); }
+  .page-content app-agent-conversation-page .chat-card > .composer { max-height:calc(min(18dvh,210px) + 145px); }
+  .page-content app-agent-conversation-page .composer-tools { max-height:min(18dvh,210px); }
+}
 @media(max-width:760px) {
   .page-content { padding-bottom:calc(92px + env(safe-area-inset-bottom)); }
   .live-toast { bottom:calc(76px + env(safe-area-inset-bottom)); }
