@@ -75,6 +75,7 @@ html.margarita-dark-mode .page-content app-admin-leads-page .leads-number-scope 
 .nav-link.active::before { content:""; position:absolute; inset:7px auto 7px 0; width:3px; border-radius:4px; background:var(--accent-amber); animation:ui-route-in 180ms ease-out; }
 .nav-label { font-size:var(--fs11); }.breadcrumbs { font-size:var(--fs13); }.page-content { animation:ui-route-in 180ms ease-out both; }
 .mobile-bottom-nav { display:none; }
+body.conversation-expanded-open { overflow:hidden; }
 @media(max-width:760px) {
   .page-content { padding-bottom:calc(92px + env(safe-area-inset-bottom)); }
   .live-toast { bottom:calc(76px + env(safe-area-inset-bottom)); }

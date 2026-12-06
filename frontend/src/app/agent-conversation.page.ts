@@ -120,11 +120,11 @@ interface WhatsAppFlowOption { id: string; name: string; }
       </details>
       @if (operationNotice()) { <p class="composer-note" role="status">{{ operationNotice() }}</p> }
 
-      <div class="conversation-layout">
+      <div class="conversation-layout" [class.conversation-expanded]="conversationExpanded()">
         <section class="chat-card">
-          <header class="chat-heading"><div><strong>Conversación</strong><small>{{ model.conversation.operationalStatus }}@if (model.offHoursNow) { · Fuera de horario }</small></div></header>
+          <header class="chat-heading"><div><strong>Conversación</strong><small>{{ model.conversation.operationalStatus }}@if (model.offHoursNow) { · Fuera de horario }</small></div><div class="chat-heading-actions"><a class="chat-tool-button" [href]="exportUrl(model)" aria-label="Descargar conversación completa" title="Descargar conversación completa"><ui-icon name="download"/><span>Descargar</span></a><button class="chat-tool-button" type="button" (click)="toggleConversationExpanded()" [attr.aria-label]="conversationExpanded() ? 'Salir de pantalla ampliada' : 'Ampliar conversación'" [title]="conversationExpanded() ? 'Salir de pantalla ampliada' : 'Ampliar conversación'"><ui-icon [name]="conversationExpanded() ? 'minimize' : 'expand'"/><span>{{ conversationExpanded() ? 'Reducir' : 'Ampliar' }}</span></button></div></header>
           @if (isAdmin) { <label class="deleted-toggle"><input type="checkbox" [checked]="showDeleted()" (change)="toggleDeleted($event)"> Mostrar mensajes eliminados</label> }
-          <div class="message-thread" #thread (scroll)="onThreadScroll($event)">
+          <div class="message-thread" #thread tabindex="-1" (scroll)="onThreadScroll($event)">
             @if (model.conversation.messages.length === 0) { <div class="thread-empty">Todavía no hay mensajes en esta conversación.</div> }
             @for (message of model.conversation.messages; track message.id) {
               <div class="message-line" [class.outgoing]="message.direction === 'OUT'">
@@ -302,6 +302,7 @@ export class AgentConversationPage implements OnDestroy {
   protected readonly voiceError = signal('');
   protected readonly sendingVoice = signal(false);
   protected readonly showJumpToLatest = signal(false);
+  protected readonly conversationExpanded = signal(false);
   protected readonly mediaPreview = signal<{ url: string; label: string } | null>(null);
   protected readonly mediaPreviewIndex = signal(0);
   protected readonly mediaZoom = signal(1);
@@ -354,6 +355,7 @@ export class AgentConversationPage implements OnDestroy {
   }
 
   ngOnDestroy(): void {
+    document.body.classList.remove('conversation-expanded-open');
     this.closeMediaPreview();
     window.clearInterval(this.refreshTimer);
     if (this.typingTimer !== null) window.clearTimeout(this.typingTimer);
@@ -649,6 +651,13 @@ export class AgentConversationPage implements OnDestroy {
     this.recordedVoice = null;
   }
   protected listUrl(): string { return this.isAdmin ? '/panel/admin/conversations' : '/panel/agent/conversations'; }
+  protected exportUrl(model: AgentConversationDetail): string { return `${this.routeBase()}/${encodeURIComponent(model.conversation.id)}/export`; }
+  protected toggleConversationExpanded(): void {
+    const expanded = !this.conversationExpanded();
+    this.conversationExpanded.set(expanded);
+    document.body.classList.toggle('conversation-expanded-open', expanded);
+    if (expanded) requestAnimationFrame(() => this.thread?.nativeElement.focus({ preventScroll: true }));
+  }
   protected messageUrl(model: AgentConversationDetail): string { return `${this.routeBase()}/${model.conversation.id}/messages/free-text`; }
   protected localMessageUrl(model: AgentConversationDetail): string { return `${this.routeBase()}/${model.conversation.id}/messages/local`; }
   protected deleteUrl(model: AgentConversationDetail, message: ConversationMessage): string { return `${this.routeBase()}/${model.conversation.id}/messages/${message.id}/delete`; }
@@ -750,7 +759,10 @@ export class AgentConversationPage implements OnDestroy {
     return Math.hypot(points[0].x - points[1].x, points[0].y - points[1].y);
   }
   @HostListener('document:keydown.escape')
-  protected onEscape(): void { this.closeMediaPreview(); }
+  protected onEscape(): void {
+    if (this.mediaPreview()) this.closeMediaPreview();
+    else if (this.conversationExpanded()) this.toggleConversationExpanded();
+  }
   protected templateUrl(model: AgentConversationDetail): string { return `${this.routeBase()}/${model.conversation.id}/messages/template`; }
   protected interactiveUrl(model: AgentConversationDetail): string { return `${this.routeBase()}/${model.conversation.id}/messages/interactive`; }
   protected interactiveListUrl(model: AgentConversationDetail): string { return `${this.routeBase()}/${model.conversation.id}/messages/interactive-list`; }

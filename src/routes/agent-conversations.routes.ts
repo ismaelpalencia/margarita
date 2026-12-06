@@ -13,6 +13,7 @@ import { ConversationBulkTagController } from "../controllers/conversation-bulk-
 import { ConversationBulkActionController } from "../controllers/conversation-bulk-action.controller";
 import { ConversationBulkQuickReplyController } from "../controllers/conversation-bulk-quick-reply.controller";
 import { ConversationWhatsAppFlowController } from "../controllers/conversation-whatsapp-flow.controller";
+import { ConversationExportController } from "../controllers/conversation-export.controller";
 
 const router = Router();
 
@@ -29,6 +30,7 @@ router.post("/bulk/actions", ConversationBulkActionController.run);
 router.post("/:id/tags", ConversationTagController.update);
 router.get("/legacy", AgentConversationsController.index);
 router.get("/:id/data", AgentConversationsController.detailData);
+router.get("/:id/export", ConversationExportController.download);
 router.get("/:id/legacy", AgentConversationsController.show);
 router.get("/:id", (req, res) =>
     res.redirect(`/panel/agent/conversations/${req.params.id}${req.originalUrl.includes("?") ? req.originalUrl.slice(req.originalUrl.indexOf("?")) : ""}`)
