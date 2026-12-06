@@ -29,6 +29,9 @@ Usa `alcance-produccion.md` para el estado funcional, `precios.md` para oferta c
 | [`leads-google-sheets.md`](leads-google-sheets.md) | Integración opcional de leads con Sheets | operativo | Clasificación 2026-11-25; habilitar solo si aplica |
 | [`marca-colores.md`](marca-colores.md) | Reglas gráficas y mensajes de marca | comercial | 2026-11-25, precio remitido a fuente oficial |
 | [`simulacion-lanzamiento-margarita-2.md`](simulacion-lanzamiento-margarita-2.md) | Simulación del recorrido de landing, novedades y versión del panel | operativo | 2026-12-06, antes de implementación |
+| [`simulacion-multi-tenant.md`](simulacion-multi-tenant.md) | Simulación de aislamiento y arquitectura para alojar varios negocios en un despliegue | operativo | 2026-12-06, propuesta no implementada |
+| [`simulacion-endpoints-meta.md`](simulacion-endpoints-meta.md) | Inventario de endpoints Meta y simulación de mejoras seguras al panel | operativo | 2026-12-06, analítica de entrega implementada en rama de trabajo |
+| [`simulacion-implementacion-mejoras-meta.md`](simulacion-implementacion-mejoras-meta.md) | Simulación de analítica, Flows, Embedded Signup y alta de números con huecos y solución única | operativo | 2026-12-06, analítica implementada; funciones sensibles pendientes |
 | [`marca.md`](marca.md) | Sistema de marca | vigente | Clasificación 2026-11-25 |
 | [`modelo-comercial.md`](modelo-comercial.md) | Modelo de instalación, venta y alta | comercial | 2026-11-25, precios y onboarding actualizados |
 | [`multinumero.md`](multinumero.md) | Alcance de varios números en una instalación | operativo | Clasificación 2026-11-25 |

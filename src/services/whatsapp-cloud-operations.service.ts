@@ -45,6 +45,15 @@ function summarizeAnalytics(response: unknown, kind: "pricing" | "calls") {
         : { points: points.length, count, averageDurationSeconds: count ? Math.round(weightedDuration / count) : 0, cost };
 }
 
+function summarizeDelivery(response: unknown) {
+    const root = response && typeof response === "object" ? response as Record<string, unknown> : {};
+    const analytics = root.analytics && typeof root.analytics === "object" ? root.analytics as Record<string, unknown> : {};
+    const points = Array.isArray(analytics.data_points) ? analytics.data_points as Array<Record<string, unknown>> : [];
+    const sent = points.reduce((sum, point) => sum + numberValue(point.sent), 0);
+    const delivered = points.reduce((sum, point) => sum + numberValue(point.delivered), 0);
+    return { sent, delivered, deliveryRate: sent > 0 ? Math.min(100, Math.round((delivered / sent) * 1000) / 10) : null, phoneNumbers: Array.isArray(analytics.phone_numbers) ? analytics.phone_numbers.filter((value): value is string => typeof value === "string") : [], points: points.map((point) => ({ start: numberValue(point.start), end: numberValue(point.end), sent: numberValue(point.sent), delivered: numberValue(point.delivered) })) };
+}
+
 export function buildBlockUsersPayload(users: string[]) {
     return {
         messaging_product: "whatsapp",
@@ -210,10 +219,11 @@ export class WhatsAppCloudOperationsService {
         const base = `${appConfig.graphBaseUrl}/${account.apiVersion}/${account.businessAccountId}`;
         const params = { start, end, granularity: "DAILY", metric_types: "VOLUME,COST", dimensions: "PHONE,PRICING_CATEGORY" };
         const callParams = { start, end, granularity: "DAILY", metric_types: "COUNT,AVERAGE_DURATION,COST", dimensions: "PHONE,DIRECTION" };
-        const [accountResult, pricingResult, callsResult] = await Promise.allSettled([
+        const [accountResult, pricingResult, callsResult, deliveryResult] = await Promise.allSettled([
             axios.get(base, { params: { fields: "currency" }, headers: { Authorization: `Bearer ${accessToken}` }, timeout: 15000 }),
             axios.get(`${base}/pricing_analytics`, { params, headers: { Authorization: `Bearer ${accessToken}` }, timeout: 20000 }),
-            axios.get(`${base}/call_analytics`, { params: callParams, headers: { Authorization: `Bearer ${accessToken}` }, timeout: 20000 })
+            axios.get(`${base}/call_analytics`, { params: callParams, headers: { Authorization: `Bearer ${accessToken}` }, timeout: 20000 }),
+            axios.get(base, { params: { fields: `analytics.start(${start}).end(${end}).granularity(DAY)` }, headers: { Authorization: `Bearer ${accessToken}` }, timeout: 20000 })
         ]);
         return {
             currency: accountResult.status === "fulfilled" ? String(accountResult.value.data?.currency || "") : "",
@@ -221,8 +231,10 @@ export class WhatsAppCloudOperationsService {
             end,
             pricing: pricingResult.status === "fulfilled" ? summarizeAnalytics(pricingResult.value.data, "pricing") : null,
             calls: callsResult.status === "fulfilled" ? summarizeAnalytics(callsResult.value.data, "calls") : null,
+            delivery: deliveryResult.status === "fulfilled" ? summarizeDelivery(deliveryResult.value.data) : null,
             pricingError: pricingResult.status === "rejected" ? this.metaError(pricingResult.reason) : null,
             callsError: callsResult.status === "rejected" ? this.metaError(callsResult.reason) : null,
+            deliveryError: deliveryResult.status === "rejected" ? this.metaError(deliveryResult.reason) : null,
             checkedAt: new Date().toISOString()
         };
     }

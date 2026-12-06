@@ -1,6 +1,6 @@
 # Margarita
 
-Margarita es una aplicación web para que un negocio opere WhatsApp Business Cloud API con un equipo. El panel operativo principal está construido en Angular; Express/TypeScript aplica autenticación, permisos, reglas de negocio e integración con Meta. Cada instalación se configura para un negocio (single-tenant por instalación).
+Margarita es una aplicación web para que un negocio opere WhatsApp Business Cloud API con un equipo. El panel operativo principal está construido en Angular; Express/TypeScript aplica autenticación, permisos, reglas de negocio e integración con Meta. La operación actual se considera de un negocio por instalación; alojar varios negocios en un despliegue compartido todavía requiere implementar y validar aislamiento multi-tenant.
 
 ## Qué problema resuelve
 
@@ -32,6 +32,7 @@ La presentación pública del producto y la página [`/novedades`](https://marga
 - Administración de WhatsApp Flows de Meta: sección dedicada para diseñar pantallas visualmente con encabezados, texto explicativo, notas, formato básico y campos ordenables, recibir una propuesta editable con IA, consultar validaciones y gestionar una biblioteca con búsqueda y filtros. La vista previa permite recorrer pantallas y validar campos obligatorios con respuestas locales de prueba; no envía datos a Meta. La cuenta WABA seleccionada se conserva al consultar y operar Flows y catálogos. Los borradores compatibles se pueden editar o eliminar; los publicados se pueden clonar como nueva versión o retirar. El envío de Flows compatibles desde conversaciones abiertas y la recepción de respuestas estructuradas en el historial cifrado del mensaje están disponibles.
 - Las respuestas rápidas pueden guardar un Flow publicado con texto y botón para reutilizarlo desde una conversación individual; su referencia se verifica al guardar y se vuelve a validar al enviar.
 - Llamadas entrantes y salientes de WhatsApp cuando se configura el Call Service, Meta Calling y Cloudflare TURN. El audio viaja por WebRTC/SRTP entre navegador y Meta; TURN solo retransmite cuando hace falta.
+- Analítica Meta agregada de mensajes enviados/entregados por WABA, junto con costos y llamadas. Se consulta manualmente y muestra fallos de cada fuente por separado; no sustituye estados individuales ni facturación.
 - El panel de llamadas se muestra en las conversaciones de administradores y agentes: aviso entrante, controles de audio/colgado y ventana minimizable durante la llamada.
 
 Las llamadas requieren que la PWA esté abierta, el agente disponible y la conversación accesible. No hay grabación ni transcripción.
@@ -40,6 +41,8 @@ Las llamadas requieren que la PWA esté abierta, el agente disponible y la conve
 
 - **Varias WABA en un workspace:** está en desarrollo en `feat/multi-waba`. Ya hay nombre descriptivo por WABA, selección de cuentas, identificación de la WABA en el selector diario de teléfono, filtro de líneas por WABA en administración, aislamiento de recursos/envíos y validación de WABA para webhooks de mensajes y llamadas. Pasó una simulación local con dos WABA y tres teléfonos ficticios; faltan pruebas integrales con dos cuentas Meta reales y repetir la migración con un respaldo sanitizado de producción. La versión desplegada debe tratarse como una WABA por workspace; no agregues una segunda cuenta hasta completar esas validaciones.
 - **RAG:** no hay recuperación con embeddings/documentos implementada en esta versión. La referencia comercial de Pro está en desarrollo y no debe venderse como capacidad disponible hasta que se habilite y valide.
+- La previsualización genérica de plantillas vía `message_template_previews` no está implementada: la referencia actual de Meta no expone una operación soportada para este uso. El envío de la plantilla sigue el flujo actual y Meta conserva la aprobación.
+- Embedded Signup, registro de teléfonos por API y Flows con endpoint de intercambio cifrado están pendientes; requieren elegibilidad, configuración y validación con una WABA de pruebas.
 - Un borrador de WhatsApp Flow no se envía: primero debe pasar la validación de Meta y publicarse. Después se envía desde una conversación abierta dentro de la ventana de atención de 24 horas. Fuera de esa ventana se necesita una plantilla aprobada con botón Flow, cuyo envío aún no está disponible en Margarita. Flows que necesitan un endpoint de intercambio de datos no son compatibles todavía; las respuestas recibidas se muestran en el mensaje y no se convierten automáticamente en campos del contacto o leads. Los flujos guiados del módulo de IA son una función distinta.
 - El editor visual existente admite solo su conjunto de componentes. Si un borrador contiene componentes no compatibles, no se debe reemplazar mediante el editor: se conserva en Meta y se informa que requiere una herramienta compatible. Una versión de un Flow publicado se crea como borrador separado; no se modifica el publicado en sitio.
 - Las respuestas rápidas tipo Flow requieren que el Flow continúe publicado y sólo se envían en una conversación elegible dentro de la ventana de 24 horas. No están disponibles para envíos masivos ni para la vista EJS antigua. Fuera de la ventana se necesita una plantilla Meta aprobada con botón Flow, cuyo envío aún no está disponible. Se guarda una referencia al Flow, no una copia de su JSON.
@@ -146,6 +149,8 @@ El índice y estado de la documentación están en [`docs/README.md`](docs/READM
 - [`docs/configuracion-por-negocio.md`](docs/configuracion-por-negocio.md): checklist de alta.
 - [`docs/precios.md`](docs/precios.md): fuente de verdad comercial.
 - [`docs/simulacion-lanzamiento-margarita-2.md`](docs/simulacion-lanzamiento-margarita-2.md): recorrido simulado y límites de comunicación de Margarita 2.0.
+- [`docs/simulacion-multi-tenant.md`](docs/simulacion-multi-tenant.md): arquitectura propuesta, simulación, riesgos y fases para alojar varios negocios.
+- [`docs/simulacion-endpoints-meta.md`](docs/simulacion-endpoints-meta.md): inventario de integraciones Meta, mejoras candidatas y una siguiente entrega de bajo riesgo.
 - [`docs/auditoria-panel.md`](docs/auditoria-panel.md): hallazgos y cobertura de la revisión funcional y de interfaz del panel.
 - [`docs/simulacion-paneles-pendientes.md`](docs/simulacion-paneles-pendientes.md): recorridos simulados por ruta y pendientes de validación visual.
 - [`services/calls/README.md`](services/calls/README.md): arquitectura y configuración de llamadas.
