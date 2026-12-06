@@ -30,6 +30,7 @@ Centraliza conversaciones que antes se atendían desde teléfonos o cuentas indi
 - Administración de WhatsApp Flows de Meta: sección dedicada para diseñar pantallas visualmente con encabezados, texto explicativo, notas, formato básico y campos ordenables, recibir una propuesta editable con IA, consultar validaciones y gestionar una biblioteca con búsqueda y filtros. La vista previa permite recorrer pantallas y validar campos obligatorios con respuestas locales de prueba; no envía datos a Meta. La cuenta WABA seleccionada se conserva al consultar y operar Flows y catálogos. Los borradores compatibles se pueden editar o eliminar; los publicados se pueden clonar como nueva versión o retirar. El envío de Flows compatibles desde conversaciones abiertas y la recepción de respuestas estructuradas en el historial cifrado del mensaje están disponibles.
 - Las respuestas rápidas pueden guardar un Flow publicado con texto y botón para reutilizarlo desde una conversación individual; su referencia se verifica al guardar y se vuelve a validar al enviar.
 - Llamadas entrantes y salientes de WhatsApp cuando se configura el Call Service, Meta Calling y Cloudflare TURN. El audio viaja por WebRTC/SRTP entre navegador y Meta; TURN solo retransmite cuando hace falta.
+- El panel de llamadas se muestra en las conversaciones de administradores y agentes: aviso entrante, controles de audio/colgado y ventana minimizable durante la llamada.
 
 Las llamadas requieren que la PWA esté abierta, el agente disponible y la conversación accesible. No hay grabación ni transcripción.
 
