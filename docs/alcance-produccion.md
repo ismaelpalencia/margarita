@@ -1,6 +1,6 @@
 # Margarita: alcance de producto y producción
 
-**Revisión:** 5 de diciembre de 2026. Este documento describe el estado del código del repositorio; no verifica el estado de un despliegue concreto. La disponibilidad de WhatsApp, llamadas, IA y almacenamiento depende de las cuentas y servicios configurados en cada instalación.
+**Revisión:** 6 de diciembre de 2026. Este documento describe el estado del código del repositorio; no verifica el estado de un despliegue concreto. La disponibilidad de WhatsApp, llamadas, IA y almacenamiento depende de las cuentas y servicios configurados en cada instalación.
 
 Los precios y límites comerciales se mantienen en [`precios.md`](precios.md). Para dar de alta un negocio usa [`configuracion-por-negocio.md`](configuracion-por-negocio.md).
 
@@ -11,6 +11,8 @@ Margarita es una aplicación web para operar WhatsApp Business Cloud API con un 
 La aplicación puede recibir mensajes y estados desde el webhook firmado de Meta, mostrar conversaciones y contactos, asignar hilos, responder con mensajes/medios/plantillas y registrar seguimiento. Campañas, IA, llamadas, notificaciones y almacenamiento externo requieren sus respectivas configuraciones y aceptación del cliente.
 
 El código de `main` permite varias WABA por workspace, nombre descriptivo por cuenta, selección administrativa e identificación de la WABA junto a cada teléfono. El selector de operación cambia y verifica el número activo antes de abrir su resumen. El aislamiento por WABA incluye webhooks de mensajes y llamadas. La integración con cuentas Meta reales y el estado del despliegue no se verifican en esta revisión.
+
+La landing presenta “Margarita 2.0” como etapa de evolución del producto y publica las capacidades en [`/novedades`](https://margaritaapp.org/novedades) desde una fuente compartida. Esto no equivale a un número de versión de despliegue: el panel muestra la versión y el commit reportados por el servidor de cada instalación. La versión SemVer no se cambia automáticamente ni se declara publicada por editar la landing.
 
 ## Funcionalidades disponibles en el código
 
@@ -25,6 +27,7 @@ El código de `main` permite varias WABA por workspace, nombre descriptivo por c
 - Respuesta automática opcional cuando no hay agentes habilitados para el número en estado disponible/en atención ni administradores con sesión activa, con activación manual para ausencias planificadas. Tiene mensaje y límite de repetición separados del horario comercial; si la regla de fuera de horario ya respondió, se evita duplicar mensajes.
 - IA configurable con conocimiento, modos de sugerencia/respuesta, límites, presupuesto y handoff. El negocio es responsable de validar el contenido y los resultados.
 - Llamadas entrantes y salientes de WhatsApp, sujetas a activación y configuración de Meta, Margarita, Call Service y TURN.
+- El footer común del panel muestra versión y commit del build en ejecución a agentes y administradores. Los datos vienen de `/panel/shell`; no acreditan por sí mismos que Meta o los servicios externos estén disponibles.
 - La interfaz de llamada está disponible en el panel de administración y de agente; muestra llamadas entrantes/activas y permite minimizar la ventana sin perder los controles.
 - Administración de WhatsApp Flows de Meta: sección dedicada, editor visual de pantallas con encabezados, texto explicativo, notas y campos ordenables; permite formato básico en texto y muestra el orden en la vista previa. El diseñador incluye una simulación local navegable que prueba campos obligatorios y no envía respuestas a Meta. También incluye identificadores compatibles, propuesta editable con IA, consulta de validaciones y biblioteca con búsqueda/filtros. La cuenta WABA seleccionada se mantiene al consultar u operar Flows y catálogos. Los borradores compatibles se editan o eliminan; los publicados se clonan como nueva versión o se retiran. El envío desde las conversaciones y la visualización de respuestas estructuradas dentro del mensaje están disponibles.
 - Las respuestas rápidas pueden guardar una referencia a un Flow publicado junto con el texto y el botón que verá el cliente. Administración consulta Flows compatibles; el envío individual vuelve a validar estado, permisos, contacto y ventana de 24 horas.

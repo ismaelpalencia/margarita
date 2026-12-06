@@ -20,6 +20,7 @@ import ejs from "ejs";
 import { appConfig } from "../src/config/app.config";
 import { loadGuide } from "../src/content/guides";
 import { money, PRODUCT_PRICING } from "../src/content/pricing";
+import { PRODUCT_RELEASE } from "../src/content/releases";
 import { renderMarkdown } from "../src/utils/markdown";
 
 const ROOT = process.cwd();
@@ -51,6 +52,14 @@ const PAGES: Page[] = [
         description:
             "Conoce las opciones de automatización de Margarita: flujos guiados e IA configurable para apoyar la atención, con el equipo a cargo de las conversaciones.",
         active: "ia"
+    },
+    {
+        template: "novedades.ejs",
+        file: "novedades.html",
+        title: "Novedades de producto — Margarita 2.0",
+        description:
+            "Conoce las herramientas actuales de Margarita para atender WhatsApp en equipo y sus condiciones de disponibilidad.",
+        active: "novedades"
     },
     {
         template: "precios.ejs",
@@ -257,6 +266,7 @@ function build() {
                 : "https://margaritaapp.org",
             supportWhatsappDisplay: appConfig.supportWhatsappDisplay,
             pricing: PRODUCT_PRICING,
+            productRelease: PRODUCT_RELEASE,
             money,
             demoApiBase,
             demoUrl,

@@ -8,6 +8,8 @@ Centraliza conversaciones que antes se atendían desde teléfonos o cuentas indi
 
 ## Funciones actuales
 
+La presentación pública del producto y la página [`/novedades`](https://margaritaapp.org/novedades) resumen capacidades actuales; su fuente es `src/content/releases.ts`. La versión y el commit que aparecen en el panel provienen del servidor de la instalación, por lo que pueden diferir entre despliegues.
+
 - Bandeja compartida, asignación, historial, notas internas, etiquetas y acciones masivas.
 - Contactos, consentimiento declarado, bajas y bloqueos operativos.
 - Mensajes de texto y medios, plantillas aprobadas por Meta, respuestas rápidas, botones y listas.
@@ -143,6 +145,7 @@ El índice y estado de la documentación están en [`docs/README.md`](docs/READM
 - [`docs/alcance-produccion.md`](docs/alcance-produccion.md): estado funcional, arquitectura, límites y operación.
 - [`docs/configuracion-por-negocio.md`](docs/configuracion-por-negocio.md): checklist de alta.
 - [`docs/precios.md`](docs/precios.md): fuente de verdad comercial.
+- [`docs/simulacion-lanzamiento-margarita-2.md`](docs/simulacion-lanzamiento-margarita-2.md): recorrido simulado y límites de comunicación de Margarita 2.0.
 - [`docs/auditoria-panel.md`](docs/auditoria-panel.md): hallazgos y cobertura de la revisión funcional y de interfaz del panel.
 - [`docs/simulacion-paneles-pendientes.md`](docs/simulacion-paneles-pendientes.md): recorridos simulados por ruta y pendientes de validación visual.
 - [`services/calls/README.md`](services/calls/README.md): arquitectura y configuración de llamadas.

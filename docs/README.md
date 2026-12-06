@@ -28,6 +28,7 @@ Usa `alcance-produccion.md` para el estado funcional, `precios.md` para oferta c
 | [`ia-respuestas.md`](ia-respuestas.md) | Diseño técnico y operación de IA | operativo | Clasificación 2026-11-25; no implica disponibilidad de RAG |
 | [`leads-google-sheets.md`](leads-google-sheets.md) | Integración opcional de leads con Sheets | operativo | Clasificación 2026-11-25; habilitar solo si aplica |
 | [`marca-colores.md`](marca-colores.md) | Reglas gráficas y mensajes de marca | comercial | 2026-11-25, precio remitido a fuente oficial |
+| [`simulacion-lanzamiento-margarita-2.md`](simulacion-lanzamiento-margarita-2.md) | Simulación del recorrido de landing, novedades y versión del panel | operativo | 2026-12-06, antes de implementación |
 | [`marca.md`](marca.md) | Sistema de marca | vigente | Clasificación 2026-11-25 |
 | [`modelo-comercial.md`](modelo-comercial.md) | Modelo de instalación, venta y alta | comercial | 2026-11-25, precios y onboarding actualizados |
 | [`multinumero.md`](multinumero.md) | Alcance de varios números en una instalación | operativo | Clasificación 2026-11-25 |

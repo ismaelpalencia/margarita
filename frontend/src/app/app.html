@@ -83,6 +83,12 @@
     </div></header>
     @if (pwaMessage()) { <p class="pwa-message" role="status">{{ pwaMessage() }}</p> }
     <section class="page-content"><router-outlet /></section>
+    @if (shell(); as data) {
+      <footer class="app-build">
+        @if (data.version) { <span>Versión {{ data.version }}@if (data.commit) { <span>· {{ data.commit }}</span> }</span> }
+        <a href="https://margaritaapp.org/novedades">Novedades de Margarita</a>
+      </footer>
+    }
   </main>
   @if (liveToast(); as toast) {
     <a class="live-toast" [href]="toast.href" role="status" aria-live="polite">

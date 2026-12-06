@@ -23,6 +23,8 @@ interface ShellData {
   userId: string;
   role: string;
   userName: string;
+  version?: string;
+  commit?: string;
   collectionsEnabled: boolean;
   activeNumberId: string | null;
   numbers: ShellNumber[];

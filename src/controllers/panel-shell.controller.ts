@@ -1,4 +1,5 @@
 import { Request, Response } from "express";
+import { appConfig } from "../config/app.config";
 
 interface ShellNumber {
     id: string;
@@ -24,6 +25,8 @@ export class PanelShellController {
             userId: req.user!.id,
             role: req.user!.role,
             userName: req.user!.name,
+            version: appConfig.version,
+            commit: appConfig.commit,
             collectionsEnabled: Boolean(res.locals.collectionsEnabled),
             activeNumberId: active?.id || null,
             numbers: activeNumbers
