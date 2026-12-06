@@ -303,10 +303,19 @@ function validateScreens(screens: BuilderScreen[]): string[] {
               <div class="screen-editor-foot"><label>Texto del botón<input maxlength="30" [value]="screen.buttonLabel" (input)="updateScreen(screen.id, 'buttonLabel', $event)"></label></div>
             </div>
           }
-          <aside class="flow-preview" aria-label="Vista previa aproximada">
-            <div class="preview-heading"><span>VISTA PREVIA</span><small>Aproximada</small></div>
-            <div class="phone-preview"><div class="phone-top"><span>WhatsApp</span><span>⋮</span></div><div class="phone-content"><span class="preview-business">Tu negocio</span><h4>{{ activeScreen().title || 'Título de pantalla' }}</h4>@for (element of activeScreen().elements; track element.id) { @if (element.kind === 'text') { @if (element.variant === 'heading') { <strong class="preview-text-heading">{{ element.text || 'Encabezado' }}</strong> } @else if (element.variant === 'caption') { <small class="preview-text-caption">{{ element.text || 'Nota breve' }}</small> } @else { <p class="preview-text-body">{{ element.text || 'Texto explicativo' }}</p> } } @else { <div class="preview-field"><small>{{ element.label || 'Etiqueta del campo' }}@if (element.required) { <b>*</b> }</small>@if (element.type.includes('choice')) { @for (option of element.options; track $index) { <span class="preview-option">{{ element.type === 'multiple-choice' ? '☐' : '◯' }} {{ option || 'Opción' }}</span> } } @else { <span class="preview-input">{{ element.type === 'textarea' ? 'Escribe una respuesta…' : 'Tu respuesta' }}</span> }</div> } }<span class="preview-submit">{{ activeScreen().buttonLabel || 'Continuar' }}</span></div></div>
-            @if (screens().length > 1) { <small class="preview-paging">Pantalla {{ activeScreenIndex() + 1 }} de {{ screens().length }}</small> }
+          <aside class="flow-preview" aria-label="Simulación del Flow">
+            <div class="preview-heading"><span>PRUEBA EL RECORRIDO</span><small>Solo vista previa</small></div>
+            <p class="preview-disclaimer">Prueba las respuestas y avanza como lo haría el cliente. Nada se envía ni se guarda.</p>
+            @if (previewScreen(); as screen) {
+              <div class="phone-preview"><div class="phone-top"><span>WhatsApp</span><span>⋮</span></div><div class="phone-content"><span class="preview-business">Tu negocio</span><h4>{{ screen.title || 'Título de pantalla' }}</h4>@for (element of screen.elements; track element.id) { @if (element.kind === 'text') { @if (element.variant === 'heading') { <strong class="preview-text-heading">{{ element.text || 'Encabezado' }}</strong> } @else if (element.variant === 'caption') { <small class="preview-text-caption">{{ element.text || 'Nota breve' }}</small> } @else { <p class="preview-text-body">{{ element.text || 'Texto explicativo' }}</p> } } @else { <div class="preview-field"><label>{{ element.label || 'Etiqueta del campo' }}@if (element.required) { <b>*</b> }</label>
+                @if (element.type === 'single-choice' || element.type === 'multiple-choice') { @for (option of element.options; track $index) { <label class="preview-choice"><input [type]="element.type === 'multiple-choice' ? 'checkbox' : 'radio'" [name]="'preview-' + element.key" [checked]="previewChoiceSelected(element.key, option)" (change)="setPreviewChoice(element.key, option, $event)"><span>{{ option || 'Opción' }}</span></label> } }
+                @else if (element.type === 'textarea') { <textarea class="preview-control" [required]="element.required" [value]="previewValue(element.key)" (input)="setPreviewValue(element.key, $event)" placeholder="Escribe una respuesta…"></textarea> }
+                @else { <input class="preview-control" [type]="previewInputType(element.type)" [required]="element.required" [value]="previewValue(element.key)" (input)="setPreviewValue(element.key, $event)" [placeholder]="element.type === 'email' ? 'nombre@ejemplo.com' : element.type === 'phone' ? 'Tu teléfono' : 'Tu respuesta'"> }
+              </div> } }<button class="preview-submit" type="button" (click)="advancePreview()">{{ previewScreenIndex() === screens().length - 1 ? screen.buttonLabel || 'Finalizar' : screen.buttonLabel || 'Continuar' }}</button></div></div>
+              @if (previewError()) { <p class="preview-error" role="alert">{{ previewError() }}</p> }
+              @if (previewComplete()) { <p class="preview-complete" role="status">Recorrido de prueba completado.</p> }
+              <div class="preview-controls"><small>Pantalla {{ previewScreenIndex() + 1 }} de {{ screens().length }}</small><div>@if (previewScreenIndex() > 0) { <button type="button" class="preview-back" (click)="previousPreview()">Anterior</button> }<button type="button" class="preview-restart" (click)="restartPreview()">Reiniciar</button></div></div>
+            }
           </aside>
       </div>
       </fieldset>
@@ -331,6 +340,8 @@ function validateScreens(screens: BuilderScreen[]): string[] {
     @media(max-width:620px){.builder{padding:12px}.builder-head{display:grid}.builder-reset{justify-self:start}.builder-steps{justify-content:space-between;gap:6px;padding-inline:8px}.ai-assistant-actions{align-items:flex-start;flex-direction:column}.ai-assistant-actions button{width:100%}.builder-meta,.builder-workspace{grid-template-columns:1fr}.screen-nav{grid-template-columns:1fr 1fr}.screen-nav-head,.screen-add{grid-column:1/-1}.screen-nav-item{min-width:0}.field-grid{grid-template-columns:1fr}.field-grid label:first-child{grid-column:auto}.screen-editor-foot{align-items:stretch;flex-direction:column}.screen-editor-foot label{max-width:none}.flow-preview{grid-column:auto}.builder-actions p{font-size:var(--fs11)}}
 
     @media(prefers-reduced-motion:reduce){.builder *{scroll-behavior:auto!important;transition:none!important}}
+    `, `
+    .preview-disclaimer{margin:0;color:#718078;font-size:var(--fs10);line-height:1.45}.phone-content{display:grid;gap:9px;padding:13px}.preview-field>label:first-child{display:block;color:#56685e;font-size:var(--fs10);line-height:1.35}.preview-field>label:first-child b{color:#a14d38}.preview-control,.preview-choice{min-height:34px;padding:8px;border:1px solid #d7e0d9;border-radius:6px;color:#52675c;background:#fff;font:inherit;font-size:var(--fs10)}.preview-control{width:100%;resize:vertical}.builder .preview-choice{display:flex;align-items:center;gap:7px;cursor:pointer}.preview-choice input{accent-color:#287452}.preview-text-heading{color:#315943;font-size:var(--fs12)}.preview-text-body{margin:0;color:#596b60;font-size:var(--fs10);line-height:1.45}.preview-text-caption{color:#7a877f;font-size:var(--fs9)}.preview-submit{width:100%;margin-top:2px;padding:9px;border:0;border-radius:7px;text-align:center;color:#fff;background:#217653;font-size:var(--fs10);font-weight:700}.preview-controls{display:flex;align-items:center;justify-content:space-between;gap:8px}.preview-controls small{color:#738078;font-size:var(--fs10)}.preview-controls>div{display:flex;gap:6px}.preview-controls button{padding:6px 8px;border:1px solid #d6e5d9;border-radius:6px;color:#286448;background:#f1f8f2;font-size:var(--fs10);font-weight:650}.preview-error,.preview-complete{margin:0;padding:8px;border-radius:7px;color:#854a37;background:#fff0e9;font-size:var(--fs10);line-height:1.4}.preview-complete{color:#276448;background:#edf7ef}
     `],
 })
 export class WhatsAppFlowBuilderComponent {
@@ -345,6 +356,10 @@ export class WhatsAppFlowBuilderComponent {
   protected readonly category = signal('LEAD_GENERATION');
   protected readonly screens = signal(sampleScreens());
   protected readonly activeScreenIndex = signal(0);
+  protected readonly previewScreenIndex = signal(0);
+  protected readonly previewValues = signal<Record<string, string | string[]>>({});
+  protected readonly previewError = signal('');
+  protected readonly previewComplete = signal(false);
   protected readonly assistantPrompt = signal('');
   protected readonly aiGenerating = signal(false);
   protected readonly aiError = signal('');
@@ -356,6 +371,7 @@ export class WhatsAppFlowBuilderComponent {
   protected readonly flowJsonPreview = computed(() => JSON.stringify(toFlowJson(this.screens()), null, 2));
   protected readonly jsonCopyError = signal('');
   protected readonly activeScreen = computed(() => this.screens()[this.activeScreenIndex()] ?? null);
+  protected readonly previewScreen = computed(() => this.screens()[this.previewScreenIndex()] ?? this.screens()[0] ?? null);
   protected readonly validationErrors = computed(() => {
     const errors: string[] = [];
     if (!this.name().trim()) errors.push('Escribe el nombre del Flow.');
@@ -388,6 +404,7 @@ export class WhatsAppFlowBuilderComponent {
       this.category.set(parsed.category);
       this.screens.set(parsed.screens);
       this.activeScreenIndex.set(0);
+      this.restartPreview();
       this.nextScreenId = parsed.screens.length + 1;
       this.nextFieldId = parsed.screens.reduce((total, screen) => total + fieldsIn(screen).length, 0) + 1;
       this.nextTextId = parsed.screens.reduce((total, screen) => total + screen.elements.filter((element) => element.kind === 'text').length, 0) + 1;
@@ -418,6 +435,33 @@ export class WhatsAppFlowBuilderComponent {
   protected setCategory(event: Event): void { this.category.set((event.target as HTMLSelectElement).value); }
   protected setAssistantPrompt(event: Event): void { this.assistantPrompt.set((event.target as HTMLTextAreaElement).value); this.aiError.set(''); this.aiNotice.set(''); }
   protected selectScreen(index: number): void { this.activeScreenIndex.set(index); }
+  protected previewValue(key: string): string { const value = this.previewValues()[key]; return typeof value === 'string' ? value : ''; }
+  protected previewInputType(type: FlowFieldType): string { return type === 'email' ? 'email' : type === 'phone' ? 'tel' : 'text'; }
+  protected previewChoiceSelected(key: string, option: string): boolean { const value = this.previewValues()[key]; return Array.isArray(value) ? value.includes(option) : value === option; }
+  protected setPreviewValue(key: string, event: Event): void { this.previewValues.update((values) => ({ ...values, [key]: (event.target as HTMLInputElement | HTMLTextAreaElement).value })); this.previewError.set(''); this.previewComplete.set(false); }
+  protected setPreviewChoice(key: string, option: string, event: Event): void {
+    const input = event.target as HTMLInputElement;
+    this.previewValues.update((values) => {
+      if (input.type === 'radio') return { ...values, [key]: option };
+      const current = Array.isArray(values[key]) ? values[key] as string[] : [];
+      return { ...values, [key]: input.checked ? [...current.filter((item) => item !== option), option] : current.filter((item) => item !== option) };
+    });
+    this.previewError.set(''); this.previewComplete.set(false);
+  }
+  protected advancePreview(): void {
+    const screen = this.previewScreen();
+    if (!screen) return;
+    const missing = fieldsIn(screen).filter((field) => field.required).filter((field) => {
+      const value = this.previewValues()[field.key];
+      return Array.isArray(value) ? value.length === 0 : !value?.trim();
+    });
+    if (missing.length) { this.previewError.set(`Completa: ${missing.map((field) => field.label || 'campo obligatorio').join(', ')}.`); return; }
+    this.previewError.set('');
+    if (this.previewScreenIndex() < this.screens().length - 1) this.previewScreenIndex.update((index) => index + 1);
+    else this.previewComplete.set(true);
+  }
+  protected previousPreview(): void { this.previewScreenIndex.update((index) => Math.max(0, index - 1)); this.previewError.set(''); this.previewComplete.set(false); }
+  protected restartPreview(): void { this.previewScreenIndex.set(0); this.previewValues.set({}); this.previewError.set(''); this.previewComplete.set(false); }
   protected fieldCount(screen: BuilderScreen): number { return fieldsIn(screen).length; }
   protected fieldLabelMaxLength(field: BuilderField): number {
     return field.type === 'single-choice' || field.type === 'multiple-choice' ? 30 : 20;
@@ -446,12 +490,14 @@ export class WhatsAppFlowBuilderComponent {
     const index = this.nextScreenId++;
     this.screens.update((screens) => [...screens, { id: `SCREEN_${alphabeticId(index - 1)}`, title: `Pantalla ${index}`, buttonLabel: 'Continuar', elements: [] }]);
     this.activeScreenIndex.set(this.screens().length - 1);
+    this.restartPreview();
   }
   protected removeScreen(id: string): void {
     if (this.screens().length <= 1) return;
     const next = this.screens().filter((screen) => screen.id !== id);
     this.screens.set(next);
     this.activeScreenIndex.set(Math.min(this.activeScreenIndex(), next.length - 1));
+    this.restartPreview();
   }
   protected addField(screenId: string): void {
     const target = this.screens().find((screen) => screen.id === screenId);
@@ -530,6 +576,7 @@ export class WhatsAppFlowBuilderComponent {
     this.editingFlowId.set(''); this.unsupportedDraft.set(false); this.loadedDraftId = '';
     this.name.set('Solicitud de información'); this.category.set('LEAD_GENERATION'); this.screens.set(sampleScreens());
     this.activeScreenIndex.set(0); this.assistantPrompt.set(''); this.aiError.set(''); this.aiNotice.set('');
+    this.restartPreview();
     this.saveError.set(''); this.saveNotice.set(''); this.nextFieldId = 4; this.nextTextId = 3; this.nextScreenId = 2;
   }
   protected cancelEdit(): void { this.editingFlowId.set(''); this.loadedDraftId = ''; this.resetBuilder(); this.cancelEditing.emit(); }
@@ -556,6 +603,7 @@ export class WhatsAppFlowBuilderComponent {
       }));
       this.screens.set(generatedScreens);
       this.activeScreenIndex.set(0);
+      this.restartPreview();
       this.nextScreenId = result.screens.length + 1;
       this.nextFieldId = generatedScreens.reduce((total, screen) => total + fieldsIn(screen).length, 0) + 1;
       this.nextTextId = 1;

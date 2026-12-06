@@ -651,3 +651,5 @@ app-agent-conversation-page .detail-error a { color:#43816d; }
 .number-switch button:focus-visible,.number-switch select:focus-visible { outline:3px solid #e4bd69; outline-offset:2px; }
 .number-switch-error { margin:-1px 5px 10px; color:#ffd0c9; font-size:var(--fs11); line-height:1.35; }
 html[data-theme="dark"] .number-switch button { border-color:#c9a45a; color:#17241d; background:#dfbd72; }
+
+.template-variable-fields{display:grid;gap:7px;margin:0;padding:9px;border:1px solid #e3eae5;border-radius:8px;background:#f8faf8}.template-variable-fields legend{color:#587064;font-size:var(--fs10);font-weight:700}.template-variable-fields label{display:grid;gap:4px;color:#607268;font-size:var(--fs10)}.template-no-variables,.template-variable-warning{margin:0;padding:8px;border-radius:7px;color:#55715f;background:#eef6ef;font-size:var(--fs10)}.template-variable-warning{color:#805a20;background:#fff4db}

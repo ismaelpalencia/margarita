@@ -1,4 +1,4 @@
-import { Component, ElementRef, HostListener, OnDestroy, ViewChild, inject, signal } from '@angular/core';
+import { Component, ElementRef, HostListener, OnDestroy, ViewChild, computed, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { ActivatedRoute } from '@angular/router';
 import { CallButtonComponent } from './ui/call-button.component';
@@ -81,6 +81,23 @@ interface AdvancedConversationData {
   interactiveListsEnabled: boolean;
   error: string | null;
   success: string | null;
+}
+
+interface TemplateVariableShape { body: number; header: boolean; button: boolean }
+
+function getTemplateVariableShape(components: unknown): TemplateVariableShape {
+  const list = Array.isArray(components) ? components as Array<Record<string, unknown>> : [];
+  const body = list.find((component) => component['type'] === 'BODY');
+  const header = list.find((component) => component['type'] === 'HEADER');
+  const buttons = list.find((component) => component['type'] === 'BUTTONS');
+  const bodyText = typeof body?.['text'] === 'string' ? body['text'] : '';
+  const headerText = header?.['format'] === 'TEXT' && typeof header['text'] === 'string' ? header['text'] : '';
+  const buttonList = Array.isArray(buttons?.['buttons']) ? buttons['buttons'] as Array<Record<string, unknown>> : [];
+  return {
+    body: (bodyText.match(/{{\s*\d+\s*}}/g) || []).length,
+    header: /{{\s*\d+\s*}}/.test(headerText),
+    button: buttonList.some((button) => typeof button['url'] === 'string' && /{{\s*\d+\s*}}$/.test(button['url'].trim())),
+  };
 }
 
 interface CallHistoryItem { id: string; direction: 'INBOUND' | 'OUTBOUND'; status: string; startedAt: string; durationSeconds: number | null; error: string | null; }
@@ -205,7 +222,18 @@ interface WhatsAppFlowOption { id: string; name: string; }
               <summary>Plantillas y mensajes interactivos</summary>
               <div class="composer-action-list">
             @if (advanced(); as tools) { @if (tools.templates.length > 0 && model.conversation.status === 'OPEN' && !model.conversation.contact.optOutAt) {
-              <form [action]="templateUrl(model)" method="post" class="send-form advanced-form"><strong>Enviar plantilla aprobada</strong><select name="templateId" required><option value="">Selecciona una plantilla</option>@for (template of tools.templates; track template.id) { <option [value]="template.id">{{ template.name }} · {{ template.language }}</option> }</select><input name="variable1" placeholder="Variable 1 (opcional)"><input name="variable2" placeholder="Variable 2 (opcional)"><input name="variable3" placeholder="Variable 3 (opcional)"><button type="submit">Enviar plantilla</button></form>
+              <form [action]="templateUrl(model)" method="post" class="send-form advanced-form"><strong>Enviar plantilla aprobada</strong><select name="templateId" required [value]="selectedTemplateId()" (change)="selectTemplate($event)"><option value="">Selecciona una plantilla</option>@for (template of tools.templates; track template.id) { <option [value]="template.id">{{ template.name }} · {{ template.language }}</option> }</select>
+                @if (selectedTemplate(); as template) {
+                  @if (templateShape(template).body > 3) { <p class="template-variable-warning" role="alert">Esta plantilla pide más variables en el cuerpo de las que Margarita permite enviar desde aquí. No se puede enviar desde el panel.</p> }
+                  @if (templateShape(template).body > 0 || templateShape(template).header || templateShape(template).button) {
+                    <fieldset class="template-variable-fields" [disabled]="templateShape(template).body > 3"><legend>Completa los datos que pide la plantilla</legend>
+                      @for (index of templateBodyIndexes(template); track index) { <label>Variable {{ index + 1 }} · cuerpo<input [name]="'variable' + (index + 1)" required [attr.aria-label]="'Variable ' + (index + 1) + ' del cuerpo'" [placeholder]="'Valor para {{' + (index + 1) + '}}'"></label> }
+                      @if (templateShape(template).header) { <label>Variable del encabezado<input name="headerVariable" required placeholder="Texto del encabezado"></label> }
+                      @if (templateShape(template).button) { <label>Variable del botón con enlace<input name="buttonVariable" required placeholder="Valor del enlace"></label> }
+                    </fieldset>
+                  } @else { <p class="template-no-variables">Esta plantilla no necesita variables de texto.</p> }
+                }
+                <button type="submit" [disabled]="!!selectedTemplate() && templateShape(selectedTemplate()!).body > 3">Enviar plantilla</button></form>
             } }
             @if (advanced(); as tools) { @if (model.hasOpenWindow && model.conversation.status === 'OPEN' && !model.conversation.contact.optOutAt) {
               <details class="detail-card interactive-tools"><summary>Mensajes interactivos</summary><form [action]="interactiveUrl(model)" method="post" class="advanced-form"><strong>Enviar botones rápidos</strong><textarea name="body" required maxlength="1024" placeholder="Texto del mensaje"></textarea><input name="footer" maxlength="60" placeholder="Pie (opcional)"><input name="button1" maxlength="20" placeholder="Botón 1"><input name="button2" maxlength="20" placeholder="Botón 2 (opcional)"><input name="button3" maxlength="20" placeholder="Botón 3 (opcional)"><button type="submit">Enviar botones</button></form>
@@ -299,6 +327,8 @@ export class AgentConversationPage implements OnDestroy {
   protected readonly loading = signal(true);
   protected readonly draft = signal('');
   protected readonly advanced = signal<AdvancedConversationData | null>(null);
+  protected readonly selectedTemplateId = signal('');
+  protected readonly selectedTemplate = computed(() => this.advanced()?.templates.find((template) => template.id === this.selectedTemplateId()) || null);
   protected readonly showDeleted = signal(false);
   protected readonly recording = signal(false);
   protected readonly recordingSeconds = signal(0);
@@ -768,6 +798,14 @@ export class AgentConversationPage implements OnDestroy {
     else if (this.conversationExpanded()) this.toggleConversationExpanded();
   }
   protected templateUrl(model: AgentConversationDetail): string { return `${this.routeBase()}/${model.conversation.id}/messages/template`; }
+  protected selectTemplate(event: Event): void {
+    const select = event.target as HTMLSelectElement;
+    const form = select.form;
+    this.selectedTemplateId.set(select.value);
+    form?.querySelectorAll<HTMLInputElement>('input[name^="variable"], input[name="headerVariable"], input[name="buttonVariable"]').forEach((input) => { input.value = ''; });
+  }
+  protected templateShape(template: AdvancedConversationData['templates'][number]): TemplateVariableShape { return getTemplateVariableShape(template.components); }
+  protected templateBodyIndexes(template: AdvancedConversationData['templates'][number]): number[] { return Array.from({ length: Math.min(this.templateShape(template).body, 3) }, (_value, index) => index + 1); }
   protected interactiveUrl(model: AgentConversationDetail): string { return `${this.routeBase()}/${model.conversation.id}/messages/interactive`; }
   protected interactiveListUrl(model: AgentConversationDetail): string { return `${this.routeBase()}/${model.conversation.id}/messages/interactive-list`; }
   protected assignUrl(model: AgentConversationDetail): string { return `/admin/conversations/${model.conversation.id}/assign`; }
