@@ -910,10 +910,10 @@ export class AgentConversationPage implements OnDestroy {
     await this.submitAfterConfirmation(event,'Eliminar conversación','Se eliminará la conversación y todos sus mensajes. Esta acción no se puede deshacer.');
   }
   protected async confirmResetKeywordRules(event: Event): Promise<void> {
-    await this.submitAfterConfirmation(event, 'Reiniciar prueba de reglas', 'El siguiente mensaje entrante de este chat volverá a ser elegible para las reglas activas por palabra o frase del número actual. Si coincide, se enviará su respuesta y Flow. Se borrará también cualquier avance temporal de flujo guiado. Se conservan los mensajes y leads, y no se modifica la bienvenida.');
+    await this.submitAfterConfirmation(event, 'Reiniciar prueba de reglas', 'El siguiente mensaje entrante de este chat volverá a ser elegible para las reglas activas por palabra o frase del número actual. Si coincide, se enviará su respuesta y Flow. Se borrará también cualquier avance temporal de flujo guiado. Se conservan los mensajes y leads, y no se modifica la bienvenida.', { confirmText: 'Reiniciar prueba', danger: false });
   }
 
-  private async submitAfterConfirmation(event:Event,title:string,message:string):Promise<void>{event.preventDefault();if(!await this.confirmDialog.confirm({title,message,danger:true}))return;const form=event.currentTarget as HTMLFormElement|null;if(form)HTMLFormElement.prototype.submit.call(form);}
+  private async submitAfterConfirmation(event:Event,title:string,message:string,options:{confirmText?:string;danger?:boolean}={ }):Promise<void>{event.preventDefault();const form=event.currentTarget as HTMLFormElement|null;if(!form||!await this.confirmDialog.confirm({title,message,...options}))return;HTMLFormElement.prototype.submit.call(form);}
 
   private async load(showLoading = true): Promise<void> {
     if (showLoading) this.loading.set(true);
