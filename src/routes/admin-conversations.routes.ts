@@ -3,6 +3,7 @@ import { Router } from "express";
 import { AdminConversationsController } from "../controllers/admin-conversations.controller";
 import { AiConversationController } from "../controllers/ai-conversation.controller";
 import { GuidedFlowConversationController } from "../controllers/guided-flow-conversation.controller";
+import { ConversationAutomationController } from "../controllers/conversation-automation.controller";
 import { LeadConversationController } from "../controllers/lead-conversation.controller";
 import { AiSuggestionController } from "../controllers/ai-suggestion.controller";
 import { mediaUploadSingle } from "../middlewares/upload.middleware";
@@ -69,10 +70,7 @@ router.post(
     "/:id/guided-flow/end",
     GuidedFlowConversationController.finish("/admin/conversations")
 );
-router.post(
-    "/:id/guided-flow/reset",
-    GuidedFlowConversationController.reset("/admin/conversations")
-);
+router.post("/:id/keyword-rules/reset", ConversationAutomationController.resetKeywordRules);
 router.post("/:id/reopen", AdminConversationsController.reopen);
 router.post("/:id/messages/:messageId/delete", AdminConversationsController.deleteMessage);
 router.post("/:id/messages/:messageId/restore", AdminConversationsController.restoreMessage);

@@ -872,31 +872,6 @@ export class GuidedFlowService {
         return true;
     }
 
-    /** Borra únicamente el estado de ejecución para permitir una nueva regla en el chat. */
-    static async resetForConversation(
-        workspaceId: string,
-        conversationId: string
-    ): Promise<boolean> {
-        const run = await prisma.guidedFlowRun.findFirst({
-            where: { workspaceId, conversationId },
-            include: { flow: { select: { name: true } } }
-        });
-
-        if (!run) return false;
-
-        await prisma.guidedFlowRun.delete({ where: { id: run.id } });
-        await LogService.create({
-            workspaceId,
-            level: LogLevel.INFO,
-            module: LogModule.MESSAGE,
-            action: "GUIDED_FLOW_RESET",
-            message: `Se reinició el estado del flujo guiado «${run.flow.name}» para esta conversación.`,
-            payload: { conversationId, flowId: run.flowId }
-        }).catch(() => undefined);
-
-        return true;
-    }
-
     private static async queueStep(
         conversationId: string,
         stepId: string
