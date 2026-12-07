@@ -46,6 +46,24 @@ export class WhatsAppCloudOperationsController {
         }
     }
 
+    static async assistFlowJson(req: Request, res: Response) {
+        try {
+            const flowJson = req.body?.flowJson;
+            if (!flowJson || typeof flowJson !== "object" || Array.isArray(flowJson) || Buffer.byteLength(JSON.stringify(flowJson), "utf8") > 40_000) {
+                return res.status(400).json({ error: "El JSON para la ayuda de IA debe ser un objeto de hasta 40 KB." });
+            }
+            const proposal = await WhatsAppFlowAssistantService.reviseJson({
+                workspaceId: req.user!.workspaceId,
+                instruction: typeof req.body?.instruction === "string" ? req.body.instruction : "",
+                flowJson
+            });
+            return res.json(proposal);
+        } catch (error) {
+            if (error instanceof WhatsAppFlowAssistantError) return res.status(400).json({ error: error.message });
+            return res.status(502).json({ error: "No se pudo preparar una propuesta con IA. El JSON original sigue intacto." });
+        }
+    }
+
     static async flows(req: Request, res: Response) {
         try {
             if (req.method === "GET") return res.json(await WhatsAppCloudOperationsService.listFlows(req.user!.workspaceId, activeWhatsAppAccountId(req)));

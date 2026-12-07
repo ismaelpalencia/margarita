@@ -248,6 +248,62 @@ function validateScreens(screens: BuilderScreen[]): string[] {
   return errors;
 }
 
+interface ParsedFlowJson { value: Record<string, unknown> | null; errors: string[] }
+
+function parseFlowJsonText(text: string): ParsedFlowJson {
+  const errors: string[] = [];
+  if (!text.trim()) return { value: null, errors: ['Pega o escribe el JSON completo del Flow.'] };
+  if (new TextEncoder().encode(text).length > 1_000_000) return { value: null, errors: ['El JSON no puede superar 1 MB.'] };
+  let parsed: unknown;
+  try { parsed = JSON.parse(text); }
+  catch (error) {
+    const message = error instanceof Error ? error.message : '';
+    const position = /position\s+(\d+)/i.exec(message)?.[1];
+    if (position) {
+      const beforeError = text.slice(0, Number(position));
+      const line = beforeError.split('\n').length;
+      const column = beforeError.length - beforeError.lastIndexOf('\n');
+      errors.push(`JSON inválido cerca de la línea ${line}, columna ${column}.`);
+    } else errors.push('El texto no es JSON válido. Revisa comas, comillas y llaves.');
+    return { value: null, errors };
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return { value: null, errors: ['El JSON raíz debe ser un objeto.'] };
+  const flow = parsed as Record<string, unknown>;
+  if (typeof flow['version'] !== 'string' || !flow['version'].trim()) errors.push('Falta la versión de Flow JSON.');
+  if (!Array.isArray(flow['screens']) || flow['screens'].length === 0) errors.push('Agrega por lo menos una pantalla en “screens”.');
+  if (containsUnsupportedFlowEndpoint(flow)) errors.push('Este JSON usa intercambio de datos o endpoints, que Margarita todavía no admite.');
+  if (Array.isArray(flow['screens'])) {
+    const ids = new Set<string>();
+    flow['screens'].forEach((rawScreen, index) => {
+      if (!rawScreen || typeof rawScreen !== 'object' || Array.isArray(rawScreen)) { errors.push(`La pantalla ${index + 1} debe ser un objeto.`); return; }
+      const screen = rawScreen as Record<string, unknown>;
+      const id = screen['id'];
+      if (typeof id !== 'string' || !/^[A-Za-z_]+$/.test(id)) errors.push(`El ID de la pantalla ${index + 1} sólo puede contener letras y guion bajo.`);
+      else if (ids.has(id)) errors.push(`El ID de pantalla “${id}” está repetido.`);
+      else ids.add(id);
+      if (!screen['layout'] || typeof screen['layout'] !== 'object' || Array.isArray(screen['layout'])) errors.push(`La pantalla ${index + 1} necesita un objeto “layout”.`);
+    });
+  }
+  return { value: errors.length ? null : flow, errors };
+}
+
+function containsUnsupportedFlowEndpoint(value: unknown): boolean {
+  if (Array.isArray(value)) return value.some(containsUnsupportedFlowEndpoint);
+  if (!value || typeof value !== 'object') return false;
+  const record = value as Record<string, unknown>;
+  if (record['name'] === 'data_exchange' || 'endpoint_uri' in record || 'data_channel_uri' in record) return true;
+  return Object.values(record).some(containsUnsupportedFlowEndpoint);
+}
+
+function stableJson(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(stableJson).join(',')}]`;
+  if (value && typeof value === 'object') {
+    const object = value as Record<string, unknown>;
+    return `{${Object.keys(object).sort().map((key) => `${JSON.stringify(key)}:${stableJson(object[key])}`).join(',')}}`;
+  }
+  return JSON.stringify(value);
+}
+
 @Component({
   selector: 'app-whatsapp-flow-builder',
   standalone: true,
@@ -255,18 +311,22 @@ function validateScreens(screens: BuilderScreen[]): string[] {
     <section class="builder" aria-labelledby="flow-builder-title">
       <header class="builder-head">
         <div><span class="builder-eyebrow">{{ editingFlowId() ? 'EDITAR BORRADOR' : 'CREADOR DE WHATSAPP FLOWS' }}</span><h3 id="flow-builder-title">{{ editingFlowId() ? 'Edita el Flow' : 'Crea un Flow para WhatsApp' }}</h3><p>Combina contenido y campos en cada pantalla. No necesitas conocer el formato de Meta.</p></div>
-        <div class="builder-head-actions"><button type="button" class="builder-json-button" (click)="openJsonPreview()">Ver JSON</button><button type="button" class="builder-reset" (click)="editingFlowId() ? cancelEdit() : resetBuilder()">{{ editingFlowId() ? 'Cancelar edición' : 'Nuevo Flow' }}</button></div>
+        <div class="builder-head-actions"><button type="button" class="builder-json-button" (click)="onJsonAction()">{{ editorMode() === 'visual' ? 'Ver JSON' : 'Copiar JSON' }}</button><button type="button" class="builder-reset" (click)="editingFlowId() ? cancelEdit() : resetBuilder()">{{ editingFlowId() ? 'Cancelar edición' : 'Nuevo Flow' }}</button></div>
       </header>
       <ol class="builder-steps" aria-label="Pasos para crear el Flow"><li><b>1</b> Diseña</li><li><b>2</b> Revisa</li><li><b>3</b> Crea borrador</li></ol>
+      <div class="builder-mode-switch" role="group" aria-label="Modo de edición"><button type="button" [class.active]="editorMode() === 'visual'" [attr.aria-pressed]="editorMode() === 'visual'" (click)="setEditorMode('visual')">Diseño visual</button><button type="button" [class.active]="editorMode() === 'json'" [attr.aria-pressed]="editorMode() === 'json'" (click)="setEditorMode('json')">Editar JSON</button></div>
+      @if (editorMode() === 'visual') {
       <details class="ai-assistant">
         <summary><span><strong>Ayúdame a diseñarlo con IA</strong><small>Describe el objetivo y recibe una propuesta editable</small></span><span class="ai-spark" aria-hidden="true">✦</span></summary>
         <div class="ai-assistant-body"><p>La IA propone pantallas y preguntas. Tú revisas todo y puedes agregar encabezados o instrucciones antes de crear el borrador. No incluyas datos reales de clientes.</p><label>¿Qué quieres que complete el cliente?<textarea rows="3" maxlength="3000" [disabled]="aiGenerating()" [value]="assistantPrompt()" (input)="setAssistantPrompt($event)" placeholder="Ejemplo: quiero recibir solicitudes de citas, con nombre, teléfono, servicio y horario preferido."></textarea></label><div class="ai-assistant-actions"><small>Usa el proveedor de IA configurado y puede consumir créditos.</small><button type="button" [disabled]="aiGenerating()" (click)="generateWithAi()">{{ aiGenerating() ? 'Preparando propuesta…' : 'Generar propuesta' }}</button></div>@if (aiError()) { <p class="save-error" role="alert">{{ aiError() }}</p> }@if (aiNotice()) { <p class="save-notice" role="status">{{ aiNotice() }}</p> }</div>
       </details>
-      <fieldset class="builder-inputs" [disabled]="aiGenerating()">
+      }
+      <fieldset class="builder-inputs" [disabled]="aiGenerating() || jsonAiGenerating()">
       <div class="builder-meta">
         <label>Nombre del Flow<input maxlength="60" [value]="name()" (input)="setName($event)" placeholder="Solicitud de información" autocomplete="off"></label>
         <label>Categoría<select [value]="category()" (change)="setCategory($event)"><option value="SIGN_UP">Registro</option><option value="SIGN_IN">Inicio de sesión</option><option value="APPOINTMENT_BOOKING">Reservar cita</option><option value="LEAD_GENERATION">Captar prospectos</option><option value="CONTACT_US">Contacto</option><option value="CUSTOMER_SUPPORT">Atención al cliente</option><option value="SURVEY">Encuesta</option><option value="OTHER">Otro</option></select></label>
       </div>
+      @if (editorMode() === 'visual') {
       <div class="builder-workspace">
           <nav class="screen-nav" aria-label="Pantallas del formulario">
             <div class="screen-nav-head"><strong>Pantallas</strong><span>{{ screens().length }}/5</span></div>
@@ -318,12 +378,21 @@ function validateScreens(screens: BuilderScreen[]): string[] {
             }
           </aside>
       </div>
+      } @else {
+        <section class="flow-json-workspace" aria-labelledby="flow-json-editor-title">
+          <header><div><span class="builder-eyebrow">MODO AVANZADO</span><h4 id="flow-json-editor-title">Edita el JSON del Flow</h4><p>Se conserva el documento completo, incluso propiedades que el editor visual no conoce. Al guardar se crea o actualiza un borrador; no se publica.</p></div><button type="button" class="builder-reset" (click)="openJsonFilePicker()">Importar archivo</button><input #jsonFileInput type="file" accept="application/json,.json" hidden (change)="readJsonFile($event)"></header>
+          <label for="flow-json-source">JSON completo</label>
+          <textarea id="flow-json-source" class="flow-json-editor" spellcheck="false" autocapitalize="off" autocomplete="off" [value]="rawFlowJsonText()" (input)="setRawFlowJson($event)" aria-describedby="flow-json-help"></textarea>
+          <div class="flow-json-toolbar"><small id="flow-json-help">Pega JSON compatible con WhatsApp Flows. La validación local revisa estructura básica; Meta valida el esquema completo al guardar.</small><button type="button" class="builder-reset" (click)="formatRawJson()" [disabled]="!parsedRawFlowJson().value">Dar formato</button></div>
+          <section class="json-ai-assistant" aria-labelledby="flow-json-ai-title"><div><strong id="flow-json-ai-title">Pide a la IA una revisión o un cambio</strong><p>La IA conoce las reglas de Margarita y propondrá el JSON completo. Nada se aplica hasta que lo revises y aceptes.</p></div><label for="flow-json-ai-instruction">¿Qué quieres cambiar o entender?<textarea id="flow-json-ai-instruction" rows="2" maxlength="3000" [value]="jsonAiInstruction()" (input)="setJsonAiInstruction($event)" placeholder="Ejemplo: agrega una pantalla final de confirmación y conserva los datos capturados."></textarea></label><div class="json-ai-actions"><small>Usa el proveedor configurado y puede consumir créditos.</small><button type="button" [disabled]="jsonAiGenerating() || !parsedRawFlowJson().value" (click)="requestJsonAiHelp()">{{ jsonAiGenerating() ? 'Revisando JSON…' : 'Proponer cambio con IA' }}</button></div>@if (jsonAiError()) { <p class="save-error" role="alert">{{ jsonAiError() }}</p> }@if (jsonAiSuggestion(); as suggestion) { <article class="json-ai-proposal"><strong>Propuesta de IA</strong><p>{{ suggestion.summary }}</p><details><summary>Revisar JSON propuesto</summary><pre>{{ suggestion.text }}</pre></details><div><button type="button" class="json-ai-apply" (click)="applyJsonAiSuggestion()">Aplicar propuesta</button><button type="button" class="builder-reset" (click)="discardJsonAiSuggestion()">Descartar</button></div></article> }</section>
+        </section>
+      }
       </fieldset>
       @if (validationErrors().length) { <section class="validation-box" aria-live="polite"><strong>Revisa estos puntos antes de guardar</strong><ul>@for (issue of validationErrors(); track issue) { <li>{{ issue }}</li> }</ul></section> }
       @if (saveError()) { <p class="save-error" role="alert">{{ saveError() }}</p> }
       @if (saveNotice()) { <p class="save-notice" role="status">{{ saveNotice() }}</p> }
-      @if (unsupportedDraft()) { <p class="save-error" role="alert">Este borrador contiene componentes que el editor visual no puede representar. No se guardará ningún cambio para proteger el diseño original. Modifícalo en WhatsApp Manager.</p> }
-      <footer class="builder-actions"><p>{{ editingFlowId() ? 'Los cambios se guardan en el borrador de Meta. La publicación sigue siendo un paso separado.' : 'Esto crea un borrador en Meta. La publicación y sus requisitos se revisan después.' }}</p><button type="button" [disabled]="saving() || validationErrors().length > 0 || unsupportedDraft()" (click)="createDraft()">{{ saving() ? 'Guardando…' : editingFlowId() ? 'Guardar cambios' : 'Crear borrador en Meta' }}</button></footer>
+      @if (unsupportedDraft()) { <p class="save-notice" role="status">Este borrador usa componentes avanzados. Está abierto en modo JSON para conservarlo completo.</p> }
+      <footer class="builder-actions"><p>{{ editorMode() === 'json' ? 'El JSON se conserva al guardar. Meta revisa el esquema completo; la publicación sigue siendo un paso separado.' : editingFlowId() ? 'Los cambios se guardan en el borrador de Meta. La publicación sigue siendo un paso separado.' : 'Esto crea un borrador en Meta. La publicación y sus requisitos se revisan después.' }}</p><button type="button" [disabled]="saving() || validationErrors().length > 0" (click)="createDraft()">{{ saving() ? 'Guardando…' : editingFlowId() ? 'Guardar cambios' : 'Crear borrador en Meta' }}</button></footer>
       <dialog #jsonDialog class="json-dialog" aria-labelledby="flow-json-title" (click)="onJsonDialogClick($event)" (close)="jsonCopied.set(false)">
         <header><div><span class="builder-eyebrow">VISTA PREVIA</span><h3 id="flow-json-title">JSON actual del Flow</h3><p>Se actualiza mientras editas. Abrir esta vista no guarda ni publica cambios.</p></div><button type="button" class="builder-reset" (click)="closeJsonPreview()" aria-label="Cerrar vista JSON">Cerrar</button></header>
         @if (jsonCopyError()) { <p class="save-error" role="alert">{{ jsonCopyError() }}</p> }
@@ -342,15 +411,28 @@ function validateScreens(screens: BuilderScreen[]): string[] {
     @media(prefers-reduced-motion:reduce){.builder *{scroll-behavior:auto!important;transition:none!important}}
     `, `
     .preview-disclaimer{margin:0;color:#718078;font-size:var(--fs10);line-height:1.45}.phone-content{display:grid;gap:9px;padding:13px}.preview-field>label:first-child{display:block;color:#56685e;font-size:var(--fs10);line-height:1.35}.preview-field>label:first-child b{color:#a14d38}.preview-control,.preview-choice{min-height:34px;padding:8px;border:1px solid #d7e0d9;border-radius:6px;color:#52675c;background:#fff;font:inherit;font-size:var(--fs10)}.preview-control{width:100%;resize:vertical}.builder .preview-choice{display:flex;align-items:center;gap:7px;cursor:pointer}.preview-choice input{accent-color:#287452}.preview-text-heading{color:#315943;font-size:var(--fs12)}.preview-text-body{margin:0;color:#596b60;font-size:var(--fs10);line-height:1.45}.preview-text-caption{color:#7a877f;font-size:var(--fs9)}.preview-submit{width:100%;margin-top:2px;padding:9px;border:0;border-radius:7px;text-align:center;color:#fff;background:#217653;font-size:var(--fs10);font-weight:700}.preview-controls{display:flex;align-items:center;justify-content:space-between;gap:8px}.preview-controls small{color:#738078;font-size:var(--fs10)}.preview-controls>div{display:flex;gap:6px}.preview-controls button{padding:6px 8px;border:1px solid #d6e5d9;border-radius:6px;color:#286448;background:#f1f8f2;font-size:var(--fs10);font-weight:650}.preview-error,.preview-complete{margin:0;padding:8px;border-radius:7px;color:#854a37;background:#fff0e9;font-size:var(--fs10);line-height:1.4}.preview-complete{color:#276448;background:#edf7ef}
+    `, `
+    .builder-mode-switch{display:flex;gap:4px;width:max-content;max-width:100%;padding:4px;border:1px solid #dfe8e2;border-radius:10px;background:#f3f7f4}.builder-mode-switch button{min-height:36px;padding:0 13px;border:0;border-radius:7px;color:#627368;background:transparent;font-size:var(--fs11);font-weight:650}.builder-mode-switch button.active{color:#fff;background:#23634b;box-shadow:0 2px 5px #163c2926}.flow-json-workspace{display:grid;gap:12px;min-width:0;padding:15px;border:1px solid #dfe8e2;border-radius:10px;background:#fafcfb}.flow-json-workspace>header{display:flex;align-items:center;justify-content:space-between;gap:12px}.flow-json-workspace>header h4{margin:3px 0;color:#315340;font-size:var(--fs15)}.flow-json-workspace>header p,.flow-json-toolbar small{margin:3px 0 0;color:#718078;font-size:var(--fs11);line-height:1.5}.flow-json-workspace>label{color:#52675b;font-size:var(--fs11);font-weight:700}.builder .flow-json-editor{min-height:340px;max-height:65vh;resize:vertical;tab-size:2;white-space:pre;overflow:auto;color:#e5eee8;background:#18251f;border-color:#304139;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:var(--fs12);line-height:1.55}.flow-json-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px}.flow-json-toolbar small{margin:0}.json-ai-assistant{display:grid;gap:10px;padding:13px;border:1px solid #dbe8de;border-radius:9px;background:#f3f8f4}.json-ai-assistant>div strong,.json-ai-proposal>strong{color:#285641;font-size:var(--fs13)}.json-ai-assistant>div p,.json-ai-actions small,.json-ai-proposal>p{margin:4px 0 0;color:#718078;font-size:var(--fs11);line-height:1.5}.json-ai-assistant textarea{resize:vertical}.json-ai-actions{display:flex;align-items:center;justify-content:space-between;gap:12px}.json-ai-actions button,.json-ai-apply{min-height:36px;padding:0 12px;border:0;border-radius:7px;color:#fff;background:#19634d;font:inherit;font-size:var(--fs11);font-weight:700}.json-ai-proposal{display:grid;gap:9px;padding:12px;border:1px solid #d3e4d7;border-radius:8px;background:#fff}.json-ai-proposal details{min-width:0}.json-ai-proposal summary{color:#365e4b;font-size:var(--fs11);font-weight:650;cursor:pointer}.json-ai-proposal pre{max-height:280px;overflow:auto;padding:10px;border-radius:7px;color:#e5eee8;background:#18251f;font:var(--fs10)/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;white-space:pre-wrap;overflow-wrap:anywhere}.json-ai-proposal>div{display:flex;flex-wrap:wrap;gap:8px}
+    html.dark .flow-json-workspace,html[data-theme="dark"] .flow-json-workspace{border-color:#304139;background:#111c17}html.dark .flow-json-workspace>header h4,html[data-theme="dark"] .flow-json-workspace>header h4{color:#d2e5d6}html.dark .flow-json-workspace>header p,html.dark .flow-json-toolbar small,html.dark .json-ai-assistant>div p,html.dark .json-ai-actions small,html[data-theme="dark"] .flow-json-workspace>header p,html[data-theme="dark"] .flow-json-toolbar small,html[data-theme="dark"] .json-ai-assistant>div p,html[data-theme="dark"] .json-ai-actions small{color:#a7b7ab}html.dark .json-ai-assistant,html[data-theme="dark"] .json-ai-assistant{border-color:#304139;background:#17241c}html.dark .json-ai-assistant>div strong,html.dark .json-ai-proposal>strong,html[data-theme="dark"] .json-ai-assistant>div strong,html[data-theme="dark"] .json-ai-proposal>strong{color:#c5ebcf}html.dark .json-ai-proposal,html[data-theme="dark"] .json-ai-proposal{border-color:#304139;background:#17241c}html.dark .json-ai-proposal summary,html[data-theme="dark"] .json-ai-proposal summary{color:#c5ebcf}html.dark .builder-mode-switch,html[data-theme="dark"] .builder-mode-switch{border-color:#304139;background:#17241c}html.dark .builder-mode-switch button,html[data-theme="dark"] .builder-mode-switch button{color:#bdcbbf}
+    @media(max-width:620px){.builder-mode-switch{width:100%}.builder-mode-switch button{flex:1;padding:0 8px}.flow-json-workspace>header{align-items:flex-start;flex-direction:column}.flow-json-workspace>header button{width:100%}.flow-json-toolbar,.json-ai-actions{align-items:stretch;flex-direction:column}.flow-json-toolbar button,.json-ai-actions button{width:100%}}
+    @media(prefers-reduced-motion:reduce){.builder-mode-switch button{transition:none}}
     `],
 })
 export class WhatsAppFlowBuilderComponent {
   @ViewChild('jsonDialog') private jsonDialog?: ElementRef<HTMLDialogElement>;
+  @ViewChild('jsonFileInput') private jsonFileInput?: ElementRef<HTMLInputElement>;
   readonly saved = output<'created' | 'updated'>();
   readonly draft = input<EditableWhatsAppFlow | null>(null);
   readonly accountId = input<string | null>(null);
   readonly cancelEditing = output<void>();
   protected readonly editingFlowId = signal('');
+  protected readonly editorMode = signal<'visual' | 'json'>('visual');
+  protected readonly rawFlowJsonText = signal(JSON.stringify(toFlowJson(sampleScreens()), null, 2));
+  protected readonly parsedRawFlowJson = computed(() => parseFlowJsonText(this.rawFlowJsonText()));
+  protected readonly jsonAiInstruction = signal('');
+  protected readonly jsonAiGenerating = signal(false);
+  protected readonly jsonAiError = signal('');
+  protected readonly jsonAiSuggestion = signal<{ summary: string; text: string } | null>(null);
   protected readonly unsupportedDraft = signal(false);
   protected readonly name = signal('Solicitud de información');
   protected readonly category = signal('LEAD_GENERATION');
@@ -368,7 +450,7 @@ export class WhatsAppFlowBuilderComponent {
   protected readonly saveError = signal('');
   protected readonly saveNotice = signal('');
   protected readonly jsonCopied = signal(false);
-  protected readonly flowJsonPreview = computed(() => JSON.stringify(toFlowJson(this.screens()), null, 2));
+  protected readonly flowJsonPreview = computed(() => this.editorMode() === 'json' ? this.rawFlowJsonText() : JSON.stringify(toFlowJson(this.screens()), null, 2));
   protected readonly jsonCopyError = signal('');
   protected readonly activeScreen = computed(() => this.screens()[this.activeScreenIndex()] ?? null);
   protected readonly previewScreen = computed(() => this.screens()[this.previewScreenIndex()] ?? this.screens()[0] ?? null);
@@ -376,7 +458,8 @@ export class WhatsAppFlowBuilderComponent {
     const errors: string[] = [];
     if (!this.name().trim()) errors.push('Escribe el nombre del Flow.');
     if (this.name().trim().length > 60) errors.push('El nombre no puede pasar de 60 caracteres.');
-    errors.push(...validateScreens(this.screens()));
+    if (this.editorMode() === 'json') errors.push(...this.parsedRawFlowJson().errors);
+    else errors.push(...validateScreens(this.screens()));
     return errors;
   });
   protected readonly fieldTypes = Object.entries(FIELD_TYPE_LABELS).map(([value, label]) => ({ value, label }));
@@ -393,14 +476,19 @@ export class WhatsAppFlowBuilderComponent {
       this.loadedDraftId = draft.id;
       this.unsupportedDraft.set(false);
       const parsed = parseEditableFlow(draft);
-      if (!parsed) {
-        this.editingFlowId.set(draft.id);
-        this.unsupportedDraft.set(true);
-        this.saveError.set('Este borrador usa componentes que Margarita no puede editar visualmente. Ábrelo en WhatsApp Manager para modificarlo.');
-        return;
-      }
       this.editingFlowId.set(draft.id);
       this.name.set(draft.name);
+      this.rawFlowJsonText.set(JSON.stringify(draft.flowJson, null, 2));
+      this.jsonAiSuggestion.set(null);
+      this.jsonAiError.set('');
+      if (!parsed || stableJson(toFlowJson(parsed.screens)) !== stableJson(draft.flowJson)) {
+        this.editorMode.set('json');
+        this.unsupportedDraft.set(true);
+        this.saveError.set('');
+        this.saveNotice.set('Este borrador contiene componentes o propiedades avanzadas. Se conserva completo en modo JSON para que puedas revisarlo y guardarlo sin perder contenido.');
+        return;
+      }
+      this.editorMode.set('visual');
       this.category.set(parsed.category);
       this.screens.set(parsed.screens);
       this.activeScreenIndex.set(0);
@@ -415,6 +503,79 @@ export class WhatsAppFlowBuilderComponent {
 
   protected setName(event: Event): void { this.name.set((event.target as HTMLInputElement).value); }
   protected openJsonPreview(): void { this.jsonCopied.set(false); this.jsonCopyError.set(''); this.jsonDialog?.nativeElement.showModal(); }
+  protected onJsonAction(): void { if (this.editorMode() === 'visual') this.openJsonPreview(); else void this.copyJson(); }
+  protected setEditorMode(mode: 'visual' | 'json'): void {
+    this.saveError.set('');
+    if (mode === this.editorMode()) return;
+    if (mode === 'json') {
+      this.rawFlowJsonText.set(JSON.stringify(toFlowJson(this.screens()), null, 2));
+      this.unsupportedDraft.set(false);
+      this.editorMode.set('json');
+      return;
+    }
+    const parsedJson = this.parsedRawFlowJson();
+    if (!parsedJson.value) { this.saveError.set(parsedJson.errors[0] || 'Corrige el JSON antes de abrir el diseño visual.'); return; }
+    const editable = parseEditableFlow({ id: this.editingFlowId(), name: this.name(), categories: [this.category()], flowJson: parsedJson.value });
+    if (!editable || stableJson(toFlowJson(editable.screens)) !== stableJson(parsedJson.value)) {
+      this.saveError.set('Este Flow usa propiedades o componentes que el diseño visual no puede conservar. Sigue editándolo en modo JSON.');
+      return;
+    }
+    this.category.set(editable.category);
+    this.screens.set(editable.screens);
+    this.activeScreenIndex.set(0);
+    this.restartPreview();
+    this.unsupportedDraft.set(false);
+    this.editorMode.set('visual');
+  }
+  protected setRawFlowJson(event: Event): void {
+    this.rawFlowJsonText.set((event.target as HTMLTextAreaElement).value);
+    this.jsonAiSuggestion.set(null); this.jsonAiError.set(''); this.saveError.set('');
+  }
+  protected openJsonFilePicker(): void { this.jsonFileInput?.nativeElement.click(); }
+  protected async readJsonFile(event: Event): Promise<void> {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    if (!file) return;
+    try {
+      if (file.size > 1_000_000) throw new Error('El archivo JSON no puede superar 1 MB.');
+      const text = await file.text();
+      this.rawFlowJsonText.set(text); this.jsonAiSuggestion.set(null); this.jsonAiError.set(''); this.saveError.set('');
+    } catch (reason) { this.saveError.set(reason instanceof Error ? reason.message : 'No se pudo leer el archivo JSON.'); }
+    finally { input.value = ''; }
+  }
+  protected formatRawJson(): void {
+    const parsed = this.parsedRawFlowJson().value;
+    if (parsed) { this.rawFlowJsonText.set(JSON.stringify(parsed, null, 2)); this.saveError.set(''); }
+  }
+  protected setJsonAiInstruction(event: Event): void { this.jsonAiInstruction.set((event.target as HTMLTextAreaElement).value); this.jsonAiError.set(''); this.jsonAiSuggestion.set(null); }
+  protected async requestJsonAiHelp(): Promise<void> {
+    const parsed = this.parsedRawFlowJson();
+    if (!parsed.value) { this.jsonAiError.set(parsed.errors[0] || 'Corrige el JSON antes de pedir una propuesta.'); return; }
+    const instruction = this.jsonAiInstruction().trim();
+    if (instruction.length < 5) { this.jsonAiError.set('Describe el cambio o la duda con al menos 5 caracteres.'); return; }
+    this.jsonAiGenerating.set(true); this.jsonAiError.set(''); this.jsonAiSuggestion.set(null);
+    try {
+      const response = await fetch(this.accountScopedUrl('/admin/whatsapp/flows/assist-json'), {
+        method: 'POST', credentials: 'same-origin',
+        headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+        body: JSON.stringify({ instruction, flowJson: parsed.value }),
+      });
+      const result = await response.json() as { summary?: string; flowJson?: Record<string, unknown>; error?: string };
+      if (!response.ok) throw new Error(result.error || 'No se pudo preparar la propuesta.');
+      if (!result.flowJson || typeof result.flowJson !== 'object' || Array.isArray(result.flowJson)) throw new Error('La IA no devolvió un Flow JSON válido.');
+      const candidate = JSON.stringify(result.flowJson, null, 2);
+      const candidateValidation = parseFlowJsonText(candidate);
+      if (!candidateValidation.value) throw new Error(candidateValidation.errors[0] || 'La propuesta no pasó la validación local.');
+      this.jsonAiSuggestion.set({ summary: result.summary || 'Revisa los cambios propuestos antes de aplicarlos.', text: candidate });
+    } catch (reason) { this.jsonAiError.set(reason instanceof Error ? reason.message : 'No se pudo preparar la propuesta.'); }
+    finally { this.jsonAiGenerating.set(false); }
+  }
+  protected applyJsonAiSuggestion(): void {
+    const suggestion = this.jsonAiSuggestion();
+    if (!suggestion) return;
+    this.rawFlowJsonText.set(suggestion.text); this.jsonAiSuggestion.set(null); this.jsonAiError.set(''); this.saveError.set('');
+  }
+  protected discardJsonAiSuggestion(): void { this.jsonAiSuggestion.set(null); }
   protected closeJsonPreview(): void { this.jsonDialog?.nativeElement.close(); }
   protected onJsonDialogClick(event: MouseEvent): void { if (event.target === this.jsonDialog?.nativeElement) this.closeJsonPreview(); }
   protected async copyJson(): Promise<void> {
@@ -575,6 +736,8 @@ export class WhatsAppFlowBuilderComponent {
   protected resetBuilder(): void {
     this.editingFlowId.set(''); this.unsupportedDraft.set(false); this.loadedDraftId = '';
     this.name.set('Solicitud de información'); this.category.set('LEAD_GENERATION'); this.screens.set(sampleScreens());
+    this.editorMode.set('visual'); this.rawFlowJsonText.set(JSON.stringify(toFlowJson(sampleScreens()), null, 2));
+    this.jsonAiInstruction.set(''); this.jsonAiGenerating.set(false); this.jsonAiError.set(''); this.jsonAiSuggestion.set(null);
     this.activeScreenIndex.set(0); this.assistantPrompt.set(''); this.aiError.set(''); this.aiNotice.set('');
     this.restartPreview();
     this.saveError.set(''); this.saveNotice.set(''); this.nextFieldId = 4; this.nextTextId = 3; this.nextScreenId = 2;
@@ -615,9 +778,9 @@ export class WhatsAppFlowBuilderComponent {
   }
   protected async createDraft(): Promise<void> {
     this.saveError.set(''); this.saveNotice.set('');
-    if (this.unsupportedDraft()) { this.saveError.set('Este borrador no es compatible con el editor visual y no se puede guardar aquí.'); return; }
     if (this.validationErrors().length) { this.saveError.set(this.validationErrors()[0]); return; }
-    const flowJson = toFlowJson(this.screens());
+    const flowJson = this.editorMode() === 'json' ? this.parsedRawFlowJson().value : toFlowJson(this.screens());
+    if (!flowJson) { this.saveError.set('Corrige el JSON antes de guardar.'); return; }
     const editing = Boolean(this.editingFlowId());
     this.saving.set(true);
     try {

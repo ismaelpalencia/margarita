@@ -22,6 +22,7 @@ router.get("/analytics", WhatsAppCloudOperationsController.accountAnalytics);
 router.get("/flows/published", WhatsAppCloudOperationsController.publishedFlows);
 router.get("/flows", WhatsAppCloudOperationsController.flows);
 router.post("/flows/assist", WhatsAppCloudOperationsController.assistFlow);
+router.post("/flows/assist-json", WhatsAppCloudOperationsController.assistFlowJson);
 router.post("/flows", WhatsAppCloudOperationsController.flows);
 router.get("/flows/:flowId/editor", WhatsAppCloudOperationsController.editFlow);
 router.post("/flows/:flowId/edit", WhatsAppCloudOperationsController.updateFlow);
