@@ -55,7 +55,6 @@ export class CallFeatureService {
   connectCalls(_conversationId?: string): Promise<boolean> { return this.connectPresence(); }
 
   async toggleReception(): Promise<void> {
-    if (!this.receptionAvailable()) return;
     if (this.receptionSaving()) return;
     if (this.connectionStatus() !== 'connected') {
       await this.connectPresence();

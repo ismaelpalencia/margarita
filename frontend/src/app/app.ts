@@ -191,17 +191,24 @@ export class App {
   }
 
   protected callPresenceLabel(): string {
-    if (!this.callFeature.receptionAvailable()) return 'Llamadas sin configurar';
     if (this.callFeature.receptionSaving()) return 'Actualizando recepción';
     if (this.callFeature.connectionStatus() === 'connecting') return 'Conectando llamadas';
+    if (!this.callFeature.receptionAvailable()) {
+      if (this.callFeature.connectionStatus() !== 'error') return 'Conectar llamadas';
+      const reason = this.callFeature.unavailableReason();
+      if (/no están configuradas|desactivadas/i.test(reason)) return 'Llamadas sin configurar';
+      return 'Error de conexión';
+    }
     if (this.callFeature.connectionStatus() !== 'connected') return 'Sin conexión';
     if (this.callFeature.receptionAccepting()) return 'Recepción activa';
     return this.callFeature.receptionReason() || 'Recepción pausada';
   }
 
   protected callPresenceAction(): string {
-    if (!this.callFeature.receptionAvailable()) return 'Las llamadas no están configuradas';
-    if (this.callFeature.connectionStatus() !== 'connected') return 'Reconectar llamadas';
+    if (this.callFeature.connectionStatus() !== 'connected') {
+      return this.callFeature.connectionStatus() === 'error' ? 'Reintentar conexión de llamadas' : 'Conectar llamadas';
+    }
+    if (!this.callFeature.receptionAvailable()) return 'Reintentar conexión de llamadas';
     return this.callFeature.receptionEnabled() ? 'Pausar recepción de llamadas' : 'Activar recepción de llamadas';
   }
 
