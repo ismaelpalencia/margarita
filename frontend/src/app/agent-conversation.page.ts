@@ -74,7 +74,7 @@ interface AgentConversationDetail {
 interface AdvancedConversationData {
   agents?: Array<{ id: string; name: string; status: string }>;
   templates: Array<{ id: string; name: string; language: string; components: unknown }>;
-  aiSuggestion: { id: string; body: string; confidence: number; intent: string | null; handoff: boolean; reason: string | null } | null;
+  aiSuggestion: { id: string; body: string; confidence: number; intent: string | null; handoff: boolean; reason: string | null; whatsappFlowId?: string | null; whatsappFlowName?: string | null; whatsappFlowCta?: string | null } | null;
   aiSettings: { enabled: boolean; mode: string; confidenceMin: number };
   guidedFlowRun: { status?: string; flowName?: string; pending?: { text: string; options: string[] } | null; [key: string]: unknown } | null;
   existingLead: { id?: string; name?: string; phone?: string; email?: string | null; interest?: string | null; notes?: string | null } | null;
@@ -269,9 +269,9 @@ interface WhatsAppFlowOption { id: string; name: string; }
           @if (model.conversation.status === 'OPEN') { <form [action]="closeUrl(model)" method="post"><button class="close-button" type="submit">Cerrar conversación</button></form> }
           @if (isAdmin && model.conversation.status !== 'OPEN') { <form [action]="reopenUrl(model)" method="post"><button class="close-button reopen-button" type="submit">Reabrir conversación</button></form> }
           @if (advanced(); as tools) {
-            @if (tools.success) { <p class="advanced-notice">{{ tools.success }}</p> }
-            @if (tools.error) { <p class="advanced-error">No se pudo completar la acción ({{ tools.error }}).</p> }
-            @if (tools.aiSuggestion) { <section class="detail-card"><h2>Sugerencia de IA</h2><p>{{ tools.aiSuggestion.body }}</p><form [action]="aiUseUrl(model, tools.aiSuggestion.id)" method="post"><button type="submit">Usar sugerencia</button></form><form [action]="aiDiscardUrl(model, tools.aiSuggestion.id)" method="post"><button type="submit">Descartar</button></form></section> }
+            @if (tools.success) { <p class="advanced-notice">{{ advancedSuccessText(tools.success) }}</p> }
+            @if (tools.error) { <p class="advanced-error">{{ advancedErrorText(tools.error) }}</p> }
+            @if (tools.aiSuggestion) { <section class="detail-card"><h2>Sugerencia de IA</h2><p>{{ tools.aiSuggestion.body }}</p>@if (!tools.aiSuggestion.handoff && tools.aiSuggestion.whatsappFlowId && tools.aiSuggestion.whatsappFlowCta) { <p class="internal-copy">Incluye el Flow «{{ tools.aiSuggestion.whatsappFlowName || 'WhatsApp Flow' }}» con el botón «{{ tools.aiSuggestion.whatsappFlowCta }}».</p><form [action]="aiSendFlowUrl(model, tools.aiSuggestion.id)" method="post" (submit)="confirmAiFlowSend($event)"><button type="submit">Enviar respuesta + Flow</button></form> }<form [action]="aiUseUrl(model, tools.aiSuggestion.id)" method="post"><button type="submit">Usar sugerencia como texto</button></form><form [action]="aiDiscardUrl(model, tools.aiSuggestion.id)" method="post"><button type="submit">Descartar</button></form></section> }
             <section class="detail-card"><h2>{{ tools.existingLead ? 'Lead vinculado' : 'Crear lead' }}</h2>
               @if (tools.existingLead) { <p>Este contacto ya está registrado como lead. Puedes actualizar sus datos.</p> }
               <form [action]="leadUrl(model)" method="post" class="advanced-form">
@@ -815,6 +815,10 @@ export class AgentConversationPage implements OnDestroy {
   protected aiPauseUrl(model: AgentConversationDetail): string { return `${this.routeBase()}/${model.conversation.id}/ai-pause`; }
   protected aiResumeUrl(model: AgentConversationDetail): string { return `${this.routeBase()}/${model.conversation.id}/ai-resume`; }
   protected aiUseUrl(model: AgentConversationDetail, suggestionId: string): string { return `${this.routeBase()}/${model.conversation.id}/ai/${suggestionId}/use`; }
+  protected aiSendFlowUrl(model: AgentConversationDetail, suggestionId: string): string { return `${this.routeBase()}/${model.conversation.id}/ai/${suggestionId}/send-flow`; }
+  protected confirmAiFlowSend(event: Event): void { if (!window.confirm('¿Enviar la respuesta y el botón que abre el Flow al cliente?')) event.preventDefault(); }
+  protected advancedSuccessText(value: string): string { return value === 'ai_flow_sent' ? 'Respuesta y WhatsApp Flow enviados.' : value; }
+  protected advancedErrorText(value: string): string { return value === 'ai_flow_length' ? 'La respuesta de IA es demasiado larga para incluirse en el mensaje del Flow. Usa el borrador como texto.' : value === 'ai_flow' ? 'No se pudo enviar el Flow. Revisa que siga publicado en la WABA del número y que la ventana de atención esté abierta.' : `No se pudo completar la acción (${value}).`; }
   protected aiDiscardUrl(model: AgentConversationDetail, suggestionId: string): string { return `${this.routeBase()}/${model.conversation.id}/ai/${suggestionId}/discard`; }
   protected closeUrl(model: AgentConversationDetail): string { return `${this.routeBase()}/${model.conversation.id}/close`; }
   protected reopenUrl(model: AgentConversationDetail): string { return `/admin/conversations/${model.conversation.id}/reopen`; }

@@ -418,6 +418,8 @@ model Workspace {
    */
   aiSettings       AiSettings?
   aiUsageMonthly   AiUsageMonthly[]
+  aiWelcomeFlows   AiWelcomeFlow[]
+  aiKnowledgeFlows AiKnowledgeFlow[]
   knowledgeEntries KnowledgeEntry[]
   ragDocuments     RagDocument[]
   businessImports  BusinessImport[]
@@ -703,6 +705,8 @@ model WhatsAppAccount {
   numbers      WhatsAppNumber[]
   templates    Template[]
   quickReplies QuickReply[]
+  aiWelcomeFlows AiWelcomeFlow[]
+  aiKnowledgeFlows AiKnowledgeFlow[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -752,6 +756,8 @@ model WhatsAppNumber {
    * de los flujos de una sola respuesta.
    */
   guidedFlowsEnabled Boolean @default(true)
+
+  aiWelcomeFlow AiWelcomeFlow?
 
   /**
    * Mes ("2026-11") en el que ya se avisó que el número pasó el umbral del
@@ -1045,6 +1051,9 @@ model Message {
   aiSuggestionId String?       @unique
   aiSuggestion   AiSuggestion? @relation(fields: [aiSuggestionId], references: [id], onDelete: SetNull)
   aiModel        String?
+
+  /** Clave de idempotencia para el primer mensaje de bienvenida por inbound. */
+  aiWelcomeInboundMessageId String? @unique
 
   wamid String? @unique
 
@@ -1482,6 +1491,8 @@ model KnowledgeEntry {
    */
   sourceKey String?
 
+  whatsappFlows AiKnowledgeFlow[]
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -1600,6 +1611,11 @@ model AiSuggestion {
   reason     String?
   model      String
 
+  /** Flow publicado asociado explícitamente al conocimiento usado. */
+  whatsappFlowId   String?
+  whatsappFlowName String?
+  whatsappFlowCta  String?
+
   status AiSuggestionStatus @default(PENDING)
 
   decidedById String?
@@ -1616,6 +1632,47 @@ model AiSuggestion {
   @@index([workspaceId, createdAt])
   @@index([conversationId, status])
   @@index([status])
+}
+
+/** Mensaje de bienvenida por número, con Flow publicado de su propia WABA. */
+model AiWelcomeFlow {
+  id String @id @default(cuid())
+  workspaceId String
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  whatsappNumberId String @unique
+  whatsappNumber WhatsAppNumber @relation(fields: [whatsappNumberId], references: [id], onDelete: Cascade)
+  whatsappAccountId String
+  whatsappAccount WhatsAppAccount @relation(fields: [whatsappAccountId], references: [id], onDelete: Cascade)
+  message String
+  triggerKeywords String[] @default(["hola", "buenas", "buenos días", "buenos dias", "buenas tardes", "buenas noches"])
+  flowId String
+  flowName String
+  flowCta String
+  isActive Boolean @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([workspaceId, isActive])
+  @@index([whatsappAccountId])
+}
+
+/** Asociación determinista de una respuesta de conocimiento a un Flow y WABA. */
+model AiKnowledgeFlow {
+  id String @id @default(cuid())
+  workspaceId String
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  knowledgeEntryId String
+  knowledgeEntry KnowledgeEntry @relation(fields: [knowledgeEntryId], references: [id], onDelete: Cascade)
+  whatsappAccountId String
+  whatsappAccount WhatsAppAccount @relation(fields: [whatsappAccountId], references: [id], onDelete: Cascade)
+  flowId String
+  flowName String
+  flowCta String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([knowledgeEntryId, whatsappAccountId])
+  @@index([workspaceId, whatsappAccountId])
 }
 
 /**

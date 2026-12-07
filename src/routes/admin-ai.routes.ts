@@ -19,6 +19,11 @@ router.get("/", AdminAiController.index);
 router.post("/settings", AdminAiController.saveSettings);
 router.post("/settings/reset", AdminAiController.resetSettings);
 router.post("/languages", AdminAiController.saveLanguages);
+router.get("/flow-options", AdminAiController.flowOptions);
+router.get("/welcome-flows", AdminAiController.welcomeFlows);
+router.post("/welcome-flows", AdminAiController.saveWelcomeFlow);
+router.get("/knowledge-flows", AdminAiController.knowledgeFlows);
+router.post("/knowledge-flows", AdminAiController.saveKnowledgeFlow);
 
 router.post("/knowledge", AdminAiController.createEntry);
 router.get("/knowledge/:id", AdminAiController.showEditEntry);

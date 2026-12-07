@@ -16,6 +16,7 @@ import { parseKnowledgeButtons } from "../services/ai/knowledge-buttons";
 import { AiSuggestionService } from "../services/ai/suggestion.service";
 import { LogService } from "../services/log.service";
 import { SendPolicyService } from "../services/send-policy.service";
+import { WhatsAppCloudOperationsService } from "../services/whatsapp-cloud-operations.service";
 import { getRequiredParam } from "../utils/request";
 import { InteractiveButton } from "../utils/interactive-message";
 import { startOfMonthIn, startOfTodayIn } from "../utils/date";
@@ -54,6 +55,106 @@ const EMPTY_STATS = {
 };
 
 export class AdminAiController {
+    static async flowOptions(req: Request, res: Response) {
+        const whatsappAccountId = typeof req.query.whatsappAccountId === "string" ? req.query.whatsappAccountId : "";
+        const account = await prisma.whatsAppAccount.findFirst({
+            where: { id: whatsappAccountId, workspaceId: req.user!.workspaceId, isActive: true },
+            select: { id: true, displayName: true }
+        });
+        if (!account) return res.status(404).json({ error: "La cuenta de WhatsApp no está disponible." });
+        try {
+            const flows = await WhatsAppCloudOperationsService.listPublishedFlows(req.user!.workspaceId, account.id);
+            return res.json({ account, flows });
+        } catch {
+            return res.status(502).json({ error: "No se pudieron cargar los Flows publicados de esta WABA." });
+        }
+    }
+
+    static async welcomeFlows(req: Request, res: Response) {
+        const workspaceId = req.user!.workspaceId;
+        const [numbers, configs] = await Promise.all([
+            prisma.whatsAppNumber.findMany({
+                where: { isActive: true, whatsappAccount: { workspaceId, isActive: true } },
+                select: { id: true, displayName: true, phoneNumber: true, whatsappAccountId: true, whatsappAccount: { select: { displayName: true } } },
+                orderBy: { displayName: "asc" }
+            }),
+            prisma.aiWelcomeFlow.findMany({ where: { workspaceId } })
+        ]);
+        return res.json({ numbers, configs });
+    }
+
+    static async saveWelcomeFlow(req: Request, res: Response) {
+        const workspaceId = req.user!.workspaceId;
+        const numberId = String(req.body?.whatsappNumberId || "");
+        const flowId = String(req.body?.flowId || "");
+        const message = typeof req.body?.message === "string" ? req.body.message.trim() : "";
+        const cta = typeof req.body?.flowCta === "string" ? req.body.flowCta.trim() : "";
+        const triggerKeywords = typeof req.body?.triggerKeywords === "string"
+            ? req.body.triggerKeywords.split(",").map((value: string) => value.trim()).filter(Boolean).slice(0, 20)
+            : [];
+        const enabled = req.body?.enabled === true;
+        if (message.length < 2 || message.length > 1024 || cta.length < 1 || cta.length > 20 || !flowId || !triggerKeywords.length || triggerKeywords.some((value: string) => value.length > 60)) {
+            return res.status(400).json({ error: "Completa el mensaje, el Flow y un botón de hasta 20 caracteres." });
+        }
+        const number = await prisma.whatsAppNumber.findFirst({
+            where: { id: numberId, isActive: true, whatsappAccount: { workspaceId, isActive: true } },
+            select: { id: true, whatsappAccountId: true }
+        });
+        if (!number) return res.status(404).json({ error: "El número no pertenece a este negocio o está inactivo." });
+        try {
+            const flows = await WhatsAppCloudOperationsService.listPublishedFlows(workspaceId, number.whatsappAccountId);
+            const flow = flows.find((item) => item.id === flowId);
+            if (!flow) return res.status(400).json({ error: "Selecciona un Flow publicado en la WABA de este número." });
+            const config = await prisma.aiWelcomeFlow.upsert({
+                where: { whatsappNumberId: number.id },
+                create: { workspaceId, whatsappNumberId: number.id, whatsappAccountId: number.whatsappAccountId, message, triggerKeywords, flowId: flow.id, flowName: flow.name, flowCta: cta, isActive: enabled },
+                update: { whatsappAccountId: number.whatsappAccountId, message, triggerKeywords, flowId: flow.id, flowName: flow.name, flowCta: cta, isActive: enabled }
+            });
+            return res.json({ config: { ...config, message } });
+        } catch (error) {
+            return res.status(502).json({ error: error instanceof Error ? error.message : "No se pudo guardar la bienvenida." });
+        }
+    }
+
+    static async knowledgeFlows(req: Request, res: Response) {
+        const workspaceId = req.user!.workspaceId;
+        const mappings = await prisma.aiKnowledgeFlow.findMany({
+            where: { workspaceId },
+            include: { whatsappAccount: { select: { displayName: true } }, knowledgeEntry: { select: { question: true } } }
+        });
+        return res.json({ mappings });
+    }
+
+    static async saveKnowledgeFlow(req: Request, res: Response) {
+        const workspaceId = req.user!.workspaceId;
+        const knowledgeEntryId = String(req.body?.knowledgeEntryId || "");
+        const whatsappAccountId = String(req.body?.whatsappAccountId || "");
+        const flowId = String(req.body?.flowId || "");
+        const cta = typeof req.body?.flowCta === "string" ? req.body.flowCta.trim() : "";
+        const [entry, account] = await Promise.all([
+            prisma.knowledgeEntry.findFirst({ where: { id: knowledgeEntryId, workspaceId, isActive: true }, select: { id: true } }),
+            prisma.whatsAppAccount.findFirst({ where: { id: whatsappAccountId, workspaceId, isActive: true }, select: { id: true } })
+        ]);
+        if (!entry || !account) return res.status(404).json({ error: "La entrada o la WABA no pertenece a este negocio." });
+        if (!flowId) {
+            await prisma.aiKnowledgeFlow.deleteMany({ where: { workspaceId, knowledgeEntryId, whatsappAccountId } });
+            return res.json({ removed: true });
+        }
+        if (!cta || cta.length > 20) return res.status(400).json({ error: "El texto del botón debe tener entre 1 y 20 caracteres." });
+        try {
+            const flow = (await WhatsAppCloudOperationsService.listPublishedFlows(workspaceId, account.id)).find((item) => item.id === flowId);
+            if (!flow) return res.status(400).json({ error: "El Flow debe estar publicado en la WABA seleccionada." });
+            const mapping = await prisma.aiKnowledgeFlow.upsert({
+                where: { knowledgeEntryId_whatsappAccountId: { knowledgeEntryId, whatsappAccountId } },
+                create: { workspaceId, knowledgeEntryId, whatsappAccountId, flowId: flow.id, flowName: flow.name, flowCta: cta },
+                update: { flowId: flow.id, flowName: flow.name, flowCta: cta }
+            });
+            return res.json({ mapping });
+        } catch {
+            return res.status(502).json({ error: "No se pudo validar o guardar el Flow." });
+        }
+    }
+
     private static async loadIndexData(req: Request) {
         const workspaceId = req.user!.workspaceId;
 
@@ -103,6 +204,7 @@ export class AdminAiController {
                             displayName: true,
                             phoneNumber: true,
                             ragEnabled: true,
+                            whatsappAccountId: true,
                             whatsappAccount: { select: { displayName: true } }
                         },
                         orderBy: { displayName: "asc" }

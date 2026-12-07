@@ -49,6 +49,7 @@ export class AdminRagController {
                     displayName: true,
                     phoneNumber: true,
                     ragEnabled: true,
+                    whatsappAccountId: true,
                     whatsappAccount: { select: { displayName: true } }
                 },
                 orderBy: { displayName: "asc" }

@@ -40,6 +40,8 @@ import { OffHoursService } from "./off-hours.service";
 import { AgentAbsenceReplyService } from "./agent-absence-reply.service";
 import { FlowService } from "./flow.service";
 import { GuidedFlowService } from "./guided-flow.service";
+import { AiWelcomeFlowService } from "./ai/welcome-flow.service";
+import { AiKnowledgeFlowService } from "./ai/knowledge-flow.service";
 import { BadgeService } from "./badge.service";
 import { PushService } from "./push.service";
 import { LeadService } from "./lead.service";
@@ -503,23 +505,72 @@ export class MetaWebhookHandlerService {
                  */
                 let flowTriggered = false;
                 let guidedTriggered = false;
+                let welcomeTriggered = false;
+                let aiFlowActionRouted = false;
+
+                const guidedInput = {
+                    workspaceId,
+                    conversationId: conversation.id,
+                    text: (parsed.body || parsed.replyTitle || "").trim(),
+                    messageId: savedMessage.id,
+                    media: { type: parsed.type, mediaId: parsed.mediaId, mimeType: parsed.mimeType },
+                    replyId: parsed.replyId ?? null,
+                    replyTitle: parsed.replyTitle ?? null
+                };
+
+                /** Un flujo guiado ya iniciado conserva prioridad y contexto. */
+                if (numberGuidedFlowsEnabled && parsed.interactiveType !== "nfm_reply") {
+                    try {
+                        guidedTriggered = await GuidedFlowService.handleIncoming({ ...guidedInput, allowStart: false });
+                    } catch (error) {
+                        logger.warn({ error: error instanceof Error ? error.message : String(error), conversationId: conversation.id }, "No se pudo continuar el flujo guiado activo.");
+                    }
+                }
+
+                if (
+                    !guidedTriggered &&
+                    workspace?.flowsEnabled &&
+                    numberFlowsEnabled &&
+                    parsed.interactiveType !== "nfm_reply" &&
+                    !parsed.replyId
+                ) {
+                    try {
+                        welcomeTriggered = await AiWelcomeFlowService.trySend({
+                            workspaceId,
+                            whatsappNumberId,
+                            conversationId: conversation.id,
+                            inboundMessageId: savedMessage.id,
+                            text: (parsed.body || parsed.replyTitle || "").trim()
+                        });
+                    } catch (error) {
+                        logger.warn(
+                            {
+                                error: error instanceof Error ? error.message : String(error),
+                                conversationId: conversation.id
+                            },
+                            "No se pudo enviar el Flow de bienvenida; continúa la atención normal."
+                        );
+                    }
+                }
+
+                /** Una asociación FAQ→Flow explícita puede tomar la ruta antes de iniciar automatizaciones nuevas. */
+                if (!guidedTriggered && !welcomeTriggered && numberAiEnabled && parsed.interactiveType !== "nfm_reply" && !parsed.replyId) {
+                    try {
+                        aiFlowActionRouted = await AiKnowledgeFlowService.hasMappedAction({
+                            workspaceId,
+                            whatsappNumberId,
+                            text: guidedInput.text,
+                            numberEnabled: numberAiEnabled
+                        });
+                    } catch (error) {
+                        logger.warn({ error: error instanceof Error ? error.message : String(error), conversationId: conversation.id }, "No se pudo comprobar la acción de WhatsApp Flow asociada a la IA.");
+                    }
+                }
 
                 /** Flujos guiados: secuencia determinista, sin IA. */
-                if (numberGuidedFlowsEnabled && parsed.interactiveType !== "nfm_reply") {
+                if (!guidedTriggered && !welcomeTriggered && !aiFlowActionRouted && numberGuidedFlowsEnabled && parsed.interactiveType !== "nfm_reply") {
                 try {
-                    guidedTriggered = await GuidedFlowService.handleIncoming({
-                        workspaceId,
-                        conversationId: conversation.id,
-                        text: (parsed.body || parsed.replyTitle || "").trim(),
-                        messageId: savedMessage.id,
-                        media: {
-                            type: parsed.type,
-                            mediaId: parsed.mediaId,
-                            mimeType: parsed.mimeType
-                        },
-                        replyId: parsed.replyId ?? null,
-                        replyTitle: parsed.replyTitle ?? null
-                    });
+                    guidedTriggered = await GuidedFlowService.handleIncoming(guidedInput);
                 } catch (error) {
                     logger.warn(
                         {
@@ -538,7 +589,9 @@ export class MetaWebhookHandlerService {
                     workspace?.flowsEnabled &&
                     numberFlowsEnabled &&
                     parsed.interactiveType !== "nfm_reply" &&
+                    !welcomeTriggered &&
                     !guidedTriggered &&
+                    !aiFlowActionRouted &&
                     !parsed.replyId
                 ) {
                     try {
@@ -563,8 +616,10 @@ export class MetaWebhookHandlerService {
                 }
 
                 if (
+                    !welcomeTriggered &&
                     !flowTriggered &&
                     !guidedTriggered &&
+                    !aiFlowActionRouted &&
                     (workspace?.agentAbsenceReplyManualEnabled || workspace?.agentAbsenceReplyEnabled)
                 ) {
                     try {
@@ -597,7 +652,7 @@ export class MetaWebhookHandlerService {
                  * validar la política antes de llamar al modelo. Si un flujo
                  * ya respondió, no se encola para no mandar dos mensajes.
                  */
-                if (parsed.interactiveType !== "nfm_reply" && !flowTriggered && !guidedTriggered && !absenceReplySent && numberAiEnabled) {
+                if (parsed.interactiveType !== "nfm_reply" && !welcomeTriggered && !flowTriggered && !guidedTriggered && !absenceReplySent && numberAiEnabled) {
                 try {
                     await enqueueSuggestion({
                         workspaceId,

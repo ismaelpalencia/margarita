@@ -23,7 +23,8 @@ Usa `alcance-produccion.md` para el estado funcional, `precios.md` para oferta c
 | [`dominios.md`](dominios.md) | Dominios y enrutamiento del producto | operativo | Clasificación 2026-11-25; verificar DNS actual por entorno |
 | [`facturacion.md`](facturacion.md) | Cobro, facturación y registro de pagos | operativo | 2026-11-25, alineado con precios; contrato gobierna términos |
 | [`guia-meta.md`](guia-meta.md) | Requisitos y pasos de Meta/WhatsApp | operativo | 2026-11-25, precio de implementación actualizado |
-| [`guia-automatizaciones.md`](guia-automatizaciones.md) | Cómo elegir entre IA, flujos locales y WhatsApp Flows de Meta | vigente | 2026-12-06, creado; validación con usuarios pendiente |
+| [`guia-automatizaciones.md`](guia-automatizaciones.md) | Cómo elegir entre IA, flujos locales y WhatsApp Flows de Meta | vigente | 2026-12-06, actualizado con bienvenida y asociación FAQ→Flow; validar tras aplicar migración |
+| [`simulacion-ia-bienvenida-flow.md`](simulacion-ia-bienvenida-flow.md) | Simulación y decisión de implementación para bienvenida, personalidad y respuesta IA + Flow | operativo | 2026-12-06, simulación estática y notas de implementación en rama; validación real pendiente |
 | [`guia-plantillas.md`](guia-plantillas.md) | Guía operativa de plantillas | vigente | Clasificación 2026-11-25 |
 | [`guia-uso.md`](guia-uso.md) | Guía publicada para usuarios del panel | vigente | Clasificación 2026-11-25 |
 | [`ia-respuestas.md`](ia-respuestas.md) | Diseño técnico y operación de IA | operativo | Clasificación 2026-11-25; no implica disponibilidad de RAG |

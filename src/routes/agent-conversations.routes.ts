@@ -73,6 +73,7 @@ router.post(
     "/:id/ai/:suggestionId/use",
     AiSuggestionController.use("/agent/conversations")
 );
+router.post("/:id/ai/:suggestionId/send-flow", AiSuggestionController.sendFlow("/agent/conversations"));
 router.post(
     "/:id/ai/:suggestionId/discard",
     AiSuggestionController.discard("/agent/conversations")

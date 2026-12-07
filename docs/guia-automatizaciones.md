@@ -13,6 +13,15 @@ Usa la IA cuando el cliente hace preguntas y necesitas redactar una respuesta ba
 
 La IA puede entregar la conversación a una persona si no encuentra información suficiente o si se cumple una regla de handoff. RAG no crea formularios y no alimenta los asistentes de WhatsApp Flows.
 
+### Combinar IA y WhatsApp Flow
+
+En la versión que incorpora la migración `20261206120000_ai_welcome_and_flow_actions`, hay dos acciones explícitas:
+
+- **Bienvenida por número:** en **IA → Automatizaciones**, elige el número, escribe el mensaje y configura disparadores de saludo exactos. El primer inbound que coincide envía ese texto junto al botón de un Flow publicado en la WABA del número. Los saludos configurados no deben contener una pregunta adicional; por ejemplo, `hola` sí coincide con “hola”, pero no con “hola, ¿cuál es el precio?”.
+- **Respuesta de IA + formulario:** en **IA → Conocimiento**, asocia una pregunta activa a un Flow publicado y un texto de botón por WABA. Solo se ofrece cuando la recuperación devuelve una única pregunta asociada. Si una asociación no corresponde a la WABA del teléfono, si el Flow dejó de estar publicado o si RAG está activo en esa línea, no se adjunta esa acción.
+
+En modo **Sugerencias**, una persona puede enviar el texto y el Flow en un solo mensaje o usar el texto sin formulario. En modo **Automático**, la IA conserva el umbral de confianza, límites, presupuesto, estado del contacto y handoff actuales. El mensaje debe caber en el límite interactivo de Meta y enviarse dentro de la ventana vigente. Un `nfm_reply` se muestra para revisión en el chat; no se convierte en campos del lead ni se manda a la IA. Antes de habilitarlo en producción, aplica la migración y pruébalo con una WABA y número de pruebas.
+
 ## Quiero guiar una conversación con pasos y reglas
 
 Usa **Flujos guiados** para recopilar información mediante pasos, condiciones y derivaciones. Usa **Respuestas por palabra clave** para activar respuestas o automatizaciones locales al detectar expresiones configuradas.

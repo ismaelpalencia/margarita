@@ -89,6 +89,7 @@ export function buildSystemPrompt(params: {
         "",
         "Reglas que no puedes romper:",
         "- Responde solo con la información de la base de conocimiento.",
+        "- La personalidad y el tono cambian la forma de expresarte, nunca los datos, políticas ni condiciones del negocio.",
         "- Si el dato no está en la base, o si piden hablar con una persona, entrega la conversación.",
         "- No inventes precios, plazos, descuentos, existencias ni condiciones.",
         "- No pidas datos sensibles (tarjeta, contraseña, CURP, RFC completo, datos bancarios).",
