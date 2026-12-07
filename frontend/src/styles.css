@@ -398,12 +398,30 @@ app-agent-conversation-page .composer-action-list { max-height: 30vh; overflow: 
 app-agent-conversation-page .whatsapp-flow-tool { margin-top: 8px; padding-top: 8px; border-top: 1px solid #edf1ee; }
 app-agent-conversation-page .flow-toggle { min-height: 30px; padding: 0 10px; border: 1px solid #d6e5db; border-radius: 7px; color: #336c55; background: #f5faf6; font: inherit; font-size:var(--fs9); font-weight: 650; cursor: pointer; }
 app-agent-conversation-page .flow-notice { padding: 7px; border-radius: 7px; color: #9a4439; background: #fff0ed; font-size:var(--fs9); }
-app-agent-conversation-page .flow-response { margin-top: 7px; padding: 7px; border: 1px solid #e3ebe5; border-radius: 7px; color: inherit; background: #f8fbf8; }
-app-agent-conversation-page .flow-response summary { color: #536d5f; font-size:var(--fs9); font-weight: 650; cursor: pointer; }
-app-agent-conversation-page .flow-response dl { display: grid; gap: 6px; margin: 8px 0 0; }
-app-agent-conversation-page .flow-response dl > div { display: grid; gap: 2px; }
-app-agent-conversation-page .flow-response dt { color: #84938a; font-size:var(--fs8); text-transform: capitalize; }
-app-agent-conversation-page .flow-response dd { overflow-wrap: anywhere; margin: 0; color: inherit; font-size:var(--fs9); }
+app-agent-conversation-page .flow-response { margin-top: 9px; padding: 10px; border: 1px solid #dce8df; border-radius: 10px; color: inherit; background: #f8fbf8; }
+app-agent-conversation-page .flow-response-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+app-agent-conversation-page .flow-response-head details { flex: 1 1 auto; min-width: 0; }
+app-agent-conversation-page .flow-response summary { display: flex; width: fit-content; max-width: 100%; align-items: center; gap: 8px; color: #385d49; font-size:var(--fs13); font-weight: 700; cursor: pointer; }
+app-agent-conversation-page .flow-response-count { display: inline-flex; min-width: 22px; min-height: 22px; align-items: center; justify-content: center; padding: 0 6px; border-radius: 999px; color: #38654d; background: #e8f2e9; font-size:var(--fs11); }
+app-agent-conversation-page .flow-response dl { display: grid; gap: 9px; margin: 12px 0 0; }
+app-agent-conversation-page .flow-response dl > div { display: grid; gap: 3px; padding-top: 8px; border-top: 1px solid #e4ebe5; }
+app-agent-conversation-page .flow-response dt { color: #61776a; font-size:var(--fs12); font-weight: 650; }
+app-agent-conversation-page .flow-response dd { overflow-wrap: anywhere; margin: 0; color: inherit; font-size:var(--fs13); line-height: 1.5; white-space: pre-wrap; }
+app-agent-conversation-page .flow-response-copy { display: inline-flex; flex: 0 0 auto; min-height: 34px; align-items: center; justify-content: center; gap: 6px; padding: 0 9px; border: 1px solid #d3e2d7; border-radius: 8px; color: #32634a; background: #fff; font: inherit; font-size:var(--fs11); font-weight: 650; cursor: pointer; transition: background 140ms ease-out, border-color 140ms ease-out, transform 120ms ease-out; }
+app-agent-conversation-page .flow-response-copy:hover { border-color: #b7d0be; background: #f1f7f2; }
+app-agent-conversation-page .flow-response-copy:active { transform: translateY(1px); }
+app-agent-conversation-page .flow-response-copy-error { margin: 8px 0 0; color: #a04439; font-size:var(--fs12); line-height: 1.4; }
+html[data-theme="dark"] .page-content app-agent-conversation-page .flow-response-copy { border-color: #42574a; color: #cce6d2; background: #1a2820; }
+html[data-theme="dark"] .page-content app-agent-conversation-page .flow-response-copy:hover { background: #24362b; }
+html[data-theme="dark"] .page-content app-agent-conversation-page .flow-response-copy-error { color: #ffb9ac; }
+html[data-theme="dark"] .page-content app-agent-conversation-page .flow-response-count { color: #d7efdc; background: #304638; }
+html[data-theme="dark"] .page-content app-agent-conversation-page .flow-response dl > div { border-color: #3b4a40; }
+html[data-theme="dark"] .page-content app-agent-conversation-page .flow-response summary { color: #c8e1cf; }
+html[data-theme="dark"] .page-content app-agent-conversation-page .flow-response dt { color: #a8b9ad; }
+@media(max-width: 480px) {
+  app-agent-conversation-page .flow-response-head { align-items: stretch; flex-direction: column; }
+  app-agent-conversation-page .flow-response-copy { align-self: flex-start; }
+}
 
 /* WhatsApp Flows: make the path from design to sending explicit and scannable. */
 app-admin-whatsapp-page .wa-flow-steps { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; }

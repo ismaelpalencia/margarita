@@ -174,7 +174,7 @@ interface WhatsAppFlowOption { id: string; name: string; }
                   @if (message.type !== 'CONTACT' && !message.body && !message.mediaId) { <p>[{{ message.type }}]</p> }
                   @if (message.replyTitle || message.replyId) { <small class="reply-label">Respuesta: {{ message.replyTitle || message.replyId }}</small> }
                   @if (message.interactiveType === 'nfm_reply') { <small class="message-label">RESPUESTA DE WHATSAPP FLOW</small> }
-                  @if (message.flowResponse.length) { <details class="flow-response"><summary>Ver respuestas del formulario</summary><dl>@for (field of message.flowResponse; track field.label) { <div><dt>{{ field.label }}</dt><dd>{{ field.value }}</dd></div> }</dl></details> }
+                  @if (message.interactiveType === 'nfm_reply' && message.direction === 'IN' && !message.deletedAt && message.flowResponse.length) { <section class="flow-response" aria-label="Respuestas del formulario"><div class="flow-response-head"><details><summary><span>Ver respuestas del formulario</span><span class="flow-response-count">{{ message.flowResponse.length }}</span></summary><dl>@for (field of message.flowResponse; track field.label) { <div><dt>{{ formatFlowFieldLabel(field.label) }}</dt><dd>{{ field.value || '—' }}</dd></div> }</dl></details><button type="button" class="flow-response-copy" (click)="copyFlowResponse(message)" [attr.aria-label]="flowResponseCopyStatus()?.messageId === message.id ? (flowResponseCopyStatus()?.state === 'copied' ? 'Respuestas copiadas' : 'No se pudo copiar') : 'Copiar respuestas del formulario'"><ui-icon [name]="flowResponseCopyStatus()?.messageId === message.id && flowResponseCopyStatus()?.state === 'copied' ? 'check' : 'copy'" [size]="15"/><span>{{ flowResponseCopyStatus()?.messageId === message.id ? (flowResponseCopyStatus()?.state === 'copied' ? 'Copiado' : 'Reintentar copia') : 'Copiar respuestas' }}</span></button></div>@if (flowResponseCopyStatus()?.messageId === message.id && flowResponseCopyStatus()?.state === 'error') { <p class="flow-response-copy-error" role="alert">No se pudo copiar automáticamente. Inténtalo otra vez o selecciona las respuestas para copiarlas manualmente.</p> }@else if (flowResponseCopyStatus()?.messageId === message.id && flowResponseCopyStatus()?.state === 'copied') { <span class="sr-only" role="status">Respuestas copiadas al portapapeles.</span> }</section> }
                   <footer><span>{{ dateLabel(message.createdAt, model.timezone) }}</span>@if (message.direction === 'OUT' && !message.isInternalNote) { <span [title]="message.status">{{ tick(message.status) }}</span> }@if (message.deletedAt && isAdmin) { <form [action]="restoreUrl(model, message)" method="post"><button type="submit" aria-label="Restaurar mensaje" title="Restaurar mensaje">↶</button></form> }@else if (!message.deletedAt) { <form [action]="deleteUrl(model, message)" method="post"><button type="submit" aria-label="Eliminar mensaje" title="Eliminar mensaje">×</button></form> }</footer>
                   @if (message.direction === 'IN' && !message.isInternalNote && !message.deletedAt && message.wamid) { <div class="message-reactions" aria-label="Reaccionar al mensaje">@for (emoji of reactionChoices; track emoji) { <button type="button" [attr.aria-label]="emoji ? 'Reaccionar ' + emoji : 'Quitar reacción'" [title]="emoji ? 'Reaccionar ' + emoji : 'Quitar reacción'" (click)="react(model, message, emoji)">{{ emoji || '×' }}</button> }</div> }
                   @if (message.errorText) { <small class="message-error">{{ message.errorText }}</small> }
@@ -330,6 +330,7 @@ export class AgentConversationPage implements OnDestroy {
   protected readonly flowListLoading = signal(false);
   protected readonly sendingWhatsAppFlow = signal(false);
   protected readonly flowNotice = signal('');
+  protected readonly flowResponseCopyStatus = signal<{ messageId: string; state: 'copied' | 'error' } | null>(null);
   protected readonly loading = signal(true);
   protected readonly draft = signal('');
   protected readonly advanced = signal<AdvancedConversationData | null>(null);
@@ -370,6 +371,7 @@ export class AgentConversationPage implements OnDestroy {
   private recordingStartedAt = 0;
   private discardOnStop = false;
   private typingTimer: number | null = null;
+  private flowResponseCopyTimer: number | null = null;
   private lastTypingAt = 0;
   private hasInitialScroll = false;
   private shouldStickToBottom = true;
@@ -399,6 +401,7 @@ export class AgentConversationPage implements OnDestroy {
     this.closeMediaPreview();
     window.clearInterval(this.refreshTimer);
     if (this.typingTimer !== null) window.clearTimeout(this.typingTimer);
+    if (this.flowResponseCopyTimer !== null) window.clearTimeout(this.flowResponseCopyTimer);
     if (this.recordingTimer !== null) window.clearInterval(this.recordingTimer);
     this.mediaStream?.getTracks().forEach((track) => track.stop());
     if (this.voicePreviewUrl()) URL.revokeObjectURL(this.voicePreviewUrl());
@@ -430,6 +433,48 @@ export class AgentConversationPage implements OnDestroy {
 
   protected initials(name: string): string {
     return name.trim().split(/\s+/).slice(0, 2).map((part) => part[0]).join('').toUpperCase();
+  }
+
+  protected formatFlowFieldLabel(label: string): string {
+    const readable = label.replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/[_-]+/g, ' ').replace(/\s+/g, ' ').trim();
+    if (!readable) return 'Respuesta';
+    return readable.charAt(0).toLocaleUpperCase('es-MX') + readable.slice(1);
+  }
+
+  protected async copyFlowResponse(message: ConversationMessage): Promise<void> {
+    if (!message.flowResponse.length) return;
+    const content = [
+      'Respuestas del formulario',
+      ...message.flowResponse.map((field) => `${this.formatFlowFieldLabel(field.label)}:\n${(field.value || '—').replace(/\r\n?/g, '\n').trim() || '—'}`),
+    ].join('\n\n');
+    let copied = false;
+    try {
+      if (navigator.clipboard?.writeText) {
+        try { await navigator.clipboard.writeText(content); copied = true; } catch { copied = false; }
+      }
+      if (!copied) {
+        const textarea = document.createElement('textarea');
+        textarea.value = content;
+        textarea.setAttribute('readonly', '');
+        textarea.setAttribute('aria-hidden', 'true');
+        textarea.style.position = 'fixed';
+        textarea.style.opacity = '0';
+        textarea.style.pointerEvents = 'none';
+        try {
+          document.body.appendChild(textarea);
+          textarea.select();
+          copied = document.execCommand('copy');
+        } finally { textarea.remove(); }
+      }
+    } catch { copied = false; }
+    this.flowResponseCopyStatus.set({ messageId: message.id, state: copied ? 'copied' : 'error' });
+    if (this.flowResponseCopyTimer !== null) window.clearTimeout(this.flowResponseCopyTimer);
+    if (copied) {
+      this.flowResponseCopyTimer = window.setTimeout(() => {
+        this.flowResponseCopyStatus.set(null);
+        this.flowResponseCopyTimer = null;
+      }, 2500);
+    }
   }
 
   protected useQuickReply(reply: QuickReply): void {
