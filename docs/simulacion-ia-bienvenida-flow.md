@@ -91,3 +91,28 @@ La rama implementa el alcance propuesto con una configuración acotada:
 - La personalidad se describe mejor en la configuración existente de tono e instrucciones; una regla del prompt deja explícito que el estilo no autoriza a inventar información.
 
 Esta implementación agrega la migración `20261206120000_ai_welcome_and_flow_actions`. Los builds y el chequeo TypeScript locales pasan, pero la migración no se ha aplicado a producción y falta probar en Meta con número/WABA de pruebas, en ambos modos, incluido un Flow que haya sido despublicado después de configurar la asociación. La respuesta `nfm_reply` permanece visible y no se transforma en datos de lead ni se usa como contexto de IA.
+
+## Simulación posterior: bienvenida que no responde y Flow que se deselecciona
+
+**Fecha:** 2026-12-06. **Tipo:** recorrido de configuración y revisión de logs de producción; no se envió un mensaje de prueba desde esta auditoría.
+
+### Recorrido ejecutado estáticamente
+
+1. En Automatizaciones se selecciona el número, se cargan los Flows publicados de su WABA y se guarda bienvenida, disparadores, CTA y `flowId`.
+2. El controlador valida que el número pertenezca al negocio y que el Flow esté publicado en la WABA de ese número. Luego persiste el `flowId`, nombre, CTA y mensaje en `AiWelcomeFlow`.
+3. Al reabrir la sección, el navegador carga la configuración y asigna el `flowId` guardado antes de terminar la petición asíncrona de opciones. Cuando las opciones llegan, solo actualiza la lista; el valor seleccionado no se vuelve a aplicar. La vista puede mostrar el placeholder aunque el ID siga persistido.
+4. Si se cambia de número/WABA mientras una petición sigue pendiente, esa respuesta tardía también podía reemplazar la lista correspondiente al número actual.
+5. El webhook sí recibió los saludos. Los logs de Railway registraron repetidamente `La IA está en pausa en esta conversación.` desde `sendAutomaticReply`, por lo que la bienvenida configurada nunca alcanzó el envío a Meta en esa conversación. Activar la bienvenida y la IA global no elimina la pausa individual de ese chat.
+
+### Huecos y solución única
+
+- **Envío:** la bienvenida configurada es una automatización independiente de la IA. Se permite que pase la pausa propia de IA en la conversación, pero conserva los bloqueos del contacto, baja, bloqueo de WhatsApp, estado abierto, ventana de 24 horas y publicación del Flow en la WABA correcta. No se relaja ningún otro control.
+- **Selección:** cargar primero las opciones del número elegido y después restaurar el ID guardado solo si sigue entre los Flows publicados. Se descartan respuestas de peticiones antiguas al cambiar de número. Si el Flow ya no está publicado, la interfaz lo explica y requiere elegir uno vigente.
+
+### Resultado esperado de la nueva simulación
+
+- Reabrir Automatizaciones recupera mensaje, disparadores, CTA, estado y Flow seleccionado.
+- Cambiar de una WABA a otra y volver conserva la selección propia de cada número; una respuesta de red tardía no cambia la selección visible.
+- Un saludo coincidente puede recibir la bienvenida aunque la IA esté pausada en ese chat, pero sigue sin enviarse si aplica una baja, bloqueo, conversación cerrada o ventana vencida.
+- Si el Flow se despublicó, no se intenta enviar: el panel pide seleccionar uno publicado y el backend vuelve a validar al guardar y antes de enviar.
+- Esta simulación estática no sustituye una prueba manual de Meta con teléfono y Flow de prueba.

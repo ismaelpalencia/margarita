@@ -577,7 +577,12 @@ export class MessageService {
             throw new Error("Este contacto está bloqueado para mensajes de WhatsApp.");
         }
 
-        if (conversation.aiPausedAt) {
+        /**
+         * La bienvenida configurada por número no es una respuesta de IA.
+         * Conserva los bloqueos de contacto, WhatsApp y ventana, pero no la
+         * pausa que detiene únicamente la automatización de IA de este hilo.
+         */
+        if (conversation.aiPausedAt && !params.welcomeInboundMessageId) {
             throw new Error("La IA está en pausa en esta conversación.");
         }
 
