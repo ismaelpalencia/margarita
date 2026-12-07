@@ -13,6 +13,7 @@ import { AiSettingsService } from "../services/ai/settings.service";
 import { AiUsageService } from "../services/aiUsage.service";
 import { KnowledgeService } from "../services/ai/knowledge";
 import { parseKnowledgeButtons } from "../services/ai/knowledge-buttons";
+import { normalizeKeywordTrigger } from "../services/ai/keyword-trigger";
 import { AiSuggestionService } from "../services/ai/suggestion.service";
 import { LogService } from "../services/log.service";
 import { SendPolicyService } from "../services/send-policy.service";
@@ -22,6 +23,7 @@ import { InteractiveButton } from "../utils/interactive-message";
 import { startOfMonthIn, startOfTodayIn } from "../utils/date";
 import {
     aiSettingsSchema,
+    aiKeywordFlowSchema,
     aiTestSchema,
     createKnowledgeEntrySchema,
     splitKeywords,
@@ -114,6 +116,115 @@ export class AdminAiController {
         } catch (error) {
             return res.status(502).json({ error: error instanceof Error ? error.message : "No se pudo guardar la bienvenida." });
         }
+    }
+
+    static async keywordFlows(req: Request, res: Response) {
+        const workspaceId = req.user!.workspaceId;
+        const [numbers, rules] = await Promise.all([
+            prisma.whatsAppNumber.findMany({
+                where: { isActive: true, whatsappAccount: { workspaceId, isActive: true } },
+                select: { id: true, displayName: true, phoneNumber: true, whatsappAccountId: true, whatsappAccount: { select: { displayName: true } } },
+                orderBy: { displayName: "asc" }
+            }),
+            prisma.aiKeywordFlow.findMany({
+                where: { workspaceId },
+                include: { whatsappNumber: { select: { displayName: true, phoneNumber: true } }, whatsappAccount: { select: { displayName: true } } },
+                orderBy: [{ isActive: "desc" }, { updatedAt: "desc" }]
+            })
+        ]);
+        return res.json({ numbers, rules });
+    }
+
+    static async saveKeywordFlow(req: Request, res: Response) {
+        const workspaceId = req.user!.workspaceId;
+        const parsed = aiKeywordFlowSchema.safeParse(req.body);
+        if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message || "Revisa los datos de la regla." });
+        const { id, whatsappNumberId: numberId, trigger, message, flowId, flowCta: cta, enabled } = parsed.data;
+        const normalizedTrigger = normalizeKeywordTrigger(trigger);
+        if (!normalizedTrigger) return res.status(400).json({ error: "La palabra o frase debe incluir letras o números." });
+        const [number, existing] = await Promise.all([
+            prisma.whatsAppNumber.findFirst({
+                where: { id: numberId, isActive: true, whatsappAccount: { workspaceId, isActive: true } },
+                select: { id: true, whatsappAccountId: true }
+            }),
+            id ? prisma.aiKeywordFlow.findFirst({ where: { id, workspaceId }, select: { id: true } }) : Promise.resolve(null)
+        ]);
+        if (!number) return res.status(404).json({ error: "El número no pertenece a este negocio o está inactivo." });
+        if (id && !existing) return res.status(404).json({ error: "La regla ya no existe." });
+
+        const duplicate = await prisma.aiKeywordFlow.findFirst({
+            where: { workspaceId, whatsappNumberId: number.id, normalizedTrigger, ...(id ? { id: { not: id } } : {}) },
+            select: { id: true }
+        });
+        if (duplicate) return res.status(409).json({ error: "Ya existe una regla con esa palabra o frase para este número." });
+
+        try {
+            const flow = (await WhatsAppCloudOperationsService.listPublishedFlows(workspaceId, number.whatsappAccountId)).find((item) => item.id === flowId);
+            if (!flow) return res.status(400).json({ error: "Selecciona un Flow publicado en la WABA del número elegido." });
+            const values = {
+                workspaceId,
+                whatsappNumberId: number.id,
+                whatsappAccountId: number.whatsappAccountId,
+                trigger,
+                normalizedTrigger,
+                message,
+                flowId: flow.id,
+                flowName: flow.name,
+                flowCta: cta,
+                isActive: enabled
+            };
+            const rule = id
+                ? await prisma.aiKeywordFlow.update({ where: { id }, data: values })
+                : await prisma.aiKeywordFlow.create({ data: values });
+            await LogService.create({
+                workspaceId,
+                level: LogLevel.INFO,
+                module: LogModule.AI,
+                action: id ? "AI_KEYWORD_FLOW_UPDATED" : "AI_KEYWORD_FLOW_CREATED",
+                message: id ? "Se actualizó una regla de campaña con WhatsApp Flow." : "Se creó una regla de campaña con WhatsApp Flow.",
+                payload: { ruleId: rule.id, whatsappNumberId: number.id, whatsappAccountId: number.whatsappAccountId, trigger, flowId: flow.id }
+            }).catch(() => undefined);
+            return res.json({ rule: { ...rule, message } });
+        } catch (error) {
+            if (typeof error === "object" && error !== null && "code" in error && error.code === "P2002") {
+                return res.status(409).json({ error: "Ya existe una regla con esa palabra o frase para este número." });
+            }
+            return res.status(502).json({ error: error instanceof Error ? error.message : "No se pudo guardar la regla." });
+        }
+    }
+
+    static async toggleKeywordFlow(req: Request, res: Response) {
+        const workspaceId = req.user!.workspaceId;
+        const id = String(req.params.id || "");
+        const rule = await prisma.aiKeywordFlow.findFirst({ where: { id, workspaceId } });
+        if (!rule) return res.status(404).json({ error: "La regla no existe." });
+        const updated = await prisma.aiKeywordFlow.update({ where: { id }, data: { isActive: !rule.isActive } });
+        await LogService.create({
+            workspaceId,
+            level: LogLevel.INFO,
+            module: LogModule.AI,
+            action: updated.isActive ? "AI_KEYWORD_FLOW_ENABLED" : "AI_KEYWORD_FLOW_DISABLED",
+            message: updated.isActive ? "Se activó una regla de campaña." : "Se pausó una regla de campaña.",
+            payload: { ruleId: id, whatsappNumberId: rule.whatsappNumberId, trigger: rule.trigger }
+        }).catch(() => undefined);
+        return res.json({ rule: updated });
+    }
+
+    static async deleteKeywordFlow(req: Request, res: Response) {
+        const workspaceId = req.user!.workspaceId;
+        const id = String(req.params.id || "");
+        const rule = await prisma.aiKeywordFlow.findFirst({ where: { id, workspaceId }, select: { id: true, whatsappNumberId: true, trigger: true } });
+        if (!rule) return res.status(404).json({ error: "La regla no existe." });
+        await prisma.aiKeywordFlow.delete({ where: { id: rule.id } });
+        await LogService.create({
+            workspaceId,
+            level: LogLevel.INFO,
+            module: LogModule.AI,
+            action: "AI_KEYWORD_FLOW_DELETED",
+            message: "Se eliminó una regla de campaña.",
+            payload: { ruleId: rule.id, whatsappNumberId: rule.whatsappNumberId, trigger: rule.trigger }
+        }).catch(() => undefined);
+        return res.json({ deleted: true });
     }
 
     static async knowledgeFlows(req: Request, res: Response) {

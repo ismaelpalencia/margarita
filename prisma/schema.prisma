@@ -419,6 +419,7 @@ model Workspace {
   aiSettings       AiSettings?
   aiUsageMonthly   AiUsageMonthly[]
   aiWelcomeFlows   AiWelcomeFlow[]
+  aiKeywordFlows   AiKeywordFlow[]
   aiKnowledgeFlows AiKnowledgeFlow[]
   knowledgeEntries KnowledgeEntry[]
   ragDocuments     RagDocument[]
@@ -706,6 +707,7 @@ model WhatsAppAccount {
   templates    Template[]
   quickReplies QuickReply[]
   aiWelcomeFlows AiWelcomeFlow[]
+  aiKeywordFlows AiKeywordFlow[]
   aiKnowledgeFlows AiKnowledgeFlow[]
 
   createdAt DateTime @default(now())
@@ -758,6 +760,7 @@ model WhatsAppNumber {
   guidedFlowsEnabled Boolean @default(true)
 
   aiWelcomeFlow AiWelcomeFlow?
+  aiKeywordFlows AiKeywordFlow[]
 
   /**
    * Mes ("2026-11") en el que ya se avisó que el número pasó el umbral del
@@ -1052,7 +1055,7 @@ model Message {
   aiSuggestion   AiSuggestion? @relation(fields: [aiSuggestionId], references: [id], onDelete: SetNull)
   aiModel        String?
 
-  /** Clave de idempotencia para el primer mensaje de bienvenida por inbound. */
+  /** Clave de idempotencia por mensaje entrante para bienvenida/campaña con Flow. */
   aiWelcomeInboundMessageId String? @unique
 
   wamid String? @unique
@@ -1653,6 +1656,30 @@ model AiWelcomeFlow {
   updatedAt DateTime @updatedAt
 
   @@index([workspaceId, isActive])
+  @@index([whatsappAccountId])
+}
+
+/** Regla explícita de campaña por palabra/frase, número y Flow publicado. */
+model AiKeywordFlow {
+  id String @id @default(cuid())
+  workspaceId String
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  whatsappNumberId String
+  whatsappNumber WhatsAppNumber @relation(fields: [whatsappNumberId], references: [id], onDelete: Cascade)
+  whatsappAccountId String
+  whatsappAccount WhatsAppAccount @relation(fields: [whatsappAccountId], references: [id], onDelete: Cascade)
+  trigger String
+  normalizedTrigger String
+  message String
+  flowId String
+  flowName String
+  flowCta String
+  isActive Boolean @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([whatsappNumberId, normalizedTrigger])
+  @@index([workspaceId, whatsappNumberId, isActive])
   @@index([whatsappAccountId])
 }
 

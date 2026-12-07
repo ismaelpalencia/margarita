@@ -57,6 +57,16 @@ export const aiTestSchema = z.object({
     phoneNumberId: z.string().min(1).max(128).optional()
 });
 
+export const aiKeywordFlowSchema = z.object({
+    id: z.string().trim().max(128).optional().default(""),
+    whatsappNumberId: z.string().trim().min(1).max(128),
+    trigger: z.string().trim().min(1).max(60),
+    message: z.string().trim().min(2).max(1024),
+    flowId: z.string().trim().min(1).max(128),
+    flowCta: z.string().trim().min(1).max(20),
+    enabled: z.boolean().default(false)
+});
+
 /** «horario, ubicación, precio» → ["horario", "ubicación", "precio"] */
 export function splitKeywords(value: string): string[] {
     return value

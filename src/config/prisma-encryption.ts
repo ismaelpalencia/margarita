@@ -154,6 +154,7 @@ const ENCRYPTED_FIELDS: Record<string, string[]> = {
      */
     AiSettings: ["systemPrompt"],
     AiWelcomeFlow: ["message"],
+    AiKeywordFlow: ["message"],
     /**
      * El mensaje que se manda fuera de horario es texto del negocio que no
      * debe quedar en claro: se cifra como el resto del contenido. El webhook

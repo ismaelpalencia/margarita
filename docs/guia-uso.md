@@ -209,6 +209,8 @@ Errores que vas a ver y qué significan:
 
 ## 8. IA de respuestas
 
+En **IA → Automatizaciones** puedes configurar palabras o frases de campaña por número. Cada regla tiene su mensaje y Flow de Meta publicado. Se evalúa sobre el primer mensaje entrante de la conversación; si contiene la frase completa, la campaña gana frente a la bienvenida general. Usa una regla distinta para cada anuncio, por ejemplo `DEUDA` y `COMPRA`. La bienvenida general queda para saludos que no coinciden con una campaña.
+
 La IA de Margarita no es un chatbot general: responde **solo** con la base de
 conocimiento del negocio y dentro de límites.
 
