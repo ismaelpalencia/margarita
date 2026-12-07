@@ -53,7 +53,8 @@ export const aiTestSchema = z.object({
         .string()
         .trim()
         .min(3, "Escribe una pregunta de al menos 3 caracteres.")
-        .max(500, "La pregunta de prueba no puede superar los 500 caracteres.")
+        .max(500, "La pregunta de prueba no puede superar los 500 caracteres."),
+    phoneNumberId: z.string().min(1).max(128).optional()
 });
 
 /** «horario, ubicación, precio» → ["horario", "ubicación", "precio"] */

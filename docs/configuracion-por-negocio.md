@@ -90,6 +90,10 @@ Checklist reutilizable para incorporar una instalación/cliente de Margarita. Co
 | Modo inicial configurado en **Sugerencias** |  | ☐ Pendiente | Captura/registro de configuración |  | Sí si IA aplica |
 | Prueba con preguntas reales anonimizadas y respuestas esperadas aprobadas |  | ☐ Pendiente | Casos anonimizados, evaluación y aprobación |  | Sí si IA aplica |
 | Costos de proveedor y bolsa/consumo adicional explicados |  | ☐ Pendiente | Aceptación comercial |  | Sí si IA aplica |
+| Si se habilita RAG: proveedor de embeddings, región, retención y costo aprobados por separado del chat |  | ☐ Pendiente | Nombre del proveedor/modelo y aceptación; nunca incluir la API key |  | Sí si RAG aplica |
+| Si se habilita RAG: endpoint/modelo de embeddings validados a 1536 dimensiones y ambas banderas activadas solo tras prueba |  | ☐ Pendiente | Resultado de prueba y nombres de variables; no guardar secretos |  | Sí si RAG aplica |
+| Si se habilita RAG: documentos autorizados, vigencia y teléfonos con acceso revisados |  | ☐ Pendiente | Lista de documentos, dueño, fecha de revisión y números autorizados |  | Sí si RAG aplica |
+| Si se habilita RAG: umbral y pruebas de evidencia/fallback revisados; cada número queda apagado hasta aprobarlo |  | ☐ Pendiente | Casos cubiertos/no cubiertos, resultado y aprobación humana |  | Sí si RAG aplica |
 
 ## Operación
 

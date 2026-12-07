@@ -9,6 +9,7 @@ import { startCampaignScheduler } from "./campaign-scheduler.job";
 import { startBackupJob } from "./backup.job";
 import { startAiSuggestionWorker } from "./ai-suggestion.job";
 import { startHandoffEscalationJob } from "./handoff-escalation.job";
+import { startRagIngestionWorker } from "./rag-ingestion.job";
 
 /**
  * Arranca los procesos de fondo de la aplicación: el worker que
@@ -50,6 +51,7 @@ export async function startBackgroundJobs() {
     const retentionJob = startRetentionJob();
     const backupJob = startBackupJob();
     const aiSuggestionWorker = startAiSuggestionWorker();
+    const ragIngestionWorker = startRagIngestionWorker();
     const handoffEscalationJob = startHandoffEscalationJob();
 
     return {
@@ -58,6 +60,7 @@ export async function startBackgroundJobs() {
         retentionJob,
         backupJob,
         aiSuggestionWorker,
+        ragIngestionWorker,
         handoffEscalationJob
     };
 }

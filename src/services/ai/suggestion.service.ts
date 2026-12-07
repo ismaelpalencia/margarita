@@ -9,6 +9,7 @@ import {
 
 import { appConfig } from "../../config/app.config";
 import { prisma } from "../../config/prisma";
+import { logger } from "../../config/logger";
 import { LogService } from "../log.service";
 import { MessageService } from "../message.service";
 import { AiAutoReplyService } from "./auto-reply.service";
@@ -18,7 +19,8 @@ import {
     suggestionSkipLabel,
     SuggestionSkipReason
 } from "./decision";
-import { KnowledgeService } from "./knowledge";
+import { KnowledgeService, RankableKnowledgeEntry } from "./knowledge";
+import { RagRetrievalService } from "./rag-retrieval.service";
 import {
     buildContextMessages,
     buildIncomingMessage,
@@ -114,7 +116,9 @@ export class AiSuggestionService {
                 conversation: {
                     include: {
                         contact: true,
-                        whatsappNumber: { select: { aiEnabled: true } }
+                        whatsappNumber: {
+                            select: { id: true, aiEnabled: true, ragEnabled: true }
+                        }
                     }
                 }
             }
@@ -209,11 +213,12 @@ export class AiSuggestionService {
             );
         }
 
-        const knowledge = await KnowledgeService.rank(
-            job.workspaceId,
-            decision.text,
-            appConfig.ai.maxKnowledgeEntries
-        );
+        const knowledge = await this.rankKnowledgeForNumber({
+            workspaceId: job.workspaceId,
+            phoneNumberId: job.conversation.whatsappNumber.id,
+            ragEnabled: job.conversation.whatsappNumber.ragEnabled,
+            query: decision.text
+        });
 
         const previousMessages = await prisma.message.findMany({
             where: {
@@ -697,9 +702,10 @@ export class AiSuggestionService {
     static async preview(params: {
         workspaceId: string;
         question: string;
+        phoneNumberId?: string;
     }): Promise<{
         result: ParsedAiReply;
-        knowledge: Array<{ question: string; answer: string }>;
+        knowledge: Array<{ question: string; answer: string; sourceType: "FAQ" | "DOCUMENT"; similarity: number | null }>;
         model: string;
         latencyMs: number;
     }> {
@@ -719,11 +725,29 @@ export class AiSuggestionService {
         }
 
         const settings = await AiSettingsService.get(params.workspaceId);
-        const knowledge = await KnowledgeService.rank(
-            params.workspaceId,
-            params.question,
-            appConfig.ai.maxKnowledgeEntries
-        );
+        let knowledge: Array<RankableKnowledgeEntry & { similarity?: number }>;
+        if (params.phoneNumberId) {
+            const number = await prisma.whatsAppNumber.findFirst({
+                where: {
+                    id: params.phoneNumberId,
+                    whatsappAccount: { workspaceId: params.workspaceId }
+                },
+                select: { id: true, ragEnabled: true }
+            });
+            if (!number) throw new Error("El número elegido no pertenece a este negocio.");
+            knowledge = await this.rankKnowledgeForNumber({
+                workspaceId: params.workspaceId,
+                phoneNumberId: number.id,
+                ragEnabled: number.ragEnabled,
+                query: params.question
+            });
+        } else {
+            knowledge = await KnowledgeService.rank(
+                params.workspaceId,
+                params.question,
+                appConfig.ai.maxKnowledgeEntries
+            );
+        }
 
         const system = buildSystemPrompt({
             workspaceName: workspace.name,
@@ -745,13 +769,65 @@ export class AiSuggestionService {
 
         return {
             result: parseModelOutput(completion.text),
-            knowledge: knowledge.map((entry) => ({
-                question: entry.question,
-                answer: entry.answer
-            })),
+            knowledge: knowledge.map((entry) => {
+                const similarity = typeof entry.similarity === "number"
+                    ? entry.similarity
+                    : null;
+                return {
+                    question: entry.question,
+                    answer: entry.answer,
+                    sourceType: similarity !== null ? "DOCUMENT" as const : "FAQ" as const,
+                    similarity
+                };
+            }),
             model: completion.model,
             latencyMs: completion.latencyMs
         };
+    }
+
+    private static async rankKnowledgeForNumber(params: {
+        workspaceId: string;
+        phoneNumberId: string;
+        ragEnabled: boolean;
+        query: string;
+    }): Promise<Array<RankableKnowledgeEntry & { similarity?: number }>> {
+        const lexical = await KnowledgeService.rank(
+            params.workspaceId,
+            params.query,
+            appConfig.ai.maxKnowledgeEntries
+        );
+        if (!params.ragEnabled || !appConfig.ai.rag.enabled) return lexical;
+
+        try {
+            const evidence = await RagRetrievalService.search({
+                workspaceId: params.workspaceId,
+                phoneNumberId: params.phoneNumberId,
+                query: params.query,
+                limit: 2
+            });
+            if (!evidence.length) return lexical;
+
+            const ragEntries = evidence.map((entry) => ({
+                id: `rag:${entry.question}`,
+                question: entry.question,
+                answer: entry.answer,
+                similarity: entry.similarity,
+                buttons: undefined,
+                keywords: [],
+                priority: 0
+            }));
+            const lexicalLimit = Math.max(
+                0,
+                appConfig.ai.maxKnowledgeEntries - ragEntries.length
+            );
+            return [...lexical.slice(0, lexicalLimit), ...ragEntries];
+        } catch {
+            logger.warn(
+                { workspaceId: params.workspaceId, phoneNumberId: params.phoneNumberId },
+                "Falló la búsqueda RAG; se conserva la búsqueda léxica vigente."
+            );
+            return lexical;
+        }
     }
 
     static async latestPending(workspaceId: string, conversationId: string) {

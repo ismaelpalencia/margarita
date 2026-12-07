@@ -67,7 +67,8 @@ export class AdminAiController {
                 monthlyRepliesUsed,
                 suggestionsToday,
                 aiUsage,
-                aiUsageReport
+                aiUsageReport,
+                ragNumbers
             ] = await Promise.all([
                     AiSettingsService.get(workspaceId),
                     KnowledgeService.list(workspaceId),
@@ -91,7 +92,21 @@ export class AdminAiController {
                         }
                     }),
                     AiUsageService.getCurrentMonthUsage(workspaceId, timezone),
-                    AiUsageService.getMonthlyReport(workspaceId, 12)
+                    AiUsageService.getMonthlyReport(workspaceId, 12),
+                    prisma.whatsAppNumber.findMany({
+                        where: {
+                            isActive: true,
+                            whatsappAccount: { workspaceId, isActive: true }
+                        },
+                        select: {
+                            id: true,
+                            displayName: true,
+                            phoneNumber: true,
+                            ragEnabled: true,
+                            whatsappAccount: { select: { displayName: true } }
+                        },
+                        orderBy: { displayName: "asc" }
+                    })
                 ]);
 
             return {
@@ -102,6 +117,7 @@ export class AdminAiController {
                 suggestionsToday,
                 aiUsage,
                 aiUsageReport,
+                ragNumbers,
                 aiMaxSuggestionsPerDay: appConfig.aiMaxSuggestionsPerDay,
                 providerLabel: aiProviderLabel(),
                 providerReady: isProviderConfigured(),
@@ -122,6 +138,7 @@ export class AdminAiController {
                 suggestionsToday: 0,
                 aiUsage: null,
                 aiUsageReport: [],
+                ragNumbers: [],
                 aiMaxSuggestionsPerDay: appConfig.aiMaxSuggestionsPerDay,
                 providerLabel: aiProviderLabel(),
                 providerReady: isProviderConfigured(),
@@ -433,7 +450,8 @@ export class AdminAiController {
         try {
             const testResult = await AiSuggestionService.preview({
                 workspaceId: req.user!.workspaceId,
-                question: parsed.data.question
+                question: parsed.data.question,
+                phoneNumberId: parsed.data.phoneNumberId
             });
 
             if (req.accepts("json") && !req.accepts("html")) return res.json({ testResult });

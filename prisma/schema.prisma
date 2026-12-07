@@ -184,6 +184,13 @@ enum AiMode {
   AUTO
 }
 
+enum RagDocumentStatus {
+  PENDING
+  PROCESSING
+  READY
+  FAILED
+}
+
 /**
  * Qué hace la instalación con un mensaje que llega fuera del horario de
  * atención configurado (solo aplica cuando `businessHoursEnabled` es true).
@@ -412,6 +419,7 @@ model Workspace {
   aiSettings       AiSettings?
   aiUsageMonthly   AiUsageMonthly[]
   knowledgeEntries KnowledgeEntry[]
+  ragDocuments     RagDocument[]
   businessImports  BusinessImport[]
   guidedFlows      GuidedFlow[]
   pushSubscriptions PushSubscription[]
@@ -729,6 +737,9 @@ model WhatsAppNumber {
    * y este número apagado (o al revés, pero el workspace manda).
    */
   aiEnabled Boolean @default(true)
+
+  /** Habilita recuperación RAG solo en este número, además del flag global. */
+  ragEnabled Boolean @default(false)
 
   /**
    * Interruptor de flujos por número. El workspace también tiene su propio
@@ -1202,9 +1213,11 @@ model QuickReply {
   workspaceId String
   workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
 
-  /// Solo se establece para respuestas rápidas que envían un Flow de Meta.
+  /// Alcance opcional por WABA; null significa compartida con todas las cuentas.
   whatsappAccountId String?
   whatsappAccount   WhatsAppAccount? @relation(fields: [whatsappAccountId], references: [id], onDelete: SetNull)
+  /// Clave de unicidad para respuestas compartidas o específicas de una WABA.
+  scopeKey String @default("SHARED")
 
   title String
   /// TEXT, BUTTONS o LIST. El formato interactivo se valida contra los límites de WhatsApp.
@@ -1224,7 +1237,7 @@ model QuickReply {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  @@unique([workspaceId, title])
+  @@unique([workspaceId, scopeKey, title])
   @@index([workspaceId])
   @@index([whatsappAccountId])
   @@index([isActive])
@@ -1475,6 +1488,51 @@ model KnowledgeEntry {
   @@unique([workspaceId, sourceKey])
   @@index([workspaceId, isActive])
   @@index([workspaceId, priority])
+}
+
+/**
+ * Fuente documental. El original solo se conserva cifrado hasta terminar la indexación.
+ */
+model RagDocument {
+  id          String    @id
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  title            String
+  originalFilename String
+  checksum         String
+  sourceText       String?
+  embeddingModel   String?
+  status           RagDocumentStatus @default(PENDING)
+  phoneNumberIds   String[] @default([])
+  isShared         Boolean  @default(false)
+  totalChunks      Int      @default(0)
+  errorCode        String?
+
+  chunks RagChunk[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([workspaceId, checksum])
+  @@index([workspaceId, status])
+}
+
+/** El contenido se cifra; el vector se gestiona con SQL crudo en Prisma 7. */
+model RagChunk {
+  id         String      @id
+  documentId String
+  document   RagDocument @relation(fields: [documentId], references: [id], onDelete: Cascade)
+
+  position  Int
+  content   String
+  embedding Unsupported("vector(1536)")
+  sourceRef String?
+
+  createdAt DateTime @default(now())
+
+  @@unique([documentId, position])
+  @@index([documentId])
 }
 
 /**

@@ -165,6 +165,8 @@ const ENCRYPTED_FIELDS: Record<string, string[]> = {
      */
     Lead: ["name", "phone", "email", "notes", "fields"],
     KnowledgeEntry: ["question", "answer"],
+    RagDocument: ["title", "originalFilename", "sourceText"],
+    RagChunk: ["content"],
     AiSuggestion: ["body", "reason"]
 };
 

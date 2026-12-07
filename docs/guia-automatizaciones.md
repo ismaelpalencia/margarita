@@ -1,0 +1,37 @@
+# Guía de automatizaciones
+
+Esta guía ayuda a elegir la herramienta según lo que se quiere lograr. Las tres opciones tienen ejecuciones y límites distintos.
+
+## Quiero que la IA responda preguntas
+
+Usa la IA cuando el cliente hace preguntas y necesitas redactar una respuesta basada en información aprobada.
+
+1. Agrega preguntas y respuestas manuales en **IA → Conocimiento**. Conviene para horarios, precios, políticas y respuestas breves que deben ser exactas.
+2. Configura tono, límites y modo en **IA → Comportamiento**.
+3. Empieza en **Sugerencias**: una persona revisa cada borrador. Prueba escenarios reales anonimizados en **IA → Pruebas** antes de habilitar respuestas automáticas.
+4. Si hay manuales extensos, la biblioteca documental RAG puede complementar las preguntas manuales. Es opcional, requiere proveedor y configuración adicional, y no se debe activar en producción antes de completar la validación documentada en [`alcance-produccion.md`](alcance-produccion.md).
+
+La IA puede entregar la conversación a una persona si no encuentra información suficiente o si se cumple una regla de handoff. RAG no crea formularios y no alimenta los asistentes de WhatsApp Flows.
+
+## Quiero guiar una conversación con pasos y reglas
+
+Usa **Flujos guiados** para recopilar información mediante pasos, condiciones y derivaciones. Usa **Respuestas por palabra clave** para activar respuestas o automatizaciones locales al detectar expresiones configuradas.
+
+Ambas son automatizaciones de Margarita. Se configuran desde **IA → Automatizaciones** y no crean una pantalla interactiva nativa dentro de WhatsApp. Prueba las condiciones, las palabras clave y las rutas de derivación antes de habilitarlas.
+
+## Quiero mostrar un formulario dentro de WhatsApp
+
+Usa **WhatsApp Flows de Meta** para mostrar pantallas, preguntas y campos interactivos que el cliente responde en WhatsApp. Se administran desde **Administración → WhatsApp → Flows**, en la WABA correspondiente.
+
+Un borrador debe validarse y publicarse antes del envío. Su uso no equivale a un flujo guiado local y sus respuestas no se convierten automáticamente en campos de contacto o leads. Consulta [`guia-uso.md`](guia-uso.md) y [`alcance-produccion.md`](alcance-produccion.md) para las limitaciones vigentes del envío y los datos de respuesta.
+
+## Comparación rápida
+
+| Necesidad | Herramienta | Dónde se configura | Produce |
+| --- | --- | --- | --- |
+| Responder preguntas de clientes | IA + conocimiento | IA → Conocimiento / Comportamiento | Sugerencia o respuesta sujeta al modo y límites |
+| Recopilar datos mediante pasos y reglas locales | Flujos guiados | IA → Automatizaciones | Recorrido gestionado por Margarita |
+| Activar una acción por palabras configuradas | Respuestas por palabra clave | IA → Automatizaciones | Respuesta o flujo local |
+| Presentar campos y pantallas nativas de WhatsApp | WhatsApp Flows de Meta | Administración → WhatsApp → Flows | Formulario interactivo publicado en Meta |
+
+**Regla práctica:** preguntas y respuestas aprobadas → IA; un proceso conversacional local → flujos guiados o palabras clave; una pantalla interactiva dentro de WhatsApp → WhatsApp Flows de Meta.

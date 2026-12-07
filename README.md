@@ -13,6 +13,7 @@ Centraliza conversaciones que antes se atendían desde teléfonos o cuentas indi
 - Mensajes de texto y medios, plantillas aprobadas por Meta, respuestas rápidas, botones y listas.
 - Al escoger una plantilla en una conversación, el formulario muestra solo las variables de cuerpo, encabezado y enlace que esa plantilla requiere; la validación final sigue en el servidor.
 - Gestión administrativa de respuestas rápidas: crear, editar, activar, desactivar y eliminar con confirmación; eliminar una respuesta no altera los mensajes ya enviados.
+- Respuestas rápidas con alcance por WABA o compartidas explícitamente; en cada conversación solo aparecen las compartidas y las de la cuenta asociada a su número.
 - Campañas con plantillas, cola, pausa y reintentos sujetos a las reglas de Meta.
 - Paneles de administración y agente, equipo, sesiones, reportes, bitácora y respaldos. Las pantallas Angular se cargan por ruta para reducir el peso inicial sin cambiar sus URLs.
 - El panel Angular mantiene contexto explícito del número activo y navegación responsive. WhatsApp separa resumen, números, Flows y cuenta; Sistema separa resumen, configuración, seguridad y actividad. La reorganización conserva las mismas rutas, formularios y acciones.
@@ -35,7 +36,7 @@ Las llamadas requieren que la PWA esté abierta, el agente disponible y la conve
 ## Funciones en desarrollo y límites
 
 - **Varias WABA en un workspace:** está en desarrollo en `feat/multi-waba`. Ya hay nombre descriptivo por WABA, selección de cuentas, identificación de la WABA en el selector diario de teléfono, filtro de líneas por WABA en administración, aislamiento de recursos/envíos y validación de WABA para webhooks de mensajes y llamadas. Pasó una simulación local con dos WABA y tres teléfonos ficticios; faltan pruebas integrales con dos cuentas Meta reales y repetir la migración con un respaldo sanitizado de producción. La versión desplegada debe tratarse como una WABA por workspace; no agregues una segunda cuenta hasta completar esas validaciones.
-- **RAG:** no hay recuperación con embeddings/documentos implementada en esta versión. La referencia comercial de Pro está en desarrollo y no debe venderse como capacidad disponible hasta que se habilite y valide.
+- **RAG:** recuperación documental opt-in por número, con carga de TXT/Markdown y búsqueda híbrida con la base manual; requiere flags y proveedor de embeddings configurados. Sigue apagado por defecto, no se integra con los asistentes de Flows y no está disponible en producción hasta validar/aplicar la migración y probar proveedor, aislamiento y respaldo.
 - Un borrador de WhatsApp Flow no se envía: primero debe pasar la validación de Meta y publicarse. Después se envía desde una conversación abierta dentro de la ventana de atención de 24 horas. Fuera de esa ventana se necesita una plantilla aprobada con botón Flow, cuyo envío aún no está disponible en Margarita. Flows que necesitan un endpoint de intercambio de datos no son compatibles todavía; las respuestas recibidas se muestran en el mensaje y no se convierten automáticamente en campos del contacto o leads. Los flujos guiados del módulo de IA son una función distinta.
 - El editor visual existente admite solo su conjunto de componentes. Si un borrador contiene componentes no compatibles, no se debe reemplazar mediante el editor: se conserva en Meta y se informa que requiere una herramienta compatible. Una versión de un Flow publicado se crea como borrador separado; no se modifica el publicado en sitio.
 - Las respuestas rápidas tipo Flow requieren que el Flow continúe publicado y sólo se envían en una conversación elegible dentro de la ventana de 24 horas. No están disponibles para envíos masivos ni para la vista EJS antigua. Fuera de la ventana se necesita una plantilla Meta aprobada con botón Flow, cuyo envío aún no está disponible. Se guarda una referencia al Flow, no una copia de su JSON.
@@ -139,13 +140,16 @@ Los planes, límites y costos externos aprobados se mantienen en [`docs/precios.
 El índice y estado de la documentación están en [`docs/README.md`](docs/README.md). Referencias principales:
 
 - [`docs/alcance-produccion.md`](docs/alcance-produccion.md): estado funcional, arquitectura, límites y operación.
+- [`docs/guia-automatizaciones.md`](docs/guia-automatizaciones.md): cómo elegir entre IA, flujos locales y WhatsApp Flows de Meta.
 - [`docs/configuracion-por-negocio.md`](docs/configuracion-por-negocio.md): checklist de alta.
 - [`docs/precios.md`](docs/precios.md): fuente de verdad comercial.
 - [`docs/auditoria-panel.md`](docs/auditoria-panel.md): hallazgos y cobertura de la revisión funcional y de interfaz del panel.
 - [`docs/simulacion-paneles-pendientes.md`](docs/simulacion-paneles-pendientes.md): recorridos simulados por ruta y pendientes de validación visual.
+- [`docs/simulacion-flows-ia-rag.md`](docs/simulacion-flows-ia-rag.md): simulación, alcance y gates pendientes de Flows con IA y RAG.
+- [`docs/simulacion-panel-automatizacion-ia.md`](docs/simulacion-panel-automatizacion-ia.md): recorrido simulado del panel de Automatización, decisión de cuándo aporta RAG y una propuesta única de organización.
 - [`services/calls/README.md`](services/calls/README.md): arquitectura y configuración de llamadas.
 - [`frontend/README.md`](frontend/README.md): aplicación Angular.
 
 ## Límites conocidos
 
-La disponibilidad depende de Meta y de la infraestructura/configuración de cada instalación. El estado reportado por Meta no garantiza entrega al usuario final. La búsqueda de algunos datos cifrados es exacta, no parcial. La recepción entrante usa una sesión global del panel para agentes y administradores autorizados; Web Push es un aviso complementario y no garantiza atender con la PWA cerrada. No hay RAG, grabación ni transcripción en esta versión. La política de privacidad, conservación y facturación debe acordarse con cada negocio.
+La disponibilidad depende de Meta y de la infraestructura/configuración de cada instalación. El estado reportado por Meta no garantiza entrega al usuario final. La búsqueda de algunos datos cifrados es exacta, no parcial. La recepción entrante usa una sesión global del panel para agentes y administradores autorizados; Web Push es un aviso complementario y no garantiza atender con la PWA cerrada. RAG requiere flags, modelo/clave de embeddings y validación en staging; la asistencia para flows/documentos PDF aún no está disponible. No hay grabación ni transcripción. La política de privacidad, conservación y facturación debe acordarse con cada negocio.

@@ -4,6 +4,7 @@ import { AdminAiController } from "../controllers/admin-ai.controller";
 import { AdminFlowController } from "../controllers/admin-flow.controller";
 import { AdminAiImportController } from "../controllers/admin-ai-import.controller";
 import { AdminGuidedFlowController } from "../controllers/admin-guided-flow.controller";
+import { AdminRagController } from "../controllers/admin-rag.controller";
 
 /**
  * Capa de IA (fase 1: sugerencias).
@@ -25,6 +26,13 @@ router.post("/knowledge/delete-all", AdminAiController.deleteAllKnowledge);
 router.post("/knowledge/:id", AdminAiController.updateEntry);
 router.post("/knowledge/:id/active", AdminAiController.setEntryActive);
 router.post("/knowledge/:id/delete", AdminAiController.deleteEntry);
+
+/** Fuentes RAG: esta sección permanece deshabilitada hasta configurar el proveedor. */
+router.get("/rag/documents", AdminRagController.list);
+router.post("/rag/documents", AdminRagController.ingest);
+router.post("/rag/documents/:id/retry", AdminRagController.retry);
+router.delete("/rag/documents/:id", AdminRagController.remove);
+router.post("/rag/numbers/:id/toggle", AdminRagController.toggleNumber);
 
 /** Importar un documento de negocio y convertirlo en conocimiento/flujos. */
 router.get("/guided-flows", AdminGuidedFlowController.index);

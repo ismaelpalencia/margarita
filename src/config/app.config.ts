@@ -529,6 +529,32 @@ export const appConfig = {
         maxTokens: Number(process.env.AI_MAX_TOKENS) || 400,
         temperature: Number(process.env.AI_TEMPERATURE) || 0.3,
         /**
+         * RAG está separado del chat y permanece apagado hasta que exista un
+         * proveedor de embeddings validado y se active explícitamente.
+         */
+        rag: {
+            enabled: process.env.AI_RAG_ENABLED === "true",
+            embeddings: {
+                enabled: process.env.AI_EMBEDDINGS_ENABLED === "true",
+                baseUrl: process.env.AI_EMBEDDINGS_BASE_URL?.trim() || "",
+                apiKey: process.env.AI_EMBEDDINGS_API_KEY?.trim() || "",
+                model: process.env.AI_EMBEDDINGS_MODEL?.trim() || "",
+                dimensions: Number(process.env.AI_EMBEDDINGS_DIMENSIONS) || 1536,
+                minSimilarity:
+                    Math.min(
+                        1,
+                        Math.max(
+                            0.7,
+                            Number(process.env.AI_RAG_MIN_SIMILARITY) || 0.78
+                        )
+                    ),
+                timeoutMs:
+                    Number(process.env.AI_EMBEDDINGS_TIMEOUT_MS) || 15000,
+                maxInputChars:
+                    Number(process.env.AI_EMBEDDINGS_MAX_INPUT_CHARS) || 12000
+            }
+        },
+        /**
          * Precio de referencia en USD por millón de tokens. Se usa solo para
          * estimar el costo en Admin → IA y para el presupuesto mensual; el
          * cobro real lo hace el proveedor.

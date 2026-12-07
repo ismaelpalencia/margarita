@@ -1,6 +1,6 @@
 # Índice de documentación
 
-Este índice se revisó el **5 de diciembre de 2026** para ubicar fuentes vigentes, materiales históricos y documentos protegidos. La fecha en la tabla indica cuándo se comprobó su ubicación/estado; salvo que se indique “contenido revisado”, no es una certificación técnica línea por línea.
+Este índice se revisó el **6 de diciembre de 2026** para ubicar fuentes vigentes, materiales históricos y documentos protegidos. La fecha en la tabla indica cuándo se comprobó su ubicación/estado; salvo que se indique “contenido revisado”, no es una certificación técnica línea por línea.
 
 Usa `alcance-produccion.md` para el estado funcional, `precios.md` para oferta comercial y `configuracion-por-negocio.md` para cada alta. Los documentos legales y de seguridad deben conservarse y consultarse con su responsable.
 
@@ -23,6 +23,7 @@ Usa `alcance-produccion.md` para el estado funcional, `precios.md` para oferta c
 | [`dominios.md`](dominios.md) | Dominios y enrutamiento del producto | operativo | Clasificación 2026-11-25; verificar DNS actual por entorno |
 | [`facturacion.md`](facturacion.md) | Cobro, facturación y registro de pagos | operativo | 2026-11-25, alineado con precios; contrato gobierna términos |
 | [`guia-meta.md`](guia-meta.md) | Requisitos y pasos de Meta/WhatsApp | operativo | 2026-11-25, precio de implementación actualizado |
+| [`guia-automatizaciones.md`](guia-automatizaciones.md) | Cómo elegir entre IA, flujos locales y WhatsApp Flows de Meta | vigente | 2026-12-06, creado; validación con usuarios pendiente |
 | [`guia-plantillas.md`](guia-plantillas.md) | Guía operativa de plantillas | vigente | Clasificación 2026-11-25 |
 | [`guia-uso.md`](guia-uso.md) | Guía publicada para usuarios del panel | vigente | Clasificación 2026-11-25 |
 | [`ia-respuestas.md`](ia-respuestas.md) | Diseño técnico y operación de IA | operativo | Clasificación 2026-11-25; no implica disponibilidad de RAG |
@@ -46,6 +47,8 @@ Usa `alcance-produccion.md` para el estado funcional, `precios.md` para oferta c
 | [`simulacion-integral-uso-panel.md`](simulacion-integral-uso-panel.md) | Simulación de punta a punta y propuesta única para ordenar el panel | operativo | 2026-12-05, simulación estática |
 | [`simulacion-inspeccion-paneles-admin.md`](simulacion-inspeccion-paneles-admin.md) | Inspección simulada de todas las pantallas de administración y decisiones de reorganización | operativo | 2026-12-05, reorganización implementada; revisión visual pendiente |
 | [`simulacion-paneles-pendientes.md`](simulacion-paneles-pendientes.md) | Simulación ampliada por ruta y seguimiento de la primera pasada visual | operativo | 2026-12-05, código compilado; navegador pendiente |
+| [`simulacion-panel-automatizacion-ia.md`](simulacion-panel-automatizacion-ia.md) | Simulación del panel de Automatización/IA, alcance de RAG y propuesta única de navegación | operativo | 2026-12-06, propuesta implementada localmente; validación visual pendiente |
+| [`simulacion-flows-ia-rag.md`](simulacion-flows-ia-rag.md) | Simulación de los dos tipos de Flow con IA y propuesta de recuperación RAG con alcance por número | operativo | 2026-12-06, fundación implementada localmente; validación de staging pendiente |
 | [`venta/kit-comercial.md`](venta/kit-comercial.md) | Guion y proceso de calificación comercial | comercial | 2026-11-25, frase de precio actualizada |
 | [`venta/propuesta-workana.md`](venta/propuesta-workana.md) | Texto comercial para Workana | comercial | 2026-11-25, precio y alcance actualizados |
 | [`archive/README.md`](archive/README.md) | Criterios y lista de material archivado | histórico | 2026-11-25, creado |
