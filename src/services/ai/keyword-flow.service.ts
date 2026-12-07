@@ -38,7 +38,19 @@ export class AiKeywordFlowService {
                 : [{ createdAt: "asc" }, { id: "asc" }],
             select: { id: true }
         });
-        if (firstInbound?.id !== params.inboundMessageId) return false;
+        if (firstInbound?.id !== params.inboundMessageId) {
+            if (resetAt) {
+                await LogService.create({
+                    workspaceId: params.workspaceId,
+                    level: LogLevel.INFO,
+                    module: LogModule.AI,
+                    action: "AI_KEYWORD_RULES_TEST_SKIPPED",
+                    message: "La prueba de reglas no procesó este mensaje porque no fue el primer mensaje recibido después del reinicio.",
+                    payload: { conversationId: params.conversationId, whatsappNumberId: params.whatsappNumberId }
+                }).catch(() => undefined);
+            }
+            return false;
+        }
 
         const rules = await prisma.aiKeywordFlow.findMany({
             where: {
@@ -55,7 +67,19 @@ export class AiKeywordFlowService {
         const matchingRule = rules
             .filter((rule) => keywordTriggerMatches(params.text, rule.normalizedTrigger))
             .sort((a, b) => b.normalizedTrigger.length - a.normalizedTrigger.length || a.normalizedTrigger.localeCompare(b.normalizedTrigger, "es") || a.id.localeCompare(b.id))[0];
-        if (!matchingRule) return false;
+        if (!matchingRule) {
+            if (resetAt) {
+                await LogService.create({
+                    workspaceId: params.workspaceId,
+                    level: LogLevel.INFO,
+                    module: LogModule.AI,
+                    action: "AI_KEYWORD_RULES_TEST_NO_MATCH",
+                    message: "La prueba evaluó el primer mensaje después del reinicio y no encontró una regla activa coincidente.",
+                    payload: { conversationId: params.conversationId, whatsappNumberId: params.whatsappNumberId, activeRuleCount: rules.length }
+                }).catch(() => undefined);
+            }
+            return false;
+        }
 
         try {
             await MessageService.sendAutomaticReply({

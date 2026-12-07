@@ -257,6 +257,7 @@ interface WhatsAppFlowOption { id: string; name: string; }
 
         <aside class="detail-aside">
           <section class="detail-card"><h2>Datos del contacto</h2><dl><div><dt>Nombre</dt><dd>{{ contactName(model) }}</dd></div><div><dt>Teléfono</dt><dd>{{ model.conversation.contact.phone }}</dd></div><div><dt>Estado</dt><dd>{{ model.conversation.status === 'OPEN' ? 'Abierta' : 'Cerrada' }}</dd></div><div><dt>Origen</dt><dd>{{ model.conversation.source }}</dd></div><div><dt>Agente</dt><dd>{{ model.conversation.assignedUser?.name || 'Sin asignar' }}</dd></div></dl></section>
+          @if (isAdmin) { <section class="detail-card keyword-rules-card"><div class="keyword-rules-heading"><span aria-hidden="true"><ui-icon name="refresh"/></span><div><h2>Probar reglas por palabra</h2><p>Reinicia la elegibilidad de este chat. Confirma el aviso y después envía un mensaje nuevo desde el teléfono del cliente. La bienvenida no cambia.</p></div></div>@if (advanced(); as tools) { @if (tools.success === 'keyword_rules_reset') { <p class="keyword-rules-result" role="status">Prueba reiniciada. Ya puedes enviar el mensaje de prueba.</p> } @if (tools.error === 'keyword_rules_reset') { <p class="keyword-rules-result is-error" role="alert">No se pudo reiniciar la prueba. Vuelve a intentarlo.</p> } }<form [action]="keywordRulesResetUrl(model)" method="post" (submit)="confirmResetKeywordRules($event)"><button type="submit" class="keyword-rules-button"><ui-icon name="refresh"/><span>Reiniciar prueba de reglas</span></button></form></section> }
           <details class="detail-card media-library"><summary><span>Archivos</span><small>{{ mediaMessages().length }}</small></summary><div class="media-library-grid">@if (mediaMessages().length === 0) { <p class="no-tags">Sin archivos en esta conversación.</p> }@for (item of mediaMessages(); track item.id) { @if (item.type === 'IMAGE' || item.type === 'STICKER') { <button type="button" class="media-library-item media-library-image" (click)="openMediaPreview(item)" [attr.aria-label]="'Abrir ' + mediaLabel(item.type)"><img [src]="mediaFileUrl(item)" [alt]="mediaLabel(item.type)" loading="lazy"></button> } @else { <a class="media-library-item media-library-file" [href]="mediaFileUrl(item)" target="_blank" rel="noopener"><span>{{ mediaLabel(item.type) }}</span><small>{{ item.body || 'Abrir archivo' }}</small></a> } }</div></details>
           <section class="detail-card contact-block-card"><h2>Bloqueo en WhatsApp</h2>@if (model.conversation.whatsappBlockedAt) { <p class="blocked-contact-status" role="status">Contacto bloqueado en WhatsApp. El equipo no recibirá sus mensajes.</p><button type="button" class="unblock-contact-button" (click)="setContactBlocked(model, false)">Desbloquear contacto</button> } @else { <p>Impide que este número envíe mensajes a tu cuenta de WhatsApp Business. Es distinto de la baja interna.</p><button type="button" class="block-contact-button" (click)="setContactBlocked(model, true)">Bloquear contacto</button> }</section>
           @if (isAdmin && advanced(); as tools) { <section class="detail-card"><h2>Asignación</h2><form [action]="assignUrl(model)" method="post" class="advanced-form"><select name="agentId"><option value="">Sin asignar</option>@for (agent of tools.agents || []; track agent.id) { <option [value]="agent.id" [selected]="model.conversation.assignedUser?.name === agent.name">{{ agent.name }} · {{ agent.status }}</option> }</select><button type="submit">Guardar asignación</button></form></section> }
@@ -271,7 +272,6 @@ interface WhatsAppFlowOption { id: string; name: string; }
           @if (advanced(); as tools) {
             @if (tools.success) { <p class="advanced-notice">{{ advancedSuccessText(tools.success) }}</p> }
             @if (tools.error) { <p class="advanced-error">{{ advancedErrorText(tools.error) }}</p> }
-            @if (isAdmin) { <section class="detail-card"><h2>Reglas por palabra o frase</h2><p class="internal-copy">Las reglas se prueban con el primer mensaje entrante de este chat. Al reiniciar, el siguiente mensaje puede activar una regla del número actual. No cambia la bienvenida ni borra mensajes o leads.</p><form [action]="keywordRulesResetUrl(model)" method="post" (submit)="confirmResetKeywordRules($event)"><button type="submit" class="secondary-button">Reiniciar prueba de reglas</button></form></section> }
             @if (tools.aiSuggestion) { <section class="detail-card"><h2>Sugerencia de IA</h2><p>{{ tools.aiSuggestion.body }}</p>@if (!tools.aiSuggestion.handoff && tools.aiSuggestion.whatsappFlowId && tools.aiSuggestion.whatsappFlowCta) { <p class="internal-copy">Incluye el Flow «{{ tools.aiSuggestion.whatsappFlowName || 'WhatsApp Flow' }}» con el botón «{{ tools.aiSuggestion.whatsappFlowCta }}».</p><form [action]="aiSendFlowUrl(model, tools.aiSuggestion.id)" method="post" (submit)="confirmAiFlowSend($event)"><button type="submit">Enviar respuesta + Flow</button></form> }<form [action]="aiUseUrl(model, tools.aiSuggestion.id)" method="post"><button type="submit">Usar sugerencia como texto</button></form><form [action]="aiDiscardUrl(model, tools.aiSuggestion.id)" method="post"><button type="submit">Descartar</button></form></section> }
             <section class="detail-card"><h2>{{ tools.existingLead ? 'Lead vinculado' : 'Crear lead' }}</h2>
               @if (tools.existingLead) { <p>Este contacto ya está registrado como lead. Puedes actualizar sus datos.</p> }
@@ -919,8 +919,15 @@ export class AgentConversationPage implements OnDestroy {
     if (showLoading) this.loading.set(true);
     let scrollToLatest = false;
     try {
-      const deletedQuery = this.isAdmin && this.showDeleted() ? '?deleted=1' : '';
-      const response = await fetch(`${this.routeBase()}/${encodeURIComponent(this.id)}/data${deletedQuery}`, {
+      const query = new URLSearchParams();
+      if (this.isAdmin && this.showDeleted()) query.set('deleted', '1');
+      const pageQuery = new URLSearchParams(window.location.search);
+      for (const key of ['success', 'error']) {
+        const value = pageQuery.get(key);
+        if (value) query.set(key, value);
+      }
+      const detailQuery = query.size ? `?${query.toString()}` : '';
+      const response = await fetch(`${this.routeBase()}/${encodeURIComponent(this.id)}/data${detailQuery}`, {
         credentials: 'same-origin',
         headers: { Accept: 'application/json' },
       });
@@ -931,7 +938,7 @@ export class AgentConversationPage implements OnDestroy {
       scrollToLatest = !this.hasInitialScroll || this.shouldStickToBottom;
       this.data.set(result);
       this.hasInitialScroll = true;
-      void this.loadAdvanced(deletedQuery);
+      void this.loadAdvanced(detailQuery);
       if (this.callHistoryDetails?.nativeElement.open) this.refreshCallHistory();
       this.error.set('');
     } catch (reason: unknown) {
