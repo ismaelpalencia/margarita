@@ -9,6 +9,7 @@ estático).
 Las fuentes son las plantillas `.ejs` de esta misma carpeta:
 
 - `index.ejs` → `index.html`
+- `novedades.ejs` → `novedades.html`
 - `ia.ejs` → `ia.html`
 - `precios.ejs` → `precios.html`
 - `demo.ejs` → `demo.html`
@@ -34,6 +35,10 @@ assets de marca y los favicons, y **no borra** las plantillas, `assets/` ni el
 Los precios y alcances por plan viven en `src/content/pricing.ts`; la fuente
 comercial que gobierna es `docs/precios.md`. La guía de configuración publicada
 en esta carpeta se genera desde `docs/configuracion-por-negocio.md`.
+El resumen de producto de la portada y la página `/novedades` se mantiene en
+`src/content/releases.ts`; no cambies los HTML generados a mano. Confirma que
+las funciones anunciadas estén implementadas en `main` y aclara cualquier
+dependencia de Meta o servicios externos.
 
 ## Demo
 

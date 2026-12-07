@@ -1,0 +1,59 @@
+<%- include("_head") %>
+<%- include("_header") %>
+
+<main id="contenido">
+    <section class="release-hero">
+        <div class="container release-hero__inner">
+            <div>
+                <p class="section-kicker">Producto</p>
+                <h1><%= productRelease.name %></h1>
+                <p class="release-hero__lede"><%= productRelease.summary %></p>
+                <div class="hero__actions">
+                    <a class="btn btn--primary btn--lg" href="<%= supportWhatsappUrl %>" target="_blank" rel="noopener">Solicitar una demo</a>
+                    <a class="btn btn--secondary btn--lg" href="/precios">Consultar planes</a>
+                </div>
+            </div>
+            <aside class="release-callout">
+                <strong>Diseñada alrededor del trabajo diario</strong>
+                <p>Conversaciones, equipo y seguimiento en el mismo lugar. Las conexiones con Meta siguen bajo las reglas de cada cuenta y número.</p>
+            </aside>
+        </div>
+    </section>
+
+    <section class="section">
+        <div class="container">
+            <div class="section-head">
+                <p class="section-kicker">Qué puedes hacer</p>
+                <h2 class="section-title">Más herramientas para atender con contexto</h2>
+                <p class="section-lede">Las funciones disponibles dependen de los permisos, números y servicios configurados en cada instalación.</p>
+            </div>
+            <div class="release-list">
+                <% productRelease.highlights.forEach((item) => { %>
+                    <article class="release-item">
+                        <span class="release-item__mark" aria-hidden="true">✓</span>
+                        <div><h3><%= item.title %></h3><p><%= item.description %></p></div>
+                    </article>
+                <% }) %>
+            </div>
+        </div>
+    </section>
+
+    <section class="section section--muted">
+        <div class="container release-limits">
+            <div>
+                <p class="section-kicker">Disponibilidad</p>
+                <h2 class="section-title">Lo que depende de tu configuración</h2>
+            </div>
+            <ul><% productRelease.notes.forEach((note) => { %><li><%= note %></li><% }) %></ul>
+        </div>
+    </section>
+
+    <section class="section section--tight">
+        <div class="container release-bottom">
+            <p>¿Quieres revisar si esta configuración se adapta a tu operación?</p>
+            <div><a class="btn btn--primary" href="<%= supportWhatsappUrl %>" target="_blank" rel="noopener">Solicitar una demo</a> <a class="btn btn--secondary" href="/configuracion-por-negocio">Ver checklist de configuración</a></div>
+        </div>
+    </section>
+</main>
+
+<%- include("_footer") %>

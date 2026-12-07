@@ -786,3 +786,8 @@ html.dark .theme-toggle [data-theme-icon="sun"] {
 html.dark .theme-toggle [data-theme-icon="moon"] {
     display: none;
 }
+
+.app-build { display:flex; align-items:center; justify-content:space-between; gap:12px; max-width:1580px; margin:0 auto; padding:0 38px 18px; color:#718078; font-size:11px; }
+.app-build a { color:inherit; text-decoration:underline; text-underline-offset:2px; }
+.app-build a:hover { color:#287459; }
+@media(max-width:760px) { .app-build { padding:0 15px calc(82px + env(safe-area-inset-bottom)); font-size:10px; } }
