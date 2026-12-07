@@ -22,6 +22,10 @@ router.post("/languages", AdminAiController.saveLanguages);
 router.get("/flow-options", AdminAiController.flowOptions);
 router.get("/welcome-flows", AdminAiController.welcomeFlows);
 router.post("/welcome-flows", AdminAiController.saveWelcomeFlow);
+router.get("/keyword-flows", AdminAiController.keywordFlows);
+router.post("/keyword-flows", AdminAiController.saveKeywordFlow);
+router.post("/keyword-flows/:id/toggle", AdminAiController.toggleKeywordFlow);
+router.delete("/keyword-flows/:id", AdminAiController.deleteKeywordFlow);
 router.get("/knowledge-flows", AdminAiController.knowledgeFlows);
 router.post("/knowledge-flows", AdminAiController.saveKnowledgeFlow);
 

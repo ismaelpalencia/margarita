@@ -1,0 +1,84 @@
+import { LogLevel, LogModule, MessageDirection } from "@prisma/client";
+
+import { prisma } from "../../config/prisma";
+import { LogService } from "../log.service";
+import { MessageService } from "../message.service";
+import { keywordTriggerMatches } from "./keyword-trigger";
+
+/** Ejecuta una sola regla de campaña en el primer mensaje entrante del hilo. */
+export class AiKeywordFlowService {
+    static async trySend(params: {
+        workspaceId: string;
+        whatsappNumberId: string;
+        conversationId: string;
+        inboundMessageId: string;
+        text: string;
+    }): Promise<boolean> {
+        if (!params.text.trim()) return false;
+
+        const firstInbound = await prisma.message.findFirst({
+            where: { conversationId: params.conversationId, direction: MessageDirection.IN },
+            orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+            select: { id: true }
+        });
+        if (firstInbound?.id !== params.inboundMessageId) return false;
+
+        const rules = await prisma.aiKeywordFlow.findMany({
+            where: {
+                workspaceId: params.workspaceId,
+                whatsappNumberId: params.whatsappNumberId,
+                isActive: true,
+                whatsappNumber: {
+                    isActive: true,
+                    whatsappAccount: { isActive: true }
+                }
+            },
+            orderBy: [{ normalizedTrigger: "asc" }, { id: "asc" }]
+        });
+        const matchingRule = rules
+            .filter((rule) => keywordTriggerMatches(params.text, rule.normalizedTrigger))
+            .sort((a, b) => b.normalizedTrigger.length - a.normalizedTrigger.length || a.normalizedTrigger.localeCompare(b.normalizedTrigger, "es") || a.id.localeCompare(b.id))[0];
+        if (!matchingRule) return false;
+
+        try {
+            await MessageService.sendAutomaticReply({
+                workspaceId: params.workspaceId,
+                conversationId: params.conversationId,
+                body: matchingRule.message,
+                welcomeInboundMessageId: params.inboundMessageId,
+                aiModel: null,
+                flow: { id: matchingRule.flowId, name: matchingRule.flowName, cta: matchingRule.flowCta }
+            });
+        } catch (error) {
+            const attempted = await prisma.message.findUnique({
+                where: { aiWelcomeInboundMessageId: params.inboundMessageId },
+                select: { id: true }
+            });
+            await LogService.create({
+                workspaceId: params.workspaceId,
+                level: LogLevel.ERROR,
+                module: LogModule.AI,
+                action: "AI_KEYWORD_FLOW_SEND_FAILED",
+                message: "Falló el envío de la respuesta de campaña; no se intentará otra ruta para este mensaje.",
+                payload: { conversationId: params.conversationId, messageId: attempted?.id ?? null, ruleId: matchingRule.id, error: error instanceof Error ? error.message : String(error) }
+            }).catch(() => undefined);
+            return true;
+        }
+
+        await LogService.create({
+            workspaceId: params.workspaceId,
+            level: LogLevel.INFO,
+            module: LogModule.AI,
+            action: "AI_KEYWORD_FLOW_SENT",
+            message: "Se envió la respuesta de campaña con WhatsApp Flow.",
+            payload: {
+                conversationId: params.conversationId,
+                whatsappNumberId: params.whatsappNumberId,
+                ruleId: matchingRule.id,
+                trigger: matchingRule.trigger,
+                flowId: matchingRule.flowId
+            }
+        }).catch(() => undefined);
+        return true;
+    }
+}

@@ -41,6 +41,7 @@ import { AgentAbsenceReplyService } from "./agent-absence-reply.service";
 import { FlowService } from "./flow.service";
 import { GuidedFlowService } from "./guided-flow.service";
 import { AiWelcomeFlowService } from "./ai/welcome-flow.service";
+import { AiKeywordFlowService } from "./ai/keyword-flow.service";
 import { AiKnowledgeFlowService } from "./ai/knowledge-flow.service";
 import { BadgeService } from "./badge.service";
 import { PushService } from "./push.service";
@@ -506,6 +507,7 @@ export class MetaWebhookHandlerService {
                 let flowTriggered = false;
                 let guidedTriggered = false;
                 let welcomeTriggered = false;
+                let keywordFlowTriggered = false;
                 let aiFlowActionRouted = false;
 
                 const guidedInput = {
@@ -527,8 +529,27 @@ export class MetaWebhookHandlerService {
                     }
                 }
 
+                if (!guidedTriggered && parsed.interactiveType !== "nfm_reply" && !parsed.replyId) {
+                    try {
+                        keywordFlowTriggered = await AiKeywordFlowService.trySend({
+                            workspaceId,
+                            whatsappNumberId,
+                            conversationId: conversation.id,
+                            inboundMessageId: savedMessage.id,
+                            text: (parsed.body || parsed.replyTitle || "").trim()
+                        });
+                    } catch (error) {
+                        logger.warn(
+                            { error: error instanceof Error ? error.message : String(error), conversationId: conversation.id },
+                            "No se pudo ejecutar la regla de campaña; se detiene la respuesta automática para evitar una acción distinta."
+                        );
+                        keywordFlowTriggered = true;
+                    }
+                }
+
                 if (
                     !guidedTriggered &&
+                    !keywordFlowTriggered &&
                     parsed.interactiveType !== "nfm_reply" &&
                     !parsed.replyId
                 ) {
@@ -552,7 +573,7 @@ export class MetaWebhookHandlerService {
                 }
 
                 /** Una asociación FAQ→Flow explícita puede tomar la ruta antes de iniciar automatizaciones nuevas. */
-                if (!guidedTriggered && !welcomeTriggered && numberAiEnabled && parsed.interactiveType !== "nfm_reply" && !parsed.replyId) {
+                if (!guidedTriggered && !keywordFlowTriggered && !welcomeTriggered && numberAiEnabled && parsed.interactiveType !== "nfm_reply" && !parsed.replyId) {
                     try {
                         aiFlowActionRouted = await AiKnowledgeFlowService.hasMappedAction({
                             workspaceId,
@@ -566,7 +587,7 @@ export class MetaWebhookHandlerService {
                 }
 
                 /** Flujos guiados: secuencia determinista, sin IA. */
-                if (!guidedTriggered && !welcomeTriggered && !aiFlowActionRouted && numberGuidedFlowsEnabled && parsed.interactiveType !== "nfm_reply") {
+                if (!guidedTriggered && !keywordFlowTriggered && !welcomeTriggered && !aiFlowActionRouted && numberGuidedFlowsEnabled && parsed.interactiveType !== "nfm_reply") {
                 try {
                     guidedTriggered = await GuidedFlowService.handleIncoming(guidedInput);
                 } catch (error) {
@@ -588,6 +609,7 @@ export class MetaWebhookHandlerService {
                     numberFlowsEnabled &&
                     parsed.interactiveType !== "nfm_reply" &&
                     !welcomeTriggered &&
+                    !keywordFlowTriggered &&
                     !guidedTriggered &&
                     !aiFlowActionRouted &&
                     !parsed.replyId
@@ -615,6 +637,7 @@ export class MetaWebhookHandlerService {
 
                 if (
                     !welcomeTriggered &&
+                    !keywordFlowTriggered &&
                     !flowTriggered &&
                     !guidedTriggered &&
                     !aiFlowActionRouted &&
@@ -650,7 +673,7 @@ export class MetaWebhookHandlerService {
                  * validar la política antes de llamar al modelo. Si un flujo
                  * ya respondió, no se encola para no mandar dos mensajes.
                  */
-                if (parsed.interactiveType !== "nfm_reply" && !welcomeTriggered && !flowTriggered && !guidedTriggered && !absenceReplySent && numberAiEnabled) {
+                if (parsed.interactiveType !== "nfm_reply" && !welcomeTriggered && !keywordFlowTriggered && !flowTriggered && !guidedTriggered && !absenceReplySent && numberAiEnabled) {
                 try {
                     await enqueueSuggestion({
                         workspaceId,
