@@ -137,7 +137,7 @@ interface WhatsAppFlowOption { id: string; name: string; }
       </details>
       @if (operationNotice()) { <p class="composer-note" role="status">{{ operationNotice() }}</p> }
 
-      <div class="conversation-layout" [class.conversation-expanded]="conversationExpanded()">
+      <div class="conversation-layout" [class.conversation-expanded]="conversationExpanded()" [class.media-preview-active]="mediaPreview() !== null">
         <section class="chat-card">
           <header class="chat-heading"><div><strong>Conversación</strong><small>{{ model.conversation.operationalStatus }}@if (model.offHoursNow) { · Fuera de horario }</small></div><div class="chat-heading-actions"><a class="chat-tool-button" [href]="exportUrl(model)" aria-label="Descargar conversación completa" title="Descargar conversación completa"><ui-icon name="download"/><span>Descargar</span></a><button class="chat-tool-button" type="button" (click)="toggleConversationExpanded()" [attr.aria-label]="conversationExpanded() ? 'Salir de pantalla ampliada' : 'Ampliar conversación'" [title]="conversationExpanded() ? 'Salir de pantalla ampliada' : 'Ampliar conversación'"><ui-icon [name]="conversationExpanded() ? 'minimize' : 'expand'"/><span>{{ conversationExpanded() ? 'Reducir' : 'Ampliar' }}</span></button></div></header>
           @if (isAdmin) { <label class="deleted-toggle"><input type="checkbox" [checked]="showDeleted()" (change)="toggleDeleted($event)"> Mostrar mensajes eliminados</label> }
@@ -166,9 +166,9 @@ interface WhatsAppFlowOption { id: string; name: string; }
                   }
                   @if ((message.mediaId || message.mediaAvailable) && message.type === 'AUDIO') { <div class="audio-message-card"><span class="audio-message-icon"><ui-icon name="audio"/></span><div class="audio-message-content"><strong>{{ message.direction === 'OUT' ? 'Audio enviado' : 'Audio recibido' }}</strong><audio class="audio-player" controls preload="none" [src]="mediaFileUrl(message)" [attr.aria-label]="(message.direction === 'OUT' ? 'Audio enviado · ' : 'Audio recibido · ') + dateLabel(message.createdAt, model.timezone)">Tu navegador no puede reproducir este audio.</audio><a class="media-link" [href]="mediaFileUrl(message) + '?download=1'" download>Descargar audio</a></div></div> }
                   @else if (message.mediaId && (message.type === 'IMAGE' || message.type === 'STICKER')) { <button type="button" class="media-preview-button" (click)="openMediaPreview(message)" [attr.aria-label]="'Abrir ' + mediaLabel(message.type)"><img [src]="mediaFileUrl(message)" [alt]="mediaLabel(message.type)" loading="lazy"></button> }
-                  @else if (message.mediaId && message.type === 'VIDEO') { <video class="video-player" controls preload="metadata" [src]="mediaFileUrl(message)" [attr.aria-label]="'Video · ' + dateLabel(message.createdAt, model.timezone)">Tu navegador no puede reproducir este video.</video> }
-                  @else if (message.mediaId && message.type === 'DOCUMENT') { <a class="document-card" [href]="mediaFileUrl(message)" target="_blank" rel="noopener"><span class="document-icon" aria-hidden="true">▤</span><span><strong>{{ message.body || 'Documento' }}</strong><small>Abrir documento</small></span></a> }
-                  @else if (message.mediaId) { <a class="media-link" [href]="mediaFileUrl(message)" target="_blank" rel="noopener">{{ mediaLabel(message.type) }} · Abrir archivo</a> }
+                  @else if (message.mediaId && message.type === 'VIDEO') { <button type="button" class="media-preview-button media-preview-video" (click)="openMediaPreview(message)" aria-label="Vista previa de video">▶ Ver video</button> }
+                  @else if (message.mediaId && message.type === 'DOCUMENT') { <button type="button" class="document-card" (click)="openMediaPreview(message)"><span class="document-icon" aria-hidden="true">▤</span><span><strong>{{ message.body || 'Documento' }}</strong><small>Vista previa</small></span></button> }
+                  @else if (message.mediaId) { <button type="button" class="media-link media-preview-link" (click)="openMediaPreview(message)">{{ mediaLabel(message.type) }} · Vista previa</button> }
                   @if (isAdmin && message.mediaId && !message.deletedAt) { <button class="media-delete" type="button" (click)="removeRemoteMedia(message)">Eliminar archivo remoto y copia local</button> }
                   @if (message.type !== 'CONTACT' && message.body && !((message.mediaId || message.mediaAvailable) && isPlaceholder(message.body))) { <p>{{ message.body }}</p> }
                   @if (message.type !== 'CONTACT' && !message.body && !message.mediaId) { <p>[{{ message.type }}]</p> }
@@ -292,16 +292,22 @@ interface WhatsAppFlowOption { id: string; name: string; }
         </aside>
       </div>
       @if (mediaPreview(); as preview) {
-        <div class="media-lightbox" role="dialog" aria-modal="true" [attr.aria-label]="'Vista previa de ' + preview.label" (click)="onLightboxClick()" (wheel)="onMediaWheel($event)">
-          @if (previewImages().length > 1) { <button type="button" class="media-nav media-prev" (click)="$event.stopPropagation(); previousMedia()" aria-label="Imagen anterior">‹</button><button type="button" class="media-nav media-next" (click)="$event.stopPropagation(); nextMedia()" aria-label="Imagen siguiente">›</button> }
-          <button type="button" class="media-lightbox-close" (click)="$event.stopPropagation(); closeMediaPreview()" aria-label="Cerrar imagen">×</button>
-          <img [src]="preview.url" [alt]="preview.label" [style.transform]="'translate(' + mediaX() + 'px, ' + mediaY() + 'px) scale(' + mediaZoom() + ')'" (click)="$event.stopPropagation()" (dblclick)="$event.stopPropagation(); onMediaDoubleClick()" (pointerdown)="onMediaPointerDown($event)" (pointermove)="onMediaPointerMove($event)" (pointerup)="onMediaPointerUp($event)" (pointercancel)="onMediaPointerUp($event)">
-          <div class="media-lightbox-toolbar" (click)="$event.stopPropagation()">
-            <button type="button" (click)="zoomOut()" [disabled]="mediaZoom() <= 1" aria-label="Alejar imagen">−</button>
-            <button type="button" class="media-zoom-value" (click)="resetZoom()" aria-label="Restablecer zoom">{{ zoomPercent() }}%</button>
-            <button type="button" (click)="zoomIn()" [disabled]="mediaZoom() >= 4" aria-label="Acercar imagen">+</button>
+        <section class="conversation-media-viewer" role="dialog" aria-modal="false" [attr.aria-label]="'Vista previa de ' + preview.label">
+          <header><div><strong>{{ preview.label }}</strong><small>{{ mediaPreviewPosition() }}</small></div><button type="button" (click)="closeMediaPreview()" aria-label="Cerrar vista previa">×</button></header>
+          <div class="conversation-media-stage">
+            @if (preview.type === 'IMAGE' || preview.type === 'STICKER') {
+              @if (previewImages().length > 1) { <button type="button" class="media-nav media-prev" (click)="previousMedia()" aria-label="Imagen anterior">‹</button><button type="button" class="media-nav media-next" (click)="nextMedia()" aria-label="Imagen siguiente">›</button> }
+              <img [src]="preview.url" [alt]="preview.label" [style.transform]="'translate(' + mediaX() + 'px, ' + mediaY() + 'px) scale(' + mediaZoom() + ')'" (wheel)="onMediaWheel($event)" (dblclick)="onMediaDoubleClick()" (pointerdown)="onMediaPointerDown($event)" (pointermove)="onMediaPointerMove($event)" (pointerup)="onMediaPointerUp($event)" (pointercancel)="onMediaPointerUp($event)">
+            } @else if (preview.type === 'VIDEO') { <video controls preload="metadata" [src]="preview.url">Tu navegador no puede reproducir este video.</video> }
+            @else if (preview.type === 'AUDIO') { <audio controls preload="none" [src]="preview.url">Tu navegador no puede reproducir este audio.</audio> }
+            @else if (preview.type === 'DOCUMENT') { <iframe [attr.src]="preview.url" [title]="'Documento: ' + preview.label"></iframe> }
+            @else { <p>Este tipo de archivo no tiene vista previa integrada.</p> }
           </div>
-        </div>
+          <footer>
+            @if (preview.type === 'IMAGE' || preview.type === 'STICKER') { <button type="button" (click)="zoomOut()" [disabled]="mediaZoom() <= 1" aria-label="Alejar imagen">−</button><button type="button" class="media-zoom-value" (click)="resetZoom()">{{ zoomPercent() }}%</button><button type="button" (click)="zoomIn()" [disabled]="mediaZoom() >= 4" aria-label="Acercar imagen">+</button> }
+            <a [href]="preview.url + '?download=1'" download>Descargar archivo</a>
+          </footer>
+        </section>
       }
     }
   `,
@@ -337,7 +343,7 @@ export class AgentConversationPage implements OnDestroy {
   protected readonly sendingVoice = signal(false);
   protected readonly showJumpToLatest = signal(false);
   protected readonly conversationExpanded = signal(false);
-  protected readonly mediaPreview = signal<{ url: string; label: string } | null>(null);
+  protected readonly mediaPreview = signal<{ url: string; label: string; type: string; id: string } | null>(null);
   protected readonly mediaPreviewIndex = signal(0);
   protected readonly mediaZoom = signal(1);
   protected readonly mediaX = signal(0);
@@ -709,8 +715,13 @@ export class AgentConversationPage implements OnDestroy {
     const index = images.findIndex(({ id }) => id === message.id);
     this.resetZoom();
     this.mediaPreviewIndex.set(index >= 0 ? index : 0);
-    this.mediaPreview.set({ url: this.mediaFileUrl(message), label: this.mediaLabel(message.type) });
-    document.body.classList.add('media-preview-open');
+    this.mediaPreview.set({ url: this.mediaFileUrl(message), label: message.body || this.mediaLabel(message.type), type: message.type, id: message.id });
+  }
+  protected mediaPreviewPosition(): string {
+    const preview = this.mediaPreview();
+    if (!preview) return '';
+    if (preview.type !== 'IMAGE' && preview.type !== 'STICKER') return this.mediaLabel(preview.type);
+    return `${this.mediaPreviewIndex() + 1} de ${this.previewImages().length}`;
   }
   protected previousMedia(): void {
     const images = this.previewImages();
@@ -730,7 +741,6 @@ export class AgentConversationPage implements OnDestroy {
     this.resetZoom();
     this.mediaPointers.clear();
     this.mediaDragging.set(false);
-    document.body.classList.remove('media-preview-open');
   }
   protected zoomPercent(): number { return Math.round(this.mediaZoom() * 100); }
   protected zoomIn(): void { this.setMediaZoom(this.mediaZoom() * 1.25); }
