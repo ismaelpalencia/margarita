@@ -71,7 +71,7 @@ otras. Un administrador ve las de toda la empresa.
 | **Logs / Webhooks** | Qué pasó y por qué; lo que mandó Meta tal cual |
 | **Sistema / Respaldos** | Salud del servicio y copias de la base |
 | **Horarios** | Zona horaria, días, hora de apertura y cierre, y qué responde fuera de horario |
-| **Leads** | Contactos capturados con su correo e interés, con exportación a CSV |
+| **Leads** | Contactos capturados con su correo e interés, con exportación a CSV. Incluye métricas de primer contacto, mensajes, palabra inicial y atribución de Meta por número y periodo. |
 | **Reportes de servicio** | IA vs persona, primera respuesta, resolución sin persona y preguntas sin cobertura |
 
 > Algunas instalaciones antiguas muestran módulos adicionales según el giro con

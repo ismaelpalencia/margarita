@@ -3,6 +3,7 @@ import { Request, Response } from "express";
 
 import { prisma } from "../config/prisma";
 import { LeadService } from "../services/lead.service";
+import { LeadAcquisitionMetricsService } from "../services/lead-acquisition-metrics.service";
 import { getRequiredParam } from "../utils/request";
 import { LEAD_CSV_COLUMNS, LeadCsvColumn } from "../utils/lead-csv";
 
@@ -16,7 +17,7 @@ export class AdminLeadsController {
         const scope = unassigned
             ? { unassigned: true }
             : { whatsappNumberId: req.activeNumber?.id };
-        const [leads, unassignedLeadCount, flags, contacts] = await Promise.all([
+        const [leads, unassignedLeadCount, flags, contacts, metrics] = await Promise.all([
             LeadService.list(req.user!.workspaceId, status, scope),
             LeadService.countUnassigned(req.user!.workspaceId),
             prisma.workspace.findUniqueOrThrow({
@@ -55,7 +56,15 @@ export class AdminLeadsController {
                 },
                 orderBy: { updatedAt: "desc" },
                 take: 200
-            })
+            }),
+            req.activeNumber && !unassigned
+                ? LeadAcquisitionMetricsService.get({
+                      workspaceId: req.user!.workspaceId,
+                      whatsappNumberId: req.activeNumber.id,
+                      from: typeof req.query.from === "string" ? req.query.from : undefined,
+                      to: typeof req.query.to === "string" ? req.query.to : undefined
+                  })
+                : Promise.resolve(null)
         ]);
 
         if (req.accepts("json") && !req.accepts("html")) {
@@ -79,6 +88,7 @@ export class AdminLeadsController {
                     : null,
                 scope: unassigned ? "unassigned" : "number",
                 unassignedLeadCount,
+                metrics,
                 contacts: contacts.map((contact) => ({
                     id: contact.id,
                     profileName: contact.profileName,
