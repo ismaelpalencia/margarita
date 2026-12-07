@@ -98,8 +98,10 @@ type SendAutomaticReplyParams = {
     conversationId: string;
     body: string;
     buttons?: InteractiveButton[] | null;
-    aiSuggestionId: string;
+    aiSuggestionId?: string;
+    welcomeInboundMessageId?: string;
     aiModel: string | null;
+    flow?: { id: string; name: string; cta: string } | null;
 };
 
 type SendMediaMessageParams = {
@@ -553,9 +555,11 @@ export class MessageService {
         }
 
         /** Un reintento del worker devuelve el envío que ya existía. */
-        const alreadySent = await prisma.message.findUnique({
-            where: { aiSuggestionId: params.aiSuggestionId }
-        });
+        const alreadySent = params.aiSuggestionId
+            ? await prisma.message.findUnique({ where: { aiSuggestionId: params.aiSuggestionId } })
+            : params.welcomeInboundMessageId
+              ? await prisma.message.findUnique({ where: { aiWelcomeInboundMessageId: params.welcomeInboundMessageId } })
+              : null;
 
         if (alreadySent) {
             return alreadySent;
@@ -567,6 +571,10 @@ export class MessageService {
 
         if (conversation.contact.optOutAt || conversation.contact.pausedAt) {
             throw new Error("El contacto no admite mensajes.");
+        }
+
+        if (conversation.whatsappBlockedAt) {
+            throw new Error("Este contacto está bloqueado para mensajes de WhatsApp.");
         }
 
         if (conversation.aiPausedAt) {
@@ -588,7 +596,39 @@ export class MessageService {
 
         const buttons = params.buttons ?? [];
         /** Meta limita el cuerpo de un interactivo a 1024 caracteres. */
-        const useButtons = buttons.length > 0 && body.length <= 1024;
+        const flow = params.flow ?? null;
+        if (flow && body.length > 1024) {
+            throw new Error("La respuesta supera el límite de 1024 caracteres para enviarla junto con un Flow.");
+        }
+        const useFlow = Boolean(flow && body.length <= 1024);
+        const useButtons = !useFlow && buttons.length > 0 && body.length <= 1024;
+        let flowPayload: Record<string, unknown> | null = null;
+        if (useFlow && flow) {
+            const published = await WhatsAppCloudOperationsService.listPublishedFlows(
+                params.workspaceId,
+                credentials.whatsappAccountId
+            );
+            const publishedFlow = published.find((item) => item.id === flow.id);
+            if (!publishedFlow) throw new Error("El Flow configurado ya no está publicado en la cuenta de este número.");
+            flowPayload = {
+                messaging_product: "whatsapp",
+                recipient_type: "individual",
+                to: conversation.contact.phone,
+                type: "interactive",
+                interactive: {
+                    type: "flow",
+                    body: { text: body },
+                    action: {
+                        name: "flow",
+                        parameters: {
+                            flow_message_version: "3",
+                            flow_id: publishedFlow.id,
+                            flow_cta: flow.cta
+                        }
+                    }
+                }
+            };
+        }
 
         const localMessage = await prisma.message.create({
             data: {
@@ -596,13 +636,17 @@ export class MessageService {
                 conversationId: conversation.id,
                 sentByUserId: null,
                 direction: MessageDirection.OUT,
-                type: useButtons ? MessageType.INTERACTIVE : MessageType.TEXT,
+                type: useFlow || useButtons ? MessageType.INTERACTIVE : MessageType.TEXT,
                 status: MessageStatus.SENDING,
                 source: MessageSource.AUTOMATIC,
                 body,
                 aiSuggestionId: params.aiSuggestionId,
+                aiWelcomeInboundMessageId: params.welcomeInboundMessageId,
                 aiModel: params.aiModel,
-                metaPayload: useButtons
+                interactiveType: useFlow ? "flow" : null,
+                metaPayload: useFlow
+                    ? { type: "interactive", body, flowId: flow?.id, flowName: flow?.name, flowCta: flow?.cta, automatic: true, payload: flowPayload }
+                    : useButtons
                     ? {
                           type: "interactive",
                           body,
@@ -617,7 +661,9 @@ export class MessageService {
             }
         });
 
-        const payload = useButtons
+        const payload = useFlow && flowPayload
+            ? flowPayload
+            : useButtons
             ? interactivePayload({
                   to: conversation.contact.phone,
                   message: {
@@ -1363,6 +1409,7 @@ export class MessageService {
         conversationId: string;
         userId: string;
         role: UserRole;
+        aiSuggestionId?: string;
         input: { flowId: string; body: string; cta: string; footer?: string };
     }) {
         const conversation = await this.getConversationForSending(
@@ -1376,6 +1423,10 @@ export class MessageService {
             role: params.role,
             contact: conversation.contact
         });
+        if (params.aiSuggestionId) {
+            const previous = await prisma.message.findUnique({ where: { aiSuggestionId: params.aiSuggestionId } });
+            if (previous) return previous;
+        }
         if (conversation.whatsappBlockedAt) throw new Error("Este contacto está bloqueado para mensajes de WhatsApp.");
         if (!isConversationWindowOpen(conversation.lastIncomingMessageAt)) {
             throw new Error("La ventana de 24 horas está cerrada. Usa una plantilla aprobada.");
@@ -1421,6 +1472,10 @@ export class MessageService {
                 type: MessageType.INTERACTIVE,
                 status: MessageStatus.SENDING,
                 source: MessageSource.MANUAL,
+                aiSuggestionId: params.aiSuggestionId,
+                aiModel: params.aiSuggestionId
+                    ? (await prisma.aiSuggestion.findUnique({ where: { id: params.aiSuggestionId }, select: { model: true } }))?.model
+                    : null,
                 body,
                 interactiveType: "flow",
                 metaPayload: toPrismaJson({ flowId: flow.id, flowName: flow.name, payload })

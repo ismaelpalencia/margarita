@@ -34,6 +34,8 @@ export class GuidedFlowService {
         };
         replyId?: string | null;
         replyTitle?: string | null;
+        /** Permite continuar un run, sin iniciar uno nuevo en esta pasada. */
+        allowStart?: boolean;
     }): Promise<boolean> {
         const run = await prisma.guidedFlowRun.findUnique({
             where: { conversationId: params.conversationId },
@@ -78,6 +80,8 @@ export class GuidedFlowService {
              */
             return false;
         }
+
+        if (params.allowStart === false) return false;
 
         const flow = await this.findMatching(
             params.workspaceId,

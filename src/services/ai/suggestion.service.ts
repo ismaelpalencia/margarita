@@ -281,6 +281,20 @@ export class AiSuggestionService {
                   null)
                 : null;
 
+        const numberAccount = await prisma.whatsAppNumber.findFirst({
+            where: { id: job.conversation.whatsappNumber.id, isActive: true, whatsappAccount: { workspaceId: job.workspaceId, isActive: true } },
+            select: { whatsappAccountId: true }
+        });
+        const flowMapping = knowledge.length === 1 && !parsed.handoff && numberAccount && !(job.conversation.whatsappNumber.ragEnabled && appConfig.ai.rag.enabled)
+            ? await prisma.aiKnowledgeFlow.findFirst({
+                  where: {
+                      workspaceId: job.workspaceId,
+                      knowledgeEntryId: knowledge[0].id,
+                      whatsappAccountId: numberAccount.whatsappAccountId
+                  }
+              })
+            : null;
+
         const suggestion = await prisma.aiSuggestion.upsert({
             where: { inboundMessageId: inbound.id },
             create: {
@@ -293,6 +307,9 @@ export class AiSuggestionService {
                 handoff: parsed.handoff,
                 reason: parsed.reason,
                 model: completion.model,
+                whatsappFlowId: flowMapping?.flowId ?? null,
+                whatsappFlowName: flowMapping?.flowName ?? null,
+                whatsappFlowCta: flowMapping?.flowCta ?? null,
                 status: AiSuggestionStatus.PENDING
             },
             update: {
@@ -301,7 +318,10 @@ export class AiSuggestionService {
                 intent: parsed.intent,
                 handoff: parsed.handoff,
                 reason: parsed.reason,
-                model: completion.model
+                model: completion.model,
+                whatsappFlowId: flowMapping?.flowId ?? null,
+                whatsappFlowName: flowMapping?.flowName ?? null,
+                whatsappFlowCta: flowMapping?.flowCta ?? null
             }
         });
 
@@ -397,6 +417,7 @@ export class AiSuggestionService {
                 parsed,
                 knowledgeUsed: knowledge.length,
                 buttons: autoButtons,
+                flow: flowMapping ? { id: flowMapping.flowId, name: flowMapping.flowName, cta: flowMapping.flowCta } : null,
                 numberEnabled: job.conversation.whatsappNumber.aiEnabled,
                 settings
             });
@@ -420,6 +441,7 @@ export class AiSuggestionService {
         parsed: ParsedAiReply;
         knowledgeUsed: number;
         buttons: InteractiveButton[] | null;
+        flow: { id: string; name: string; cta: string } | null;
         numberEnabled: boolean;
         settings: Awaited<ReturnType<typeof AiSettingsService.get>>;
     }) {
@@ -528,6 +550,7 @@ export class AiSuggestionService {
                 conversationId: params.conversationId,
                 body: decision.text,
                 buttons: params.buttons,
+                flow: params.flow,
                 aiSuggestionId: params.suggestion.id,
                 aiModel: params.suggestion.model
             });

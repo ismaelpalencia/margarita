@@ -355,7 +355,7 @@ export class AdminConversationsController {
             agents: agents.map(({ id, name, status }) => ({ id, name, status })),
             templates: templates.map(({ id, name, language, components }) => ({ id, name, language, components })),
             quickReplies: quickReplies.map(({ id, title, type, body, interactiveData }) => ({ id, title, type, body, interactiveData })),
-            aiSuggestion: aiOn && aiSettings.enabled && aiSettings.mode === AiMode.SUGGEST && aiSuggestion ? { id: aiSuggestion.id, body: aiSuggestion.body, confidence: aiSuggestion.confidence, intent: aiSuggestion.intent, handoff: aiSuggestion.handoff, reason: aiSuggestion.reason, createdAt: aiSuggestion.createdAt } : null,
+            aiSuggestion: aiOn && aiSettings.enabled && aiSettings.mode === AiMode.SUGGEST && aiSuggestion ? { id: aiSuggestion.id, body: aiSuggestion.body, confidence: aiSuggestion.confidence, intent: aiSuggestion.intent, handoff: aiSuggestion.handoff, reason: aiSuggestion.reason, whatsappFlowId: aiSuggestion.whatsappFlowId, whatsappFlowName: aiSuggestion.whatsappFlowName, whatsappFlowCta: aiSuggestion.whatsappFlowCta, createdAt: aiSuggestion.createdAt } : null,
             aiSettings: { enabled: aiSettings.enabled, mode: aiSettings.mode, confidenceMin: aiSettings.confidenceMin },
             aiConversation,
             guidedFlowRun,
