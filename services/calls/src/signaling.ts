@@ -32,6 +32,7 @@ const state = new CallStateStore();
 const agentSockets = new Map<string, WebSocket>();
 const socketClaims = new WeakMap<WebSocket, CallClaims>();
 const socketVisible = new WeakMap<WebSocket, boolean>();
+const socketAlive = new WeakMap<WebSocket, boolean>();
 const socketTasks = new WeakMap<WebSocket, Promise<void>>();
 const rate = new Map<string, { at: number; count: number }>();
 const webhookTasks = new Map<string, Promise<void>>();
@@ -437,6 +438,16 @@ function closeSocket(socket: WebSocket): void {
 
 export function attachCallSignaling(server: Server): void {
   const wss = new WebSocketServer({ noServer: true, maxPayload: 16 * 1024 });
+  const heartbeat = setInterval(() => {
+    for (const socket of wss.clients) {
+      if (socket.readyState !== WebSocket.OPEN) continue;
+      if (socketAlive.get(socket) === false) { socket.terminate(); continue; }
+      socketAlive.set(socket, false);
+      socket.ping();
+    }
+  }, 25_000);
+  heartbeat.unref();
+  server.once("close", () => clearInterval(heartbeat));
   server.on("upgrade", (req, socket, head) => {
     const url = new URL(req.url || "/", "http://localhost");
     const ip = req.socket.remoteAddress || "unknown";
@@ -448,12 +459,21 @@ export function attachCallSignaling(server: Server): void {
     wss.handleUpgrade(req, socket, head, (client) => wss.emit("connection", client, req, claims));
   });
   wss.on("connection", (socket: WebSocket, _req: IncomingMessage, claims: CallClaims) => {
+    socketAlive.set(socket, true);
+    socket.on("pong", () => socketAlive.set(socket, true));
     const ready = claims.scope === "presence" ? validatePresence(claims) : contextForClaims(claims);
     void ready.then(() => {
       socketClaims.set(socket, claims);
       socketVisible.set(socket, false);
       const previous = agentSockets.get(claims.userId);
-      if (previous && previous !== socket) previous.close(4001, "Sesión de llamada reemplazada");
+      if (previous && previous !== socket && previous.readyState === WebSocket.OPEN) {
+        if (state.activeForAgent(claims.userId)) {
+          send(socket, "call:error", { message: "Las llamadas están activas en otra pestaña. Termina la llamada allí para cambiar de pestaña." });
+          socket.close(4001, "Llamada activa en otra pestaña");
+          return;
+        }
+        previous.close(4001, "Sesión de llamada reemplazada");
+      }
       agentSockets.set(claims.userId, socket);
       send(socket, "call:ready", { iceServers: [] });
       dispatchPendingIncoming(claims.userId, socket);
@@ -465,7 +485,12 @@ export function attachCallSignaling(server: Server): void {
           socketTasks.set(socket, task);
         } catch { send(socket, "call:error", { message: "Mensaje de llamada inválido." }); }
       });
-      socket.on("close", () => closeSocket(socket));
+      socket.on("close", (code) => {
+        const agentId = socketClaims.get(socket)?.userId;
+        const activeCall = agentId ? state.activeForAgent(agentId) : undefined;
+        console.info("Canal de señalización cerrado.", { closeCode: code, hadActiveCall: activeCall?.peer === socket });
+        closeSocket(socket);
+      });
       socket.on("error", () => closeSocket(socket));
     }).catch(() => { send(socket, "call:error", { message: "Tu sesión ya no tiene acceso a esta llamada." }); socket.close(4003); });
   });

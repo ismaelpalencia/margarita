@@ -43,6 +43,7 @@ export class CallFeatureService {
   private hangupTimeoutId: number | null = null;
   private retryId: number | null = null;
   private tokenRefreshId: number | null = null;
+  private retryResetId: number | null = null;
   private retryCount = 0;
   private manuallyDisconnected = false;
   private connecting: Promise<boolean> | null = null;
@@ -97,7 +98,8 @@ export class CallFeatureService {
     const connected = await this.connecting;
     this.connecting = null;
     if (connected) {
-      this.retryCount = 0;
+      if (this.retryResetId !== null) window.clearTimeout(this.retryResetId);
+      this.retryResetId = window.setTimeout(() => { this.retryCount = 0; this.retryResetId = null; }, 60_000);
       this.scheduleTokenRefresh();
       this.connectionStatus.set('connected');
       this.status.set('idle');
@@ -119,6 +121,8 @@ export class CallFeatureService {
     this.retryId = null;
     if (this.tokenRefreshId !== null) window.clearTimeout(this.tokenRefreshId);
     this.tokenRefreshId = null;
+    if (this.retryResetId !== null) window.clearTimeout(this.retryResetId);
+    this.retryResetId = null;
     const socket = this.socket;
     this.socket = null;
     this.tokenData = null;
@@ -237,10 +241,12 @@ export class CallFeatureService {
       const socket = new WebSocket(wsUrl);
       this.socket = socket;
       const ready = await new Promise<boolean>((resolve, reject) => {
+        let receivedReady = false;
         const timeout = window.setTimeout(() => reject(new Error('No responde el servicio de llamadas.')), 8000);
         socket.addEventListener('message', (event) => {
           const payload = JSON.parse(String(event.data)) as Record<string, unknown>;
           if (payload['event'] === 'call:ready') {
+            receivedReady = true;
             window.clearTimeout(timeout);
             socket.send(JSON.stringify({ event: 'call:visibility', visible: document.visibilityState === 'visible' }));
             resolve(true);
@@ -248,15 +254,20 @@ export class CallFeatureService {
           this.handleServerEvent(payload);
         });
         socket.addEventListener('error', () => { window.clearTimeout(timeout); reject(new Error('No se pudo conectar con el servicio de llamadas.')); }, { once: true });
-        socket.addEventListener('close', () => {
+        socket.addEventListener('close', (event) => {
+          window.clearTimeout(timeout);
+          if (event.code === 4001) {
+            this.manuallyDisconnected = true;
+            this.unavailableReason.set('Las llamadas ya están conectadas en otra pestaña.');
+            if (!receivedReady) reject(new Error(this.unavailableReason()));
+          } else if (!receivedReady) reject(new Error('La conexión de llamadas se cerró antes de estar lista.'));
           if (this.socket !== socket) return;
           this.connectionStatus.set('disconnected');
           this.connectionConversation.set('');
           if (this.status() === 'incoming' || this.status() === 'active' || this.status() === 'connecting') {
             this.fail('La conexión de llamadas se interrumpió.');
-            this.scheduleReconnect();
           }
-          else this.scheduleReconnect();
+          if (event.code !== 4001) this.scheduleReconnect();
         });
       });
       this.status.set('idle');
@@ -267,9 +278,9 @@ export class CallFeatureService {
         this.socket?.close();
         this.socket = null;
       }
-      this.unavailableReason.set(this.errorMessage(reason, 'El servicio de llamadas no está disponible.'));
+      if (!this.manuallyDisconnected) this.unavailableReason.set(this.errorMessage(reason, 'El servicio de llamadas no está disponible.'));
       this.status.set('idle');
-      if (!/no están configuradas|desactivadas|ya no tiene acceso|no puede recibir llamadas/i.test(this.unavailableReason())) this.scheduleReconnect();
+      if (!/no están configuradas|desactivadas|ya no tiene acceso|no puede recibir llamadas|ya están conectadas en otra pestaña/i.test(this.unavailableReason())) this.scheduleReconnect();
       return false;
     }
   }
