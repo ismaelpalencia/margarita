@@ -1,6 +1,6 @@
 # Margarita: alcance de producto y producción
 
-**Revisión:** 6 de diciembre de 2026. Este documento describe el estado del código del repositorio; no verifica el estado de un despliegue concreto. La disponibilidad de WhatsApp, llamadas, IA y almacenamiento depende de las cuentas y servicios configurados en cada instalación.
+**Revisión:** 7 de diciembre de 2026. Este documento describe el estado del código del repositorio; no verifica el estado de un despliegue concreto. La disponibilidad de WhatsApp, llamadas, IA y almacenamiento depende de las cuentas y servicios configurados en cada instalación.
 
 La analítica de mensajes enviados/entregados de WABA se añade en esta rama como consulta agregada e independiente; no modifica las rutas de envío ni sustituye los estados individuales. Las operaciones de Embedded Signup, registro de número y Flow Data Endpoint siguen pendientes y no deben anunciarse como terminadas. La simulación de sus escenarios y riesgos está en [`simulacion-implementacion-mejoras-meta.md`](simulacion-implementacion-mejoras-meta.md). La previsualización genérica de plantillas queda descartada hasta que Meta ofrezca un contrato soportado.
 
@@ -33,6 +33,7 @@ La landing presenta “Margarita 2.0” como etapa de evolución del producto y 
 - Preferencia Normal/Grande/Muy grande con escala más perceptible en mensajes y controles de escritura, sin escalar imágenes. El panel de conversación usa más altura disponible y los controles para grabar/revisar audio se mantienen compactos; las vistas previas usan el alto visible de la pantalla.
 - Respuesta automática opcional cuando no hay agentes habilitados para el número en estado disponible/en atención ni administradores con sesión activa, con activación manual para ausencias planificadas. Tiene mensaje y límite de repetición separados del horario comercial; si la regla de fuera de horario ya respondió, se evita duplicar mensajes.
 - IA configurable con conocimiento, personalidad/instrucciones acotadas, modos de sugerencia/respuesta, límites, presupuesto y handoff. En esta rama, una bienvenida de saludo exacto puede enviar texto + Flow por número, y una FAQ asociada a una WABA puede producir una respuesta de IA con CTA de Flow. En Sugerencias, la persona aprueba el envío compuesto desde la conversación.
+- Desde la conversación se puede restablecer, con confirmación, el estado de un flujo guiado activo o completado para que una regla vuelva a iniciar en ese chat. El borrado afecta el avance y los datos temporales del run; conserva mensajes y leads, y no modifica la bienvenida.
 - Llamadas entrantes y salientes de WhatsApp, sujetas a activación y configuración de Meta, Margarita, Call Service y TURN.
 - El footer común del panel muestra versión y commit del build en ejecución a agentes y administradores. Los datos vienen de `/panel/shell`; no acreditan por sí mismos que Meta o los servicios externos estén disponibles.
 - La interfaz de llamada está disponible en el panel de administración y de agente; muestra llamadas entrantes/activas y permite minimizar la ventana sin perder los controles.

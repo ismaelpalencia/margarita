@@ -1,6 +1,7 @@
 import { Request, Response } from "express";
 
 import { AiAutoReplyService } from "../services/ai/auto-reply.service";
+import { ConversationService } from "../services/conversation.service";
 import { GuidedFlowService } from "../services/guided-flow.service";
 import { getRequiredParam } from "../utils/request";
 
@@ -51,6 +52,40 @@ export class GuidedFlowConversationController {
             } catch {
                 return res.redirect(
                     `${basePath}/${conversationId}?error=guided_flow_end`
+                );
+            }
+        };
+    }
+
+    static reset(basePath: "/admin/conversations" | "/agent/conversations") {
+        return async (req: Request, res: Response) => {
+            const conversationId = getRequiredParam(req, "id");
+
+            try {
+                if (req.user!.role === "AGENT") {
+                    await ConversationService.getConversationForAgent(
+                        req.user!.workspaceId,
+                        req.user!.id,
+                        conversationId
+                    );
+                } else {
+                    await ConversationService.getConversationForAdmin(
+                        req.user!.workspaceId,
+                        conversationId
+                    );
+                }
+
+                const reset = await GuidedFlowService.resetForConversation(
+                    req.user!.workspaceId,
+                    conversationId
+                );
+
+                return res.redirect(
+                    `${basePath}/${conversationId}?success=${reset ? "guided_flow_reset" : "guided_flow_none"}`
+                );
+            } catch {
+                return res.redirect(
+                    `${basePath}/${conversationId}?error=guided_flow_reset`
                 );
             }
         };
