@@ -69,6 +69,10 @@ router.post(
     "/:id/guided-flow/end",
     GuidedFlowConversationController.finish("/admin/conversations")
 );
+router.post(
+    "/:id/guided-flow/reset",
+    GuidedFlowConversationController.reset("/admin/conversations")
+);
 router.post("/:id/reopen", AdminConversationsController.reopen);
 router.post("/:id/messages/:messageId/delete", AdminConversationsController.deleteMessage);
 router.post("/:id/messages/:messageId/restore", AdminConversationsController.restoreMessage);

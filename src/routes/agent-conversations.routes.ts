@@ -65,6 +65,10 @@ router.post(
     "/:id/guided-flow/end",
     GuidedFlowConversationController.finish("/agent/conversations")
 );
+router.post(
+    "/:id/guided-flow/reset",
+    GuidedFlowConversationController.reset("/agent/conversations")
+);
 router.post("/:id/messages/:messageId/delete", AgentConversationsController.deleteMessage);
 router.post("/:id/archive", AgentConversationsController.archive);
 router.post("/:id/unarchive", AgentConversationsController.unarchive);
