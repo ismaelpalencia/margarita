@@ -1,10 +1,10 @@
-import { LogLevel, LogModule, MessageDirection } from "@prisma/client";
+import { LogLevel, LogModule } from "@prisma/client";
 
 import { prisma } from "../../config/prisma";
 import { LogService } from "../log.service";
 import { MessageService } from "../message.service";
 
-/** Envía una sola bienvenida, solo al primer mensaje entrante de la conversación. */
+/** Envía como máximo una bienvenida por conversación, al primer saludo tras activarla. */
 export class AiWelcomeFlowService {
     static async trySend(params: {
         workspaceId: string;
@@ -16,15 +16,14 @@ export class AiWelcomeFlowService {
         const normalize = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[¡!¿?.,;:]/g, " ").replace(/\s+/g, " ").trim();
         const incoming = normalize(params.text);
         if (!incoming) return false;
-        const priorInbound = await prisma.message.findFirst({
+        const priorWelcome = await prisma.message.findFirst({
             where: {
                 conversationId: params.conversationId,
-                direction: MessageDirection.IN,
-                id: { not: params.inboundMessageId }
+                aiWelcomeInboundMessageId: { not: null }
             },
             select: { id: true }
         });
-        if (priorInbound) return false;
+        if (priorWelcome) return false;
 
         const config = await prisma.aiWelcomeFlow.findFirst({
             where: {

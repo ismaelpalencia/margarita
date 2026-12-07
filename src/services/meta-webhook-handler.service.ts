@@ -529,8 +529,6 @@ export class MetaWebhookHandlerService {
 
                 if (
                     !guidedTriggered &&
-                    workspace?.flowsEnabled &&
-                    numberFlowsEnabled &&
                     parsed.interactiveType !== "nfm_reply" &&
                     !parsed.replyId
                 ) {

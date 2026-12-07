@@ -84,7 +84,7 @@ Esta simulación no implementa cambios ni valida un Flow real en un teléfono. L
 
 La rama implementa el alcance propuesto con una configuración acotada:
 
-- La bienvenida se puede activar por número, selecciona un Flow publicado de la WABA de esa línea y acepta disparadores de saludo exactos. Se envía una sola vez por conversación, en respuesta al primer inbound que coincida, y solo con los motores de flujos del workspace y número habilitados.
+- La bienvenida se puede activar por número, selecciona un Flow publicado de la WABA de esa línea y acepta disparadores de saludo exactos. Se envía como máximo una vez por conversación, al primer saludo coincidente mientras no exista un envío de bienvenida, incluso en conversaciones que ya tenían historial. Tiene un interruptor propio independiente de IA y de flujos por palabra clave.
 - Las entradas de conocimiento activas se pueden asociar a un Flow y CTA por WABA. La ruta a la IA con Flow se prioriza antes de iniciar flujos nuevos, solo cuando la recuperación manual devuelve una única entrada asociada y RAG no está activo para ese número. Un flujo guiado ya activo conserva prioridad.
 - En Sugerencias, la tarjeta de IA deja claro qué Flow se abrirá y separa “Usar sugerencia como texto” de “Enviar respuesta + Flow”. En AUTO se reutiliza la decisión existente y la respuesta se envía en un único mensaje interactivo con cuerpo y CTA.
 - El servidor vuelve a validar publicación y pertenencia a la WABA del número al guardar y enviar. Los envíos usan claves de idempotencia, no registran SDP ni datos adicionales y no modifican el tratamiento de `nfm_reply`.
