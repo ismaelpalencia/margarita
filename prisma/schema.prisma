@@ -975,6 +975,9 @@ model Conversation {
    */
   lastOffHoursReplyAt DateTime?
 
+  /** Desde cuándo el siguiente mensaje puede volver a probar reglas por palabra/frase. */
+  keywordFlowResetAt DateTime?
+
   /** Sello separado para limitar respuestas automáticas por ausencia. */
   lastAgentAbsenceReplyAt DateTime?
 
@@ -1105,6 +1108,8 @@ model Message {
   complaints        Complaint[]
 
   createdAt DateTime @default(now())
+  /** Momento de recepción del webhook; no sustituye la fecha original del mensaje. */
+  webhookReceivedAt DateTime?
   updatedAt DateTime @updatedAt
 
   @@index([workspaceId])

@@ -5,7 +5,7 @@ import { LogService } from "../log.service";
 import { MessageService } from "../message.service";
 import { keywordTriggerMatches } from "./keyword-trigger";
 
-/** Ejecuta una sola regla de campaña en el primer mensaje entrante del hilo. */
+/** Ejecuta una sola regla en el primer mensaje entrante del hilo o desde su último reinicio de prueba. */
 export class AiKeywordFlowService {
     static async trySend(params: {
         workspaceId: string;
@@ -16,9 +16,26 @@ export class AiKeywordFlowService {
     }): Promise<boolean> {
         if (!params.text.trim()) return false;
 
+        const conversation = await prisma.conversation.findFirst({
+            where: {
+                id: params.conversationId,
+                workspaceId: params.workspaceId,
+                whatsappNumberId: params.whatsappNumberId
+            },
+            select: { keywordFlowResetAt: true }
+        });
+        if (!conversation) return false;
+
+        const resetAt = conversation.keywordFlowResetAt;
         const firstInbound = await prisma.message.findFirst({
-            where: { conversationId: params.conversationId, direction: MessageDirection.IN },
-            orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+            where: {
+                conversationId: params.conversationId,
+                direction: MessageDirection.IN,
+                ...(resetAt ? { webhookReceivedAt: { gt: resetAt } } : {})
+            },
+            orderBy: resetAt
+                ? [{ webhookReceivedAt: "asc" }, { id: "asc" }]
+                : [{ createdAt: "asc" }, { id: "asc" }],
             select: { id: true }
         });
         if (firstInbound?.id !== params.inboundMessageId) return false;

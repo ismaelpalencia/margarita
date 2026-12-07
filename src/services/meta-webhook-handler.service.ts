@@ -299,6 +299,7 @@ export class MetaWebhookHandlerService {
                 replyId: parsed.replyId ?? null,
                 replyTitle: parsed.replyTitle ?? null,
                 metaPayload: toPrismaJson(message),
+                webhookReceivedAt: new Date(),
                 createdAt: messageDate
             }
         });
