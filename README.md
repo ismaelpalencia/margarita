@@ -39,7 +39,7 @@ La presentación pública de Margarita 2.1 y la página [`/novedades`](https://m
 - Llamadas entrantes y salientes de WhatsApp cuando se configura el Call Service, Meta Calling y Cloudflare TURN. El audio viaja por WebRTC/SRTP entre navegador y Meta; TURN solo retransmite cuando hace falta.
 - Analítica Meta agregada de mensajes enviados/entregados por WABA, junto con costos y llamadas. Se consulta manualmente y muestra fallos de cada fuente por separado; no sustituye estados individuales ni facturación.
 - El panel de llamadas se muestra en las conversaciones de administradores y agentes: aviso entrante, controles de audio/colgado y ventana minimizable durante la llamada.
-- El administrador del negocio ve plan, fecha de vigencia y consumo en Estado del sistema. El operador administra pagos/planes con Margarita Ops (Go); cada cliente usa una instalación Railway aislada.
+- El administrador del negocio ve plan, fecha de vigencia y consumo en Estado del sistema; el control comercial queda fuera del panel del cliente.
 
 Las llamadas requieren que la PWA esté abierta, el agente disponible y la conversación accesible. No hay grabación ni transcripción.
 
@@ -122,7 +122,6 @@ El asistente inicial está en `/setup`. No uses credenciales, datos, tokens ni r
 | `npm run build` | Prisma, CSS, Angular, servidor y copia de recursos |
 | `npm --prefix frontend test -- --watch=false` | Pruebas Angular |
 | `npm run landing:build` | Genera el sitio estático en `landing/` |
-| `npm run ops:build` | Compila la CLI interna Margarita Ops (Go) |
 | `npm run test:integration` | Pruebas con PostgreSQL desechable y secretos de prueba |
 
 ## Pruebas
@@ -133,7 +132,7 @@ Para cambios de servidor ejecuta pruebas unitarias y typecheck; para Angular, bu
 
 El servicio principal se configura para Railway mediante `railway.json`; revisa variables, healthcheck, predeploy de migraciones y volumen persistente antes de cada publicación. `services/calls/` tiene Dockerfile y despliegue independiente. `landing/` se publica por separado como sitio estático; véase [`landing/README.md`](landing/README.md). Este repositorio no implica que un entorno concreto esté desplegado o correctamente configurado.
 
-Cada cliente se instala como proyecto Railway independiente con PostgreSQL y secretos propios; el sistema no es multi-tenant. La CLI interna Margarita Ops, escrita en Go, consulta instalaciones y registra pagos/planes después de que el operador confirme la transferencia. Su comando `provision` solo imprime una vista previa y no crea recursos ni despliega. El panel de cada negocio muestra plan, vigencia y consumo en modo de solo lectura. Consulta la guía interna [`docs/operacion-cli-clientes.md`](docs/operacion-cli-clientes.md) y la [configuración por negocio](docs/configuracion-por-negocio.md).
+Cada cliente se instala como proyecto Railway independiente con PostgreSQL y secretos propios; el sistema no es multi-tenant. El panel del negocio muestra plan, vigencia y consumo en modo de solo lectura. Consulta la [configuración por negocio](docs/configuracion-por-negocio.md).
 
 ## Seguridad
 

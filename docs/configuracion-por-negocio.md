@@ -18,7 +18,7 @@ Checklist reutilizable para incorporar una instalación/cliente de Margarita. Co
 | Proyecto Railway separado, base PostgreSQL y dominio del cliente |  | ☐ Pendiente | IDs internos del proyecto/servicio, sin credenciales |  | Sí |
 | Secreto OPS_API_TOKEN único y guardado en el gestor de secretos |  | ☐ Pendiente | Nombre de variable y responsable de custodia; nunca el valor |  | Sí |
 | Transferencia recibida y conciliada antes de activar |  | ☐ Pendiente | Referencia, importe y fecha en registro aprobado |  | Sí |
-| Plan activado por operador con Margarita Ops |  | ☐ Pendiente | Referencia de pago, operador y vigencia |  | Sí |
+| Plan activado por la herramienta interna del proveedor |  | ☐ Pendiente | Referencia de pago, operador y vigencia |  | Sí |
 | Panel del cliente muestra plan, vigencia y consumo esperados |  | ☐ Pendiente | Revisión desde cuenta administradora del negocio |  | Sí |
 
 ## Identidad del negocio
