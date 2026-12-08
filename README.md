@@ -1,4 +1,4 @@
-# Margarita
+# Margarita 2.1
 
 Margarita es una aplicación web para que un negocio opere WhatsApp Business Cloud API con un equipo. El panel operativo principal está construido en Angular; Express/TypeScript aplica autenticación, permisos, reglas de negocio e integración con Meta. La operación actual se considera de un negocio por instalación; alojar varios negocios en un despliegue compartido todavía requiere implementar y validar aislamiento multi-tenant.
 
@@ -8,7 +8,7 @@ Centraliza conversaciones que antes se atendían desde teléfonos o cuentas indi
 
 ## Funciones actuales
 
-La presentación pública del producto y la página [`/novedades`](https://margaritaapp.org/novedades) resumen capacidades actuales; su fuente es `src/content/releases.ts`. La versión y el commit que aparecen en el panel provienen del servidor de la instalación, por lo que pueden diferir entre despliegues.
+La presentación pública de Margarita 2.1 y la página [`/novedades`](https://margaritaapp.org/novedades) resumen capacidades actuales; su fuente es `src/content/releases.ts`. La versión y el commit que aparecen en el panel provienen del servidor de la instalación, por lo que pueden diferir entre despliegues.
 
 - Bandeja compartida, asignación, historial, notas internas, etiquetas y acciones masivas.
 - Contactos, consentimiento declarado, bajas y bloqueos operativos.
@@ -41,7 +41,7 @@ Las llamadas requieren que la PWA esté abierta, el agente disponible y la conve
 
 ## Funciones en desarrollo y límites
 
-- **Varias WABA en un workspace:** está en desarrollo en `feat/multi-waba`. Ya hay nombre descriptivo por WABA, selección de cuentas, identificación de la WABA en el selector diario de teléfono, filtro de líneas por WABA en administración, aislamiento de recursos/envíos y validación de WABA para webhooks de mensajes y llamadas. Pasó una simulación local con dos WABA y tres teléfonos ficticios; faltan pruebas integrales con dos cuentas Meta reales y repetir la migración con un respaldo sanitizado de producción. La versión desplegada debe tratarse como una WABA por workspace; no agregues una segunda cuenta hasta completar esas validaciones.
+- **Varias WABA en un workspace:** el panel organiza cuentas con nombre descriptivo, teléfonos, recursos y operaciones por WABA. Las respuestas rápidas pueden limitarse a una WABA o compartirse; Flows, plantillas y envíos se validan contra la cuenta del número activo. La conexión y elegibilidad de cada cuenta siguen dependiendo de Meta y deben comprobarse por instalación.
 - **RAG:** recuperación documental opt-in por número, con carga de TXT/Markdown y búsqueda híbrida con la base manual; requiere flags y proveedor de embeddings configurados. Sigue apagado por defecto y no se asocia automáticamente con acciones de WhatsApp Flow. La nueva migración de bienvenida y asociaciones FAQ→Flow debe aplicarse antes de desplegar esta versión; valida la WABA y el Flow publicados con un número de prueba. Consulta la [simulación de bienvenida e IA + Flow](docs/simulacion-ia-bienvenida-flow.md).
 - La previsualización genérica de plantillas vía `message_template_previews` no está implementada: la referencia actual de Meta no expone una operación soportada para este uso. El envío de la plantilla sigue el flujo actual y Meta conserva la aprobación.
 - Embedded Signup, registro de teléfonos por API y Flows con endpoint de intercambio cifrado están pendientes; requieren elegibilidad, configuración y validación con una WABA de pruebas.

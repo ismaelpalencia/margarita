@@ -1,8 +1,8 @@
 /** Novedades públicas construidas únicamente con capacidades presentes en main. */
 export const PRODUCT_RELEASE = {
-    name: "Margarita 2.0",
+    name: "Margarita 2.1",
     summary:
-        "Una operación de WhatsApp más completa: el equipo comparte conversaciones, organiza el seguimiento y usa automatizaciones cuando las necesita.",
+        "Más control para operar varias cuentas y números: conversaciones, respuestas rápidas, Flows y medios desde el mismo panel.",
     highlights: [
         {
             title: "Una bandeja para el equipo",
@@ -12,7 +12,17 @@ export const PRODUCT_RELEASE = {
         {
             title: "Respuestas rápidas con opciones interactivas",
             description:
-                "Prepara texto, botones, listas y accesos a WhatsApp Flows publicados, según las reglas de Meta y la ventana de atención."
+                "Prepara texto, botones, listas y accesos a WhatsApp Flows publicados. Asigna cada respuesta a una WABA o compártela entre cuentas."
+        },
+        {
+            title: "Recursos organizados por WABA y número",
+            description:
+                "Identifica cada cuenta por su nombre, cambia de línea con contexto y usa respuestas rápidas y Flows asociados a la cuenta correcta."
+        },
+        {
+            title: "Emojis y stickers en el chat",
+            description:
+                "Inserta emojis en el mensaje y envía stickers WebP estáticos desde la conversación; también puedes ver stickers recibidos."
         },
         {
             title: "Automatización con control del equipo",
@@ -27,7 +37,7 @@ export const PRODUCT_RELEASE = {
         {
             title: "Contexto para cada número conectado",
             description:
-                "Cambia el número operativo desde el panel y consulta conversaciones y recursos disponibles para la instalación. La configuración multi-WABA requiere validación por negocio."
+                "Cambia el número operativo desde el panel y conserva el contexto de la cuenta al consultar conversaciones y recursos de WhatsApp."
         },
         {
             title: "Historial y seguimiento operativo",
