@@ -45,7 +45,8 @@ import { decryptSecret } from "../utils/crypto";
 import { describeMetaError } from "../utils/meta-error";
 import {
     buildMediaMessagePayload,
-    classifyUpload
+    classifyUpload,
+    validateStaticWebpSticker
 } from "../utils/media-message";
 import { emitToWorkspaceAndUsers } from "../sockets";
 import { LogService } from "./log.service";
@@ -1820,9 +1821,18 @@ export class MessageService {
             );
         }
 
+        if (upload.type === MessageType.STICKER) {
+            const filename = sanitizeFilename(params.file.originalname, "sticker.webp");
+            if (!filename.toLowerCase().endsWith(".webp")) {
+                throw new Error("El sticker debe ser un archivo WebP.");
+            }
+            const stickerValidation = validateStaticWebpSticker(buffer);
+            if (!stickerValidation.ok) throw new Error(stickerValidation.reason);
+        }
+
         const credentials = await this.getSendingCredentials(conversation);
 
-        const caption = params.caption?.trim() || null;
+        const caption = upload.type === MessageType.STICKER ? null : params.caption?.trim() || null;
 
         const localMessage = await prisma.message.create({
             data: {

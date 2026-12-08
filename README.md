@@ -13,6 +13,7 @@ La presentación pública del producto y la página [`/novedades`](https://marga
 - Bandeja compartida, asignación, historial, notas internas, etiquetas y acciones masivas.
 - Contactos, consentimiento declarado, bajas y bloqueos operativos.
 - Mensajes de texto y medios, plantillas aprobadas por Meta, respuestas rápidas, botones y listas.
+- El compositor inserta emojis en el punto del cursor y envía stickers estáticos WebP desde la conversación; la recepción y vista previa de stickers también está disponible.
 - Al escoger una plantilla en una conversación, el formulario muestra solo las variables de cuerpo, encabezado y enlace que esa plantilla requiere; la validación final sigue en el servidor.
 - Gestión administrativa de respuestas rápidas: crear, editar, activar, desactivar y eliminar con confirmación; eliminar una respuesta no altera los mensajes ya enviados.
 - Respuestas rápidas con alcance por WABA o compartidas explícitamente; en cada conversación solo aparecen las compartidas y las de la cuenta asociada a su número.
@@ -49,6 +50,7 @@ Las llamadas requieren que la PWA esté abierta, el agente disponible y la conve
 - Las respuestas rápidas tipo Flow requieren que el Flow continúe publicado y sólo se envían en una conversación elegible dentro de la ventana de 24 horas. No están disponibles para envíos masivos ni para la vista EJS antigua. Fuera de la ventana se necesita una plantilla Meta aprobada con botón Flow, cuyo envío aún no está disponible. Se guarda una referencia al Flow, no una copia de su JSON.
 - El envío masivo de respuestas rápidas aplica las mismas reglas existentes de permisos, contacto y ventana; fuera de las 24 horas se requiere una plantilla aprobada.
 - Las llamadas dependen de configuración externa, permisos Meta, micrófono, conectividad y servicio Calls. No se contestan con la PWA cerrada; no se graban ni transcriben.
+- Los stickers enviados deben ser WebP estáticos de máximo 100 KB y solo se envían dentro de la ventana de 24 horas. No hay todavía una biblioteca compartida de stickers ni envío de stickers animados.
 - Meta factura por separado mensajes y llamadas. Cloudflare TURN e IA pueden generar cargos por uso; no se promete consumo ilimitado.
 - Margarita no es un CRM/ERP, pasarela de pagos, servicio de reservas ni herramienta de envío sin consentimiento. No crea ni aprueba las plantillas de Meta.
 - Los roles operan dentro del espacio/instalación y los agentes pueden tener una lista de números permitidos. Esto no equivale a una matriz independiente de permisos por acción.

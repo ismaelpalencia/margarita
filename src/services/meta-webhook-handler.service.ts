@@ -752,6 +752,9 @@ export class MetaWebhookHandlerService {
         if (parsed.type === MessageType.IMAGE) {
             void prefetchMedia(savedMessage);
         }
+        if (parsed.type === MessageType.STICKER) {
+            void prefetchMedia(savedMessage);
+        }
 
         await LogService.create({
             workspaceId,
@@ -896,6 +899,15 @@ export class MetaWebhookHandlerService {
                 body: message.video?.caption || "[Video]",
                 mediaId: message.video?.id || null,
                 mimeType: message.video?.mime_type || null
+            };
+        }
+
+        if (message.type === "sticker") {
+            return {
+                type: MessageType.STICKER,
+                body: "[Sticker]",
+                mediaId: message.sticker?.id || null,
+                mimeType: message.sticker?.mime_type || "image/webp"
             };
         }
 
