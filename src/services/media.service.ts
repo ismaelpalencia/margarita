@@ -1,5 +1,5 @@
 import axios from "axios";
-import { Message, UserRole } from "@prisma/client";
+import { LogLevel, LogModule, MediaScanStatus, Message, UserRole } from "@prisma/client";
 
 import { appConfig } from "../config/app.config";
 import { prisma } from "../config/prisma";
@@ -9,15 +9,16 @@ import { describeMetaError } from "../utils/meta-error";
 import {
     buildMediaRelativePath,
     extensionFromMime,
-    mediaFileExists,
-    mediaFileSize,
     openStoredMedia,
-    readMediaStream,
     storeMediaFile,
     sanitizeFilename,
-    writeMediaFile
+    deleteStoredMedia
 } from "./media-storage.service";
-import { LogLevel, LogModule } from "@prisma/client";
+import {
+    MalwareDetectedError,
+    MediaScannerUnavailableError,
+    scanMediaBuffer
+} from "./media-scan.service";
 import { LogService } from "./log.service";
 import { assignedAgentConversationWhere } from "./agent-number-access.service";
 
@@ -26,6 +27,9 @@ export class MediaAccessError extends Error {}
 
 /** El archivo no se pudo obtener (de Meta o del disco). */
 export class MediaDownloadError extends Error {}
+
+/** El adjunto fue identificado como potencialmente malicioso. */
+export class MediaBlockedError extends Error {}
 
 export type StoredMedia = {
     stream: NodeJS.ReadableStream;
@@ -134,6 +138,10 @@ async function downloadFromMeta(message: Message): Promise<{
 
     const mediaUrl = info.data?.url;
 
+    if (Number(info.data?.file_size) > appConfig.mediaMaxBytes) {
+        throw new MediaDownloadError("El archivo supera el límite de tamaño permitido.");
+    }
+
     if (!mediaUrl) {
         throw new MediaDownloadError(
             "Meta no devolvió la dirección del archivo."
@@ -152,8 +160,13 @@ async function downloadFromMeta(message: Message): Promise<{
     const disposition = String(download.headers["content-disposition"] || "");
     const match = disposition.match(/filename\*?=(?:UTF-8'')?"?([^";]+)"?/i);
 
+    const buffer = Buffer.from(download.data);
+    if (buffer.length > appConfig.mediaMaxBytes) {
+        throw new MediaDownloadError("El archivo supera el límite de tamaño permitido.");
+    }
+
     return {
-        buffer: Buffer.from(download.data),
+        buffer,
         mimeType: info.data.mime_type || message.mimeType || null,
         filename: match ? decodeURIComponent(match[1]) : null
     };
@@ -195,6 +208,95 @@ async function recordFailure(message: Message, error: unknown) {
     return detail;
 }
 
+function destroyReadable(stream: NodeJS.ReadableStream): void {
+    (stream as NodeJS.ReadableStream & { destroy?: () => void }).destroy?.();
+}
+
+async function readStreamLimited(stream: NodeJS.ReadableStream, maxBytes: number): Promise<Buffer> {
+    return new Promise((resolve, reject) => {
+        const chunks: Buffer[] = [];
+        let size = 0;
+        let settled = false;
+        const fail = (error: Error) => {
+            if (settled) return;
+            settled = true;
+            destroyReadable(stream);
+            reject(error);
+        };
+        stream.on("data", (chunk: Buffer | Uint8Array) => {
+            const part = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+            size += part.length;
+            if (size > maxBytes) {
+                fail(new MediaScannerUnavailableError("El archivo supera el límite de análisis."));
+                return;
+            }
+            chunks.push(part);
+        });
+        stream.on("error", (error: Error) => fail(error));
+        stream.on("end", () => {
+            if (settled) return;
+            settled = true;
+            resolve(Buffer.concat(chunks, size));
+        });
+    });
+}
+
+async function scanAndMarkClean(message: Message, buffer: Buffer) {
+    const result = await scanMediaBuffer(buffer);
+    await prisma.message.update({
+        where: { id: message.id },
+        data: {
+            mediaScanStatus: MediaScanStatus.CLEAN,
+            mediaScannedAt: new Date(),
+            mediaScanError: null,
+            mediaSha256: result.sha256
+        }
+    });
+    return result;
+}
+
+async function recordScanFailure(message: Message, error: unknown, storedPath = message.mediaPath, storedSize = message.mediaSize): Promise<never> {
+    const blocked = error instanceof MalwareDetectedError;
+    const detail = blocked
+        ? "El antivirus detectó contenido potencialmente malicioso."
+        : error instanceof Error
+          ? error.message
+          : "No se pudo completar el análisis de seguridad.";
+
+    if (storedPath) {
+        await deleteStoredMedia(storedPath).catch(() => undefined);
+    }
+    await prisma.message.update({
+        where: { id: message.id },
+        data: {
+            mediaScanStatus: blocked ? MediaScanStatus.BLOCKED : MediaScanStatus.ERROR,
+            mediaScannedAt: blocked ? new Date() : null,
+            mediaScanError: detail,
+            mediaSha256: null,
+            mediaPath: blocked ? null : storedPath,
+            mediaSize: blocked ? null : storedSize,
+            mediaDownloadedAt: blocked ? null : message.mediaDownloadedAt,
+            mediaDownloadError: detail
+        }
+    }).catch(() => undefined);
+
+    await LogService.create({
+        workspaceId: message.workspaceId,
+        level: blocked ? LogLevel.WARN : LogLevel.ERROR,
+        module: LogModule.MESSAGE,
+        action: blocked ? "MEDIA_SCAN_BLOCKED" : "MEDIA_SCAN_UNAVAILABLE",
+        message: blocked
+            ? "Se bloqueó un archivo detectado como potencialmente malicioso."
+            : "Un archivo quedó sin entregar porque no se pudo analizar.",
+        payload: { messageId: message.id, type: message.type }
+    }).catch(() => undefined);
+
+    if (blocked) throw new MediaBlockedError(detail);
+    throw new MediaDownloadError("No se pudo analizar el archivo de forma segura. Inténtalo más tarde.");
+}
+
+const mediaRequestsInFlight = new Map<string, Promise<StoredMedia>>();
+
 /**
  * Garantiza que el archivo esté en disco y devuelve un stream para
  * servirlo. La descarga desde Meta ocurre la primera vez que alguien abre
@@ -203,27 +305,67 @@ async function recordFailure(message: Message, error: unknown) {
 export async function ensureStoredMedia(
     message: Message
 ): Promise<StoredMedia> {
-    if (message.mediaPath) {
-        try {
-            const stored = await openStoredMedia(message.mediaPath);
+    const running = mediaRequestsInFlight.get(message.id);
+    if (running) return running;
+    const request = ensureStoredMediaOnce(message);
+    mediaRequestsInFlight.set(message.id, request);
+    try {
+        return await request;
+    } finally {
+        if (mediaRequestsInFlight.get(message.id) === request) mediaRequestsInFlight.delete(message.id);
+    }
+}
 
-            return {
-                stream: stored.stream,
-                size: stored.size,
-                mimeType: message.mimeType || "application/octet-stream",
-                filename: sanitizeFilename(
-                    message.mediaFilename ||
-                        filenameFromPayload(message) ||
-                        `archivo-${message.id}`
-                )
-            };
+async function ensureStoredMediaOnce(message: Message): Promise<StoredMedia> {
+    const current = await prisma.message.findFirst({
+        where: { id: message.id, workspaceId: message.workspaceId },
+        select: { mediaScanStatus: true, mediaPath: true, mediaSize: true, mediaFilename: true, mediaDownloadedAt: true }
+    });
+    if (!current) throw new MediaDownloadError("El mensaje ya no está disponible.");
+    if (current.mediaScanStatus === MediaScanStatus.BLOCKED) {
+        throw new MediaBlockedError("El antivirus detectó contenido potencialmente malicioso.");
+    }
+
+    if (current.mediaPath) {
+        let stored: Awaited<ReturnType<typeof openStoredMedia>> | null = null;
+        try {
+            stored = await openStoredMedia(current.mediaPath);
         } catch {
             /** No está ni en disco ni en R2: se vuelve a descargar de Meta. */
+        }
+        if (stored) {
+            const filename = sanitizeFilename(current.mediaFilename || filenameFromPayload(message) || `archivo-${message.id}`);
+            if (current.mediaScanStatus === MediaScanStatus.CLEAN) {
+                return {
+                    stream: stored.stream,
+                    size: stored.size,
+                    mimeType: message.mimeType || "application/octet-stream",
+                    filename
+                };
+            }
+            try {
+                const contents = await readStreamLimited(stored.stream, appConfig.mediaMaxBytes);
+                await scanAndMarkClean(message, contents);
+            } catch (error) {
+                return await recordScanFailure(message, error, current.mediaPath, current.mediaSize);
+            }
+            const cleanStored = await openStoredMedia(current.mediaPath);
+            return {
+                stream: cleanStored.stream,
+                size: stored.size,
+                mimeType: message.mimeType || "application/octet-stream",
+                filename
+            };
         }
     }
 
     try {
         const downloaded = await downloadFromMeta(message);
+        try {
+            await scanAndMarkClean(message, downloaded.buffer);
+        } catch (error) {
+            return await recordScanFailure(message, error);
+        }
         const extension = extensionFromMime(downloaded.mimeType);
         const relativePath = buildMediaRelativePath({
             workspaceId: message.workspaceId,
@@ -249,7 +391,10 @@ export async function ensureStoredMedia(
                 mediaFilename: filename,
                 mediaDownloadedAt: new Date(),
                 mediaDownloadError: null,
-                mimeType: downloaded.mimeType || message.mimeType
+                mimeType: downloaded.mimeType || message.mimeType,
+                mediaScanStatus: MediaScanStatus.CLEAN,
+                mediaScannedAt: new Date(),
+                mediaScanError: null
             }
         });
 
@@ -262,6 +407,10 @@ export async function ensureStoredMedia(
             filename
         };
     } catch (error) {
+        if (error instanceof MediaBlockedError || error instanceof MediaDownloadError) throw error;
+        if (error instanceof MalwareDetectedError || error instanceof MediaScannerUnavailableError) {
+            return await recordScanFailure(message, error);
+        }
         const detail = await recordFailure(message, error);
 
         throw new MediaDownloadError(detail);
@@ -327,10 +476,11 @@ export async function uploadMediaToMeta(params: {
  * procesamiento del webhook.
  */
 export async function prefetchMedia(message: Message): Promise<void> {
-    if (message.mediaPath) {
+    if (message.mediaPath && message.mediaScanStatus === MediaScanStatus.CLEAN) {
         try {
-            /** Si ya está en disco o en R2, no hay nada que descargar. */
-            await openStoredMedia(message.mediaPath);
+            /** Si ya existe y tiene veredicto limpio, no hay nada que descargar. */
+            const stored = await openStoredMedia(message.mediaPath);
+            (stored.stream as NodeJS.ReadableStream & { destroy?: () => void }).destroy?.();
             return;
         } catch {
             /* Se descarga abajo. */
@@ -338,8 +488,9 @@ export async function prefetchMedia(message: Message): Promise<void> {
     }
 
     try {
-        await ensureStoredMedia(message);
+        const stored = await ensureStoredMedia(message);
+        (stored.stream as NodeJS.ReadableStream & { destroy?: () => void }).destroy?.();
     } catch {
-        /* Queda registrado en mediaDownloadError para reintentarlo al abrir. */
+        /* Queda registrado para reintentarlo desde la conversación. */
     }
 }

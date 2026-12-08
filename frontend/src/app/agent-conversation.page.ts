@@ -15,6 +15,7 @@ interface ConversationMessage {
   body: string | null;
   mediaId: string | null;
   mediaAvailable?: boolean;
+  mediaScanStatus?: 'NOT_REQUIRED' | 'PENDING' | 'CLEAN' | 'BLOCKED' | 'ERROR';
   isInternalNote: boolean;
   aiSuggestionId: string | null;
   replyTitle: string | null;
@@ -164,8 +165,11 @@ interface WhatsAppFlowOption { id: string; name: string; }
                       @if (!sharedContactCards(message.body).length) { <p class="shared-contact-empty">WhatsApp no incluyó datos visibles en esta tarjeta.</p> }
                     </section>
                   }
-                  @if ((message.mediaId || message.mediaAvailable) && message.type === 'AUDIO') { <div class="audio-message-card"><span class="audio-message-icon"><ui-icon name="audio"/></span><div class="audio-message-content"><strong>{{ message.direction === 'OUT' ? 'Audio enviado' : 'Audio recibido' }}</strong><audio class="audio-player" controls preload="none" [src]="mediaFileUrl(message)" [attr.aria-label]="(message.direction === 'OUT' ? 'Audio enviado · ' : 'Audio recibido · ') + dateLabel(message.createdAt, model.timezone)">Tu navegador no puede reproducir este audio.</audio><a class="media-link" [href]="mediaFileUrl(message) + '?download=1'" download>Descargar audio</a></div></div> }
-                  @else if (message.mediaId && (message.type === 'IMAGE' || message.type === 'STICKER')) { <button type="button" class="media-preview-button" (click)="openMediaPreview(message)" [attr.aria-label]="'Abrir ' + mediaLabel(message.type)"><img [src]="mediaFileUrl(message)" [alt]="mediaLabel(message.type)" loading="lazy"></button> }
+                  @if ((message.mediaId || message.mediaAvailable) && message.mediaScanStatus === 'BLOCKED') { <p class="flow-notice" role="alert">Archivo bloqueado por seguridad. No se puede abrir ni descargar.</p> }
+                  @else if ((message.mediaId || message.mediaAvailable) && message.mediaScanStatus === 'ERROR') { <div class="flow-notice" role="status"><span>No se pudo analizar el archivo.</span><button type="button" class="media-link" (click)="analyzeAndOpen(message)">Reintentar análisis</button></div> }
+                  @else if ((message.mediaId || message.mediaAvailable) && (message.type === 'IMAGE' || message.type === 'STICKER')) { <button type="button" class="media-preview-button" (click)="openMediaPreview(message)" [attr.aria-label]="'Abrir ' + mediaLabel(message.type)"><img [src]="mediaFileUrl(message)" [alt]="mediaLabel(message.type)" loading="lazy" (load)="setMediaScanStatus(message, 'CLEAN')" (error)="refreshMediaScanStatus(message)"></button> }
+                  @else if ((message.mediaId || message.mediaAvailable) && message.mediaScanStatus === 'PENDING') { <div class="flow-notice" role="status"><span>Archivo pendiente de análisis.</span><button type="button" class="media-link" (click)="analyzeAndOpen(message)">Analizar y abrir</button></div> }
+                  @else if ((message.mediaId || message.mediaAvailable) && message.type === 'AUDIO') { <div class="audio-message-card"><span class="audio-message-icon"><ui-icon name="audio"/></span><div class="audio-message-content"><strong>{{ message.direction === 'OUT' ? 'Audio enviado' : 'Audio recibido' }}</strong><audio class="audio-player" controls preload="none" [src]="mediaFileUrl(message)" [attr.aria-label]="(message.direction === 'OUT' ? 'Audio enviado · ' : 'Audio recibido · ') + dateLabel(message.createdAt, model.timezone)">Tu navegador no puede reproducir este audio.</audio><a class="media-link" [href]="mediaFileUrl(message) + '?download=1'" download>Descargar audio</a></div></div> }
                   @else if (message.mediaId && message.type === 'VIDEO') { <button type="button" class="media-preview-button media-preview-video" (click)="openMediaPreview(message)" aria-label="Vista previa de video">▶ Ver video</button> }
                   @else if (message.mediaId && message.type === 'DOCUMENT') { <button type="button" class="document-card" (click)="openMediaPreview(message)"><span class="document-icon" aria-hidden="true">▤</span><span><strong>{{ message.body || 'Documento' }}</strong><small>Vista previa</small></span></button> }
                   @else if (message.mediaId) { <button type="button" class="media-link media-preview-link" (click)="openMediaPreview(message)">{{ mediaLabel(message.type) }} · Vista previa</button> }
@@ -751,7 +755,44 @@ export class AgentConversationPage implements OnDestroy {
   protected mediaUrl(model: AgentConversationDetail): string { return `${this.routeBase()}/${model.conversation.id}/messages/media`; }
   protected mediaFileUrl(message: ConversationMessage): string { return `/media/${encodeURIComponent(message.id)}`; }
   protected mediaMessages(): ConversationMessage[] {
-    return (this.data()?.conversation.messages || []).filter((message) => Boolean(message.mediaId) && !message.deletedAt);
+    return (this.data()?.conversation.messages || []).filter((message) => Boolean(message.mediaId) && !message.deletedAt && ['CLEAN', 'NOT_REQUIRED'].includes(message.mediaScanStatus || ''));
+  }
+  protected async analyzeAndOpen(message: ConversationMessage): Promise<void> {
+    try {
+      const response = await fetch(`${this.mediaFileUrl(message)}?scan=1`, { credentials: 'same-origin', headers: { Accept: 'application/json' } });
+      if (response.ok) {
+        this.updateMediaScanStatus(message.id, 'CLEAN');
+        this.openMediaPreview(message);
+        return;
+      }
+      if (response.status === 423) {
+        this.updateMediaScanStatus(message.id, 'BLOCKED');
+        return;
+      }
+      this.updateMediaScanStatus(message.id, 'ERROR');
+    } catch {
+      this.updateMediaScanStatus(message.id, 'ERROR');
+    }
+  }
+  protected setMediaScanStatus(message: ConversationMessage, status: NonNullable<ConversationMessage['mediaScanStatus']>): void {
+    this.updateMediaScanStatus(message.id, status);
+  }
+  protected async refreshMediaScanStatus(message: ConversationMessage): Promise<void> {
+    try {
+      const response = await fetch(`${this.mediaFileUrl(message)}?scan=1`, { credentials: 'same-origin', headers: { Accept: 'application/json' } });
+      this.updateMediaScanStatus(message.id, response.ok ? 'CLEAN' : response.status === 423 ? 'BLOCKED' : 'ERROR');
+    } catch {
+      this.updateMediaScanStatus(message.id, 'ERROR');
+    }
+  }
+  private updateMediaScanStatus(messageId: string, status: NonNullable<ConversationMessage['mediaScanStatus']>): void {
+    this.data.update((detail) => detail ? {
+      ...detail,
+      conversation: {
+        ...detail.conversation,
+        messages: detail.conversation.messages.map((message) => message.id === messageId ? { ...message, mediaScanStatus: status } : message)
+      }
+    } : detail);
   }
   protected previewImages(): ConversationMessage[] {
     return this.mediaMessages().filter((message) => message.type === 'IMAGE' || message.type === 'STICKER');

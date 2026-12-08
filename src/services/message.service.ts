@@ -13,6 +13,7 @@ import {
     ConversationStatus,
     LogLevel,
     LogModule,
+    MediaScanStatus,
     MessageDirection,
     MessageSource,
     MessageStatus,
@@ -53,6 +54,7 @@ import { SendPolicyService } from "./send-policy.service";
 import { assignedAgentConversationWhere } from "./agent-number-access.service";
 import { AiAutoReplyService } from "./ai/auto-reply.service";
 import { uploadMediaToMeta } from "./media.service";
+import { scanMediaBuffer, type CleanMediaScan } from "./media-scan.service";
 import {
     NumberCredentials,
     WhatsAppNumberService
@@ -1759,6 +1761,26 @@ export class MessageService {
     static async sendMediaMessage(params: SendMediaMessageParams) {
         let convertedPath: string | null = null;
         try {
+            const conversation = await this.getConversationForSending(
+                params.workspaceId,
+                params.conversationId,
+                params.userId,
+                params.role
+            );
+            await SendPolicyService.assertCanSendManually({
+                userId: params.userId,
+                role: params.role,
+                contact: conversation.contact
+            });
+            if (!isConversationWindowOpen(conversation.lastIncomingMessageAt)) {
+                throw new Error("La ventana de 24 horas está cerrada. Usa una plantilla aprobada.");
+            }
+            const originalStat = fs.statSync(params.file.path);
+            if (originalStat.size > appConfig.mediaMaxBytes) {
+                throw new Error("El archivo supera el límite de análisis de seguridad.");
+            }
+            const originalBuffer = fs.readFileSync(params.file.path);
+            const originalScan = await scanMediaBuffer(originalBuffer);
             const normalizeAudio = params.voiceNote || requiresWhatsAppAudioConversion(params.file);
             const normalizedParams = normalizeAudio
                 ? { ...params, file: await encodeWhatsAppAudio(params.file) }
@@ -1766,7 +1788,10 @@ export class MessageService {
             if (normalizedParams.file.path !== params.file.path) {
                 convertedPath = normalizedParams.file.path;
             }
-            return await this.dispatchMediaMessage(normalizedParams);
+            return await this.dispatchMediaMessage(
+                normalizedParams,
+                normalizedParams.file.path === params.file.path ? originalScan : undefined
+            );
         } finally {
             /**
              * El temporal de multer se borra siempre, incluso cuando el
@@ -1781,7 +1806,7 @@ export class MessageService {
         }
     }
 
-    private static async dispatchMediaMessage(params: SendMediaMessageParams) {
+    private static async dispatchMediaMessage(params: SendMediaMessageParams, priorScan?: CleanMediaScan) {
         const conversation = await this.getConversationForSending(
             params.workspaceId,
             params.conversationId,
@@ -1820,6 +1845,8 @@ export class MessageService {
             );
         }
 
+        const scan = priorScan || await scanMediaBuffer(buffer);
+
         const credentials = await this.getSendingCredentials(conversation);
 
         const caption = params.caption?.trim() || null;
@@ -1835,7 +1862,10 @@ export class MessageService {
                 source: MessageSource.MANUAL,
                 body: caption || `[${upload.type}]`,
                 mimeType: upload.mimeType,
-                mediaFilename: upload.filename
+                mediaFilename: upload.filename,
+                mediaScanStatus: MediaScanStatus.CLEAN,
+                mediaScannedAt: new Date(),
+                mediaSha256: scan.sha256
             }
         });
 

@@ -1,6 +1,6 @@
 # Índice de documentación
 
-Este índice se revisó el **6 de diciembre de 2026** para ubicar fuentes vigentes, materiales históricos y documentos protegidos. La fecha en la tabla indica cuándo se comprobó su ubicación/estado; salvo que se indique “contenido revisado”, no es una certificación técnica línea por línea.
+Este índice se revisó el **8 de diciembre de 2026** para ubicar fuentes vigentes, materiales históricos y documentos protegidos. La fecha en la tabla indica cuándo se comprobó su ubicación/estado; salvo que se indique “contenido revisado”, no es una certificación técnica línea por línea.
 
 Usa `alcance-produccion.md` para el estado funcional, `precios.md` para oferta comercial y `configuracion-por-negocio.md` para cada alta. Los documentos legales y de seguridad deben conservarse y consultarse con su responsable.
 
@@ -49,6 +49,8 @@ Usa `alcance-produccion.md` para el estado funcional, `precios.md` para oferta c
 | [`reportes-cobranza.md`](reportes-cobranza.md) | Reportes de un vertical/función heredada | histórico | Clasificación 2026-11-25; validar flag y cliente antes de uso |
 | [`roadmap-v2.md`](roadmap-v2.md) | Bitácora/plan histórico de evolución V2 | histórico | Clasificación 2026-11-25; no es roadmap vigente |
 | [`seguridad/revision-externa.md`](seguridad/revision-externa.md) | Evidencia/revisión de seguridad | legal | Clasificación 2026-11-25; proteger evidencia y datos |
+| [`seguridad-archivos.md`](seguridad-archivos.md) | Configuración de ClamAV, estados de adjuntos y política de archivos bloqueados | operativo | 2026-12-08, creado junto con el gate antivirus |
+| [`simulacion-desvincular-waba.md`](simulacion-desvincular-waba.md) | Escenarios y solución segura para quitar una WABA sin perder historial | operativo | 2026-12-08, simulación estática |
 | [`simulacion-integral-uso-panel.md`](simulacion-integral-uso-panel.md) | Simulación de punta a punta y propuesta única para ordenar el panel | operativo | 2026-12-05, simulación estática |
 | [`simulacion-inspeccion-paneles-admin.md`](simulacion-inspeccion-paneles-admin.md) | Inspección simulada de todas las pantallas de administración y decisiones de reorganización | operativo | 2026-12-05, reorganización implementada; revisión visual pendiente |
 | [`simulacion-paneles-pendientes.md`](simulacion-paneles-pendientes.md) | Simulación ampliada por ruta y seguimiento de la primera pasada visual | operativo | 2026-12-05, código compilado; navegador pendiente |

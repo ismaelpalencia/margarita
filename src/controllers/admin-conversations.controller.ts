@@ -101,6 +101,8 @@ export class AdminConversationsController {
                         ? sharedContactDetailsFromPayload(message.metaPayload) || message.body
                         : message.body,
                     mediaId: message.mediaId,
+                    mediaAvailable: Boolean(message.mediaId || message.mediaPath),
+                    mediaScanStatus: message.mediaScanStatus,
                     isInternalNote: message.isInternalNote,
                     aiSuggestionId: message.aiSuggestionId,
                     replyTitle: message.replyTitle,

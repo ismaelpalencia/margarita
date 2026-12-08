@@ -4,6 +4,7 @@ import {
     ConversationStatus,
     LogLevel,
     LogModule,
+    MediaScanStatus,
     MessageDirection,
     Prisma,
     UserRole
@@ -797,7 +798,11 @@ export class ConversationService {
                 mediaSize: null,
                 mediaFilename: null,
                 mediaDownloadedAt: null,
-                mediaDownloadError: null
+                mediaDownloadError: null,
+                mediaScanStatus: MediaScanStatus.NOT_REQUIRED,
+                mediaScannedAt: null,
+                mediaScanError: null,
+                mediaSha256: null
             }
         });
 
