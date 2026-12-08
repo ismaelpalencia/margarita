@@ -11,6 +11,25 @@ enum WorkspaceStatus {
   SUSPENDED
 }
 
+enum ProductPlan {
+  AUTOSERVICIO
+  NEGOCIO
+  PRO
+}
+
+enum PlanSubscriptionStatus {
+  PENDING_PAYMENT
+  ACTIVE
+  GRACE_PERIOD
+  SUSPENDED
+  CANCELLED
+}
+
+enum PlanActivationSource {
+  MANUAL_TRANSFER
+  INITIAL_OWNER
+}
+
 /**
  * Giro de la operación. No cambia el código: cambia el vocabulario, los
  * módulos visibles y el playbook con el que se arranca. Cobranza es el
@@ -402,6 +421,7 @@ model Workspace {
   autoAssignToAdmin        Boolean @default(true)
 
   settings                 WorkspaceSettings?
+  subscription             WorkspaceSubscription?
   whatsappAccounts         WhatsAppAccount[]
   users                    User[]
   contacts                 Contact[]
@@ -450,6 +470,48 @@ model Workspace {
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+}
+
+/** Estado comercial controlado por la herramienta interna, no por el admin del negocio. */
+model WorkspaceSubscription {
+  workspaceId String @id
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  plan            ProductPlan @default(AUTOSERVICIO)
+  status          PlanSubscriptionStatus @default(PENDING_PAYMENT)
+  activationSource PlanActivationSource @default(MANUAL_TRANSFER)
+  periodStartedAt DateTime?
+  periodEndsAt    DateTime?
+  graceEndsAt     DateTime?
+  maxUsers        Int @default(2)
+  maxNumbers      Int @default(1)
+  aiRepliesLimit  Int @default(0)
+  callMinutesLimit Int @default(0)
+  campaignsEnabled Boolean @default(false)
+  callsEnabled Boolean @default(false)
+  advancedReportsEnabled Boolean @default(false)
+  internalNote String?
+  updatedAt DateTime @updatedAt
+  createdAt DateTime @default(now())
+
+  payments ManualPlanPayment[]
+}
+
+/** Registro de transferencias confirmadas. No almacena datos bancarios. */
+model ManualPlanPayment {
+  id String @id @default(cuid())
+  workspaceId String
+  subscription WorkspaceSubscription @relation(fields: [workspaceId], references: [workspaceId], onDelete: Cascade)
+  amountMxnCents Int
+  reference String
+  receivedAt DateTime @default(now())
+  periodStartsAt DateTime
+  periodEndsAt DateTime
+  recordedBy String
+  createdAt DateTime @default(now())
+
+  @@unique([workspaceId, reference])
+  @@index([workspaceId, receivedAt])
 }
 
 /**

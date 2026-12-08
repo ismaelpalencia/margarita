@@ -39,6 +39,7 @@ La presentación pública de Margarita 2.1 y la página [`/novedades`](https://m
 - Llamadas entrantes y salientes de WhatsApp cuando se configura el Call Service, Meta Calling y Cloudflare TURN. El audio viaja por WebRTC/SRTP entre navegador y Meta; TURN solo retransmite cuando hace falta.
 - Analítica Meta agregada de mensajes enviados/entregados por WABA, junto con costos y llamadas. Se consulta manualmente y muestra fallos de cada fuente por separado; no sustituye estados individuales ni facturación.
 - El panel de llamadas se muestra en las conversaciones de administradores y agentes: aviso entrante, controles de audio/colgado y ventana minimizable durante la llamada.
+- El administrador del negocio ve plan, fecha de vigencia y consumo en Estado del sistema. El operador administra pagos/planes con Margarita Ops (Go); cada cliente usa una instalación Railway aislada.
 
 Las llamadas requieren que la PWA esté abierta, el agente disponible y la conversación accesible. No hay grabación ni transcripción.
 
@@ -56,6 +57,7 @@ Las llamadas requieren que la PWA esté abierta, el agente disponible y la conve
 - Las llamadas dependen de configuración externa, permisos Meta, micrófono, conectividad y servicio Calls. No se contestan con la PWA cerrada; no se graban ni transcriben.
 - Meta factura por separado mensajes y llamadas. Cloudflare TURN e IA pueden generar cargos por uso; no se promete consumo ilimitado.
 - Margarita no es un CRM/ERP, pasarela de pagos, servicio de reservas ni herramienta de envío sin consentimiento. No crea ni aprueba las plantillas de Meta.
+- El control de planes no está automatizado por completo: el límite de respuestas IA, llamadas habilitadas, campañas, altas de usuarios y números se aplican por instalación. Los minutos de llamadas y los reportes avanzados aún no tienen enforcement completo. Los vencimientos se muestran y bloquean acciones con entitlement, pero la suspensión global la ejecuta el operador.
 - Los roles operan dentro del espacio/instalación y los agentes pueden tener una lista de números permitidos. Esto no equivale a una matriz independiente de permisos por acción.
 - Las preferencias de sonido y avisos del navegador son generales por usuario. Los avisos siguen llegando para todos los números que le corresponden; el selector los distingue por número y contador, pero todavía no permite silenciar cada número por separado.
 
@@ -120,6 +122,7 @@ El asistente inicial está en `/setup`. No uses credenciales, datos, tokens ni r
 | `npm run build` | Prisma, CSS, Angular, servidor y copia de recursos |
 | `npm --prefix frontend test -- --watch=false` | Pruebas Angular |
 | `npm run landing:build` | Genera el sitio estático en `landing/` |
+| `npm run ops:build` | Compila la CLI interna Margarita Ops (Go) |
 | `npm run test:integration` | Pruebas con PostgreSQL desechable y secretos de prueba |
 
 ## Pruebas
@@ -129,6 +132,8 @@ Para cambios de servidor ejecuta pruebas unitarias y typecheck; para Angular, bu
 ## Despliegue
 
 El servicio principal se configura para Railway mediante `railway.json`; revisa variables, healthcheck, predeploy de migraciones y volumen persistente antes de cada publicación. `services/calls/` tiene Dockerfile y despliegue independiente. `landing/` se publica por separado como sitio estático; véase [`landing/README.md`](landing/README.md). Este repositorio no implica que un entorno concreto esté desplegado o correctamente configurado.
+
+Cada cliente se instala como proyecto Railway independiente con PostgreSQL y secretos propios; el sistema no es multi-tenant. La CLI interna Margarita Ops, escrita en Go, consulta instalaciones y registra pagos/planes después de que el operador confirme la transferencia. Su comando `provision` solo imprime una vista previa y no crea recursos ni despliega. El panel de cada negocio muestra plan, vigencia y consumo en modo de solo lectura. Consulta la guía interna [`docs/operacion-cli-clientes.md`](docs/operacion-cli-clientes.md) y la [configuración por negocio](docs/configuracion-por-negocio.md).
 
 ## Seguridad
 

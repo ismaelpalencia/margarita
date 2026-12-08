@@ -2,8 +2,10 @@ import { Router } from "express";
 
 import { AdminCampaignsController } from "../controllers/admin-campaigns.controller";
 import { excelUpload } from "../middlewares/upload.middleware";
+import { requirePlanFeature } from "../middlewares/plan-entitlement.middleware";
 
 const router = Router();
+router.use(requirePlanFeature("campaignsEnabled"));
 
 router.get("/", AdminCampaignsController.index);
 router.get("/create", AdminCampaignsController.create);

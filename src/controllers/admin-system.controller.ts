@@ -76,9 +76,21 @@ export class AdminSystemController {
                 autoAssignToAdmin: true
             }
         });
+        const subscription = await prisma.workspaceSubscription.findUnique({
+            where: { workspaceId: req.user!.workspaceId },
+            select: {
+                plan: true, status: true, periodStartedAt: true, periodEndsAt: true, graceEndsAt: true,
+                maxUsers: true, maxNumbers: true, aiRepliesLimit: true, callMinutesLimit: true,
+                campaignsEnabled: true, callsEnabled: true, advancedReportsEnabled: true
+            }
+        });
         const unassignedCount = await ConversationService.countUnassigned(
             req.user!.workspaceId
         );
+        const [activeUsers, activeNumbers] = await Promise.all([
+            prisma.user.count({ where: { workspaceId: req.user!.workspaceId, isActive: true } }),
+            prisma.whatsAppNumber.count({ where: { whatsappAccount: { workspaceId: req.user!.workspaceId }, isActive: true } })
+        ]);
 
         const aiTimezone = await SendPolicyService.timezoneFor(
             req.user!.workspaceId
@@ -116,7 +128,10 @@ export class AdminSystemController {
             handoffEscalationMinutes: workspaceFlags?.handoffEscalationMinutes ?? 15,
             autoAssignToAdmin: Boolean(workspaceFlags?.autoAssignToAdmin ?? true),
             unassignedCount,
+            activeUsers,
+            activeNumbers,
             aiUsage,
+            subscription,
             success: req.query.success || null,
             error: req.query.error || null
         };

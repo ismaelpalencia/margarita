@@ -6,6 +6,8 @@ Margarita 2.1 reúne mejoras de operación multi-WABA, respuestas rápidas con a
 
 Los precios y límites comerciales se mantienen en [`precios.md`](precios.md). Para dar de alta un negocio usa [`configuracion-por-negocio.md`](configuracion-por-negocio.md).
 
+El control de planes se hace por instalación mediante la CLI interna Go y transferencias verificadas manualmente. La instalación existente se inicializa como Pro; instalaciones nuevas quedan pendientes de activación. El panel del cliente presenta plan, vigencia y uso sin controles comerciales. Se aplican el límite de respuestas automáticas de IA, usuarios activos, números activos, campañas y llamadas habilitadas. La bolsa de minutos y reportes avanzados todavía no tienen enforcement completo. El vencimiento detiene acciones con entitlement, pero no desactiva toda la bandeja automáticamente; el operador debe suspender la instalación según el acuerdo. La CLI no aprovisiona Railway ni despliega. Véase [`operacion-cli-clientes.md`](operacion-cli-clientes.md).
+
 Las capacidades Meta actuales y la simulación de próximos endpoints están en [`simulacion-endpoints-meta.md`](simulacion-endpoints-meta.md). El reporte enumera las funciones existentes, la analítica agregada y las capacidades de Flows/Embedded Signup que siguen pendientes.
 
 ## Estado real del producto

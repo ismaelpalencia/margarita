@@ -56,7 +56,8 @@ export class SetupService {
                 profile: input.profile ?? WorkspaceProfile.GENERICO,
                 settings: {
                     create: {}
-                }
+                },
+                subscription: { create: {} }
             }
         });
 

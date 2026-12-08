@@ -1,6 +1,7 @@
 import { LogLevel, LogModule } from "@prisma/client";
 
 import { prisma } from "../config/prisma";
+import { hasUsableSubscription } from "../utils/plan-entitlement";
 import { LogService } from "./log.service";
 
 export type MetaPhoneNumberSnapshot = {
@@ -23,6 +24,13 @@ export class WhatsAppNumberSyncConflictError extends Error {
     constructor() {
         super("Meta devolvió un número que ya está asociado a otra WABA de Margarita. No se aplicó ningún cambio.");
         this.name = "WhatsAppNumberSyncConflictError";
+    }
+}
+
+export class WhatsAppNumberPlanLimitError extends Error {
+    constructor(limit: number) {
+        super(`El plan actual permite hasta ${limit} números activos. No se aplicó la sincronización.`);
+        this.name = "WhatsAppNumberPlanLimitError";
     }
 }
 
@@ -61,6 +69,16 @@ export class WhatsAppNumberSyncService {
                 select: { id: true }
             });
             if (!account) throw new Error("La WABA seleccionada no está disponible o está desactivada.");
+
+            const subscription = await tx.workspaceSubscription.findUnique({
+                where: { workspaceId }, select: { maxNumbers: true, status: true, periodEndsAt: true, graceEndsAt: true }
+            });
+            if (subscription && !hasUsableSubscription(subscription)) {
+                throw new Error("La instalación no tiene un plan activo. Contacta al proveedor.");
+            }
+            if (subscription && rows.filter((row) => row.status === "CONNECTED").length > subscription.maxNumbers) {
+                throw new WhatsAppNumberPlanLimitError(subscription.maxNumbers);
+            }
 
             const currentNumbers = await tx.whatsAppNumber.findMany({
                 where: { whatsappAccountId },

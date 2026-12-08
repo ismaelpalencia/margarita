@@ -10,6 +10,17 @@ Checklist reutilizable para incorporar una instalación/cliente de Margarita. Co
 - Un punto bloqueante debe estar validado antes de habilitar producción o el flujo que depende de él.
 - No actives campañas ni respuestas automáticas hasta confirmar consentimiento, bajas, límites y responsables.
 
+## Instalación y activación comercial
+
+| Punto | Responsable | Estado | Evidencia (sin secretos/datos innecesarios) | Fecha | Bloqueante |
+| --- | --- | --- | --- | --- | --- |
+| Plan, precio, período y límites de uso aprobados por escrito |  | ☐ Pendiente | Orden/alcance autorizado |  | Sí |
+| Proyecto Railway separado, base PostgreSQL y dominio del cliente |  | ☐ Pendiente | IDs internos del proyecto/servicio, sin credenciales |  | Sí |
+| Secreto OPS_API_TOKEN único y guardado en el gestor de secretos |  | ☐ Pendiente | Nombre de variable y responsable de custodia; nunca el valor |  | Sí |
+| Transferencia recibida y conciliada antes de activar |  | ☐ Pendiente | Referencia, importe y fecha en registro aprobado |  | Sí |
+| Plan activado por operador con Margarita Ops |  | ☐ Pendiente | Referencia de pago, operador y vigencia |  | Sí |
+| Panel del cliente muestra plan, vigencia y consumo esperados |  | ☐ Pendiente | Revisión desde cuenta administradora del negocio |  | Sí |
+
 ## Identidad del negocio
 
 | Punto | Responsable | Estado | Evidencia (sin secretos/datos innecesarios) | Fecha | Bloqueante |

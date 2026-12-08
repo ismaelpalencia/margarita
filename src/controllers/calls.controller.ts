@@ -4,6 +4,7 @@ import { CallDirection, Call as CallRow, UserRole, UserStatus } from "@prisma/cl
 import { Request, Response } from "express";
 import { appConfig } from "../config/app.config";
 import { prisma } from "../config/prisma";
+import { hasUsableSubscription } from "../utils/plan-entitlement";
 import { decryptSecret } from "../utils/crypto";
 import { contactPhoneFields, normalizePhone } from "../utils/phone";
 import { MessageService } from "../services/message.service";
@@ -83,6 +84,8 @@ export class CallsController {
 
     static async setReception(req: Request, res: Response) {
         if (req.user!.role !== UserRole.AGENT && req.user!.role !== UserRole.ADMIN) return res.sendStatus(403);
+        const subscription = await prisma.workspaceSubscription.findUnique({ where: { workspaceId: req.user!.workspaceId }, select: { callsEnabled: true, status: true, periodEndsAt: true, graceEndsAt: true } });
+        if (!subscription || !hasUsableSubscription(subscription) || !subscription.callsEnabled) return res.status(403).json({ error: "Las llamadas no están habilitadas para el plan vigente." });
         const enabled = req.body?.enabled;
         if (typeof enabled !== "boolean") return res.status(400).json({ error: "Indica si la recepción debe estar activa." });
         const workspace = await prisma.workspace.findUnique({ where: { id: req.user!.workspaceId }, select: { businessHours: true } });
@@ -216,6 +219,7 @@ export class CallsController {
 
     private static async getAgentContext(input: { userId: string; workspaceId: string; role: string; conversationId: string }) {
         const user = await prisma.user.findFirst({ where: { id: input.userId, workspaceId: input.workspaceId, isActive: true }, select: { id: true, role: true, status: true, allowedNumberIds: true, workspace: { select: { status: true } } } });
+        const subscription = await prisma.workspaceSubscription.findUnique({ where: { workspaceId: input.workspaceId }, select: { status: true, callsEnabled: true, periodEndsAt: true, graceEndsAt: true } });
         const conversation = await prisma.conversation.findFirst({
             where: { id: input.conversationId, workspaceId: input.workspaceId },
             include: { contact: true, whatsappNumber: { include: { whatsappAccount: true } } }
@@ -226,12 +230,12 @@ export class CallsController {
         const availableAgent = user?.role === UserRole.AGENT && input.role === UserRole.AGENT && user.status === UserStatus.AVAILABLE;
         const canAccessNumber = Boolean(user && number && (!user.allowedNumberIds.length || user.allowedNumberIds.includes(number.id)));
         const canCall = Boolean(
-            appConfig.calls.enabled && user && user.workspace.status === "ACTIVE" && (isAdmin || availableAgent) &&
+            appConfig.calls.enabled && subscription?.callsEnabled && hasUsableSubscription(subscription) && user && user.workspace.status === "ACTIVE" && (isAdmin || availableAgent) &&
             conversation && conversation.status === "OPEN" && !conversation.archivedAt && (isAdmin || (conversation.assignedUserId && assigned)) &&
             conversation.contact.isActive && !conversation.contact.optOutAt && number?.isActive && number.whatsappAccount.isActive &&
             canAccessNumber
         );
-        const reason = !appConfig.calls.enabled ? "Las llamadas están desactivadas." : !user || (user.role !== UserRole.AGENT && user.role !== UserRole.ADMIN) || input.role !== user.role ? "Tu usuario no tiene permiso para llamar." : !conversation ? "No se encontró la conversación." : !isAdmin && !assigned ? "La conversación no está asignada a tu usuario." : !conversation.contact.isActive || conversation.contact.optOutAt ? "El contacto no está disponible para llamadas." : availableAgent === false && user.role === UserRole.AGENT ? "Cambia tu estado a Disponible para llamar." : !number?.isActive ? "El número de WhatsApp está inactivo." : !number.whatsappAccount.isActive ? "La cuenta de WhatsApp está desactivada." : !canAccessNumber ? "No tienes acceso al número de esta conversación." : !canCall ? "No se puede llamar desde esta conversación." : undefined;
+        const reason = !appConfig.calls.enabled ? "Las llamadas están desactivadas." : !subscription?.callsEnabled ? "Las llamadas no están incluidas en el plan de esta instalación." : !hasUsableSubscription(subscription) ? "El plan de esta instalación no está vigente." : !user || (user.role !== UserRole.AGENT && user.role !== UserRole.ADMIN) || input.role !== user.role ? "Tu usuario no tiene permiso para llamar." : !conversation ? "No se encontró la conversación." : !isAdmin && !assigned ? "La conversación no está asignada a tu usuario." : !conversation.contact.isActive || conversation.contact.optOutAt ? "El contacto no está disponible para llamadas." : availableAgent === false && user.role === UserRole.AGENT ? "Cambia tu estado a Disponible para llamar." : !number?.isActive ? "El número de WhatsApp está inactivo." : !number.whatsappAccount.isActive ? "La cuenta de WhatsApp está desactivada." : !canAccessNumber ? "No tienes acceso al número de esta conversación." : !canCall ? "No se puede llamar desde esta conversación." : undefined;
         return {
             workspaceId: input.workspaceId, conversationId: input.conversationId,
             contactId: conversation?.contactId || "", phone: conversation?.contact.phone || "",
@@ -244,7 +248,7 @@ export class CallsController {
     }
 
     private static async getIncomingContext(phoneNumberId: string, rawPhone: string, callId?: string) {
-        const number = await prisma.whatsAppNumber.findUnique({ where: { phoneNumberId, whatsappAccount: { isActive: true } }, include: { whatsappAccount: { include: { workspace: { select: { id: true, status: true, businessHoursEnabled: true, businessHours: true } } } } } });
+        const number = await prisma.whatsAppNumber.findUnique({ where: { phoneNumberId, whatsappAccount: { isActive: true } }, include: { whatsappAccount: { include: { workspace: { select: { id: true, status: true, businessHoursEnabled: true, businessHours: true, subscription: { select: { status: true, callsEnabled: true, periodEndsAt: true, graceEndsAt: true } } } } } } } });
         if (!number) return null;
         const phone = normalizePhone(rawPhone);
         const hash = contactPhoneFields(phone).phoneHash;
@@ -265,7 +269,8 @@ export class CallsController {
         ];
         const hoursSettings = number.whatsappAccount.workspace.businessHours && typeof number.whatsappAccount.workspace.businessHours === "object" && !Array.isArray(number.whatsappAccount.workspace.businessHours) ? number.whatsappAccount.workspace.businessHours as Record<string, unknown> : {};
         const reception = decideCallReception({ enabled: hoursSettings.callReceptionEnabled !== false, autoRejectOutsideHours: hoursSettings.autoRejectCallsOutsideHours === true, businessHoursEnabled: number.whatsappAccount.workspace.businessHoursEnabled, businessHours: hoursSettings });
-        const canCall = Boolean(appConfig.calls.enabled && reception.allowed && number.isActive && number.whatsappAccount.isActive && number.whatsappAccount.workspace.status === "ACTIVE" && contact?.isActive && !contact?.optOutAt && conversation && eligibleRecipientIds.length);
+        const callEntitled = Boolean(number.whatsappAccount.workspace.subscription?.callsEnabled && hasUsableSubscription(number.whatsappAccount.workspace.subscription));
+        const canCall = Boolean(appConfig.calls.enabled && callEntitled && reception.allowed && number.isActive && number.whatsappAccount.isActive && number.whatsappAccount.workspace.status === "ACTIVE" && contact?.isActive && !contact?.optOutAt && conversation && eligibleRecipientIds.length);
         return {
             workspaceId: number.whatsappAccount.workspaceId,
             conversationId: conversation?.id || "",
@@ -279,7 +284,7 @@ export class CallsController {
             apiVersion: number.whatsappAccount.apiVersion,
             metaAccessToken: decryptSecret(number.whatsappAccount.accessToken),
             canCall,
-            rejectReason: !reception.allowed ? (reception.reason === "manual" ? "La recepción de llamadas está pausada por el equipo." : "El negocio está fuera del horario de atención.") : undefined,
+            rejectReason: !callEntitled ? "Las llamadas no están incluidas en el plan de esta instalación." : !reception.allowed ? (reception.reason === "manual" ? "La recepción de llamadas está pausada por el equipo." : "El negocio está fuera del horario de atención.") : undefined,
             assignedAgentCanCall,
             eligibleRecipientIds,
             callId
@@ -289,9 +294,10 @@ export class CallsController {
     private static async getPresenceContext(input: { userId: string; workspaceId: string; role: string }) {
         const user = await prisma.user.findFirst({
             where: { id: input.userId, workspaceId: input.workspaceId, isActive: true, role: { in: [UserRole.AGENT, UserRole.ADMIN] } },
-            select: { id: true, role: true, workspace: { select: { status: true, businessHoursEnabled: true, businessHours: true } } }
+            select: { id: true, role: true, workspace: { select: { status: true, businessHoursEnabled: true, businessHours: true, subscription: { select: { status: true, callsEnabled: true, periodEndsAt: true, graceEndsAt: true } } } } }
         });
-        const canReceiveCalls = Boolean(appConfig.calls.enabled && user && user.role === input.role && user.workspace.status === "ACTIVE");
+        const callEntitled = Boolean(user?.workspace.subscription?.callsEnabled && hasUsableSubscription(user.workspace.subscription));
+        const canReceiveCalls = Boolean(appConfig.calls.enabled && callEntitled && user && user.role === input.role && user.workspace.status === "ACTIVE");
         const settings = user?.workspace.businessHours && typeof user.workspace.businessHours === "object" && !Array.isArray(user.workspace.businessHours) ? user.workspace.businessHours as Record<string, unknown> : {};
         const reception = decideCallReception({ enabled: settings.callReceptionEnabled !== false, autoRejectOutsideHours: settings.autoRejectCallsOutsideHours === true, businessHoursEnabled: user?.workspace.businessHoursEnabled === true, businessHours: settings });
         return {
@@ -299,7 +305,7 @@ export class CallsController {
             receptionEnabled: settings.callReceptionEnabled !== false,
             receptionAccepting: reception.allowed,
             receptionReason: reception.reason === "manual" ? "Recepción pausada manualmente" : reception.reason === "outside_hours" ? "Fuera del horario de atención" : undefined,
-            reason: !appConfig.calls.enabled ? "Las llamadas están desactivadas." : !user ? "Tu usuario ya no tiene acceso al panel." : user.workspace.status !== "ACTIVE" ? "El espacio de trabajo está suspendido." : undefined
+            reason: !appConfig.calls.enabled ? "Las llamadas están desactivadas." : !callEntitled ? "Las llamadas no están incluidas en el plan de esta instalación." : !user ? "Tu usuario ya no tiene acceso al panel." : user.workspace.status !== "ACTIVE" ? "El espacio de trabajo está suspendido." : undefined
         };
     }
 }

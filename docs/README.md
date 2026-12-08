@@ -39,6 +39,7 @@ Usa `alcance-produccion.md` para el estado funcional, `precios.md` para oferta c
 | [`multinumero.md`](multinumero.md) | Alcance de varios números en una instalación | operativo | Clasificación 2026-11-25 |
 | [`multi-waba-implementation.md`](multi-waba-implementation.md) | Contexto, aislamiento y verificación del soporte multi-WABA | operativo | Clasificación 2026-11-25; revisar tras pruebas reales |
 | [`operacion/runbook.md`](operacion/runbook.md) | Procedimientos de operación y respuesta | operativo | Clasificación 2026-11-25; seguir versión aprobada |
+| [`operacion-cli-clientes.md`](operacion-cli-clientes.md) | Uso interno de CLI Go, pagos manuales, planes y alta separada en Railway | operativo | 2026-12-08, creado; provisioning Railway manual |
 | [`plantilla-railway.md`](plantilla-railway.md) | Plantilla de despliegue de cliente | operativo | Clasificación 2026-11-25; validar variables actuales |
 | [`precios.md`](precios.md) | Fuente de verdad de precios, planes y exclusiones | comercial | 2026-11-25, creado |
 | [`propuesta-comercial.md`](propuesta-comercial.md) | Plantilla para presentar alcance e inversión | comercial | 2026-11-25, alineada con precios; personalizar términos por contrato |

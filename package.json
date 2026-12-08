@@ -37,7 +37,8 @@
         "admin:reset-password:dist": "node dist/tools/reset-password.js",
         "db:migrate-deploy": "tsx src/tools/deploy-migrations.ts",
         "db:studio": "prisma studio",
-        "landing:build": "tsx scripts/build-landing.ts"
+        "landing:build": "tsx scripts/build-landing.ts",
+        "ops:build": "mkdir -p dist && cd tools/margarita-ops && go build -o ../../dist/margarita-ops ."
     },
     "prisma": {
         "seed": "tsx prisma/seed.ts"

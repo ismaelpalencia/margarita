@@ -568,6 +568,13 @@ export class MessageService {
             return alreadySent;
         }
 
+        if (params.aiSuggestionId) {
+            const timezone = await SendPolicyService.timezoneFor(params.workspaceId);
+            if (!(await AiUsageService.canSendAutomaticReply(params.workspaceId, timezone))) {
+                throw new Error("Se alcanzó el límite mensual de respuestas de IA de este plan.");
+            }
+        }
+
         if (conversation.status !== ConversationStatus.OPEN) {
             throw new Error("La conversación está cerrada.");
         }

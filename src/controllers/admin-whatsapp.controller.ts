@@ -7,7 +7,7 @@ import { WhatsAppAccountService } from "../services/whatsapp-account.service";
 import { NumberUsageService } from "../services/number-usage.service";
 import { SendPolicyService } from "../services/send-policy.service";
 import { WhatsAppNumberService } from "../services/whatsapp-number.service";
-import { WhatsAppNumberSyncConflictError, WhatsAppNumberSyncService } from "../services/whatsapp-number-sync.service";
+import { WhatsAppNumberPlanLimitError, WhatsAppNumberSyncConflictError, WhatsAppNumberSyncService } from "../services/whatsapp-number-sync.service";
 import { WhatsAppCloudOperationsService } from "../services/whatsapp-cloud-operations.service";
 import { LogService } from "../services/log.service";
 import { monthKeyIn, startOfMonthIn } from "../utils/date";
@@ -214,6 +214,7 @@ export class AdminWhatsAppController {
             return res.json(result);
         } catch (error) {
             if (error instanceof WhatsAppNumberSyncConflictError) return res.status(409).json({ error: error.message });
+            if (error instanceof WhatsAppNumberPlanLimitError) return res.status(409).json({ error: error.message });
             const metaError = axios.isAxiosError(error) && error.response?.data
                 ? describeMetaError({ data: error.response.data, status: error.response.status })
                 : null;

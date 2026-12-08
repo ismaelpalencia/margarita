@@ -9,6 +9,7 @@ import {
 } from "@prisma/client";
 
 import { prisma } from "../config/prisma";
+import { hasUsableSubscription } from "../utils/plan-entitlement";
 import {
     CreateUserInput,
     UpdateUserInput
@@ -114,6 +115,17 @@ export class UserService {
     }
 
     static async createUser(workspaceId: string, input: CreateUserInput) {
+        const [subscription, activeUsers] = await Promise.all([
+            prisma.workspaceSubscription.findUnique({ where: { workspaceId }, select: { maxUsers: true, status: true, periodEndsAt: true, graceEndsAt: true } }),
+            prisma.user.count({ where: { workspaceId, isActive: true } })
+        ]);
+        if (subscription && !hasUsableSubscription(subscription)) {
+            throw new Error("La instalación no tiene un plan activo. Contacta al proveedor.");
+        }
+        if (subscription && activeUsers >= subscription.maxUsers) {
+            throw new Error(`El plan actual permite hasta ${subscription.maxUsers} usuarios activos.`);
+        }
+
         /**
          * El correo va cifrado en la columna `email`; la unicidad se revisa
          * contra el índice ciego (`emailHash`), que es lo que sí se puede

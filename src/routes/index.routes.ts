@@ -18,6 +18,7 @@ import pushRoutes from "./push.routes";
 import webhookRoutes from "./webhook.routes";
 import callsRoutes from "./calls.routes";
 import internalCallsRoutes from "./internal-calls.routes";
+import internalOpsRoutes from "./internal-ops.routes";
 
 
 const router = Router();
@@ -53,6 +54,7 @@ router.use("/admin", adminRoutes);
 router.use("/agent", agentRoutes);
 router.use("/webhooks", webhookRoutes);
 router.use("/internal/calls", internalCallsRoutes);
+router.use("/internal/ops", internalOpsRoutes);
 router.use("/panel/calls", callsRoutes);
 
 /**

@@ -4,6 +4,7 @@ import { appConfig } from "../config/app.config";
 import { prisma } from "../config/prisma";
 import { nowInAppTimezone, startOfMonthIn } from "../utils/date";
 import { LogService } from "./log.service";
+import { hasUsableSubscription } from "../utils/plan-entitlement";
 
 export type AiUsageState =
     | "OK"
@@ -134,7 +135,11 @@ export class AiUsageService {
 
         const replyCount = row?.replyCount ?? 0;
         const suggestCount = row?.suggestCount ?? 0;
-        const limit = appConfig.aiMonthlyRepliesLimit;
+        const subscription = await prisma.workspaceSubscription.findUnique({
+            where: { workspaceId },
+            select: { aiRepliesLimit: true }
+        });
+        const limit = subscription ? subscription.aiRepliesLimit : appConfig.aiMonthlyRepliesLimit;
         const hardCap = appConfig.aiMonthlyBudgetCents;
         const spentCents = Math.ceil((spent._sum.costMicros ?? 0) / MICROS_PER_CENT);
         const overage = overageFor(replyCount, limit);
@@ -185,7 +190,10 @@ export class AiUsageService {
         const byKey = new Map(
             rows.map((row) => [row.year + "-" + row.month, row])
         );
-        const limit = appConfig.aiMonthlyRepliesLimit;
+        const subscription = await prisma.workspaceSubscription.findUnique({
+            where: { workspaceId }, select: { aiRepliesLimit: true }
+        });
+        const limit = subscription ? subscription.aiRepliesLimit : appConfig.aiMonthlyRepliesLimit;
 
         return keys.map((key) => {
             const row = byKey.get(key.year + "-" + key.month);
@@ -213,6 +221,17 @@ export class AiUsageService {
         const usage = await this.getCurrentMonthUsage(workspaceId, timezone);
 
         return usage.state === "HARD_CAP_REACHED";
+    }
+
+    /** La respuesta automática se detiene al alcanzar el límite del plan. */
+    static async canSendAutomaticReply(workspaceId: string, timezone: string): Promise<boolean> {
+        const subscription = await prisma.workspaceSubscription.findUnique({
+            where: { workspaceId },
+            select: { status: true, periodEndsAt: true, graceEndsAt: true, aiRepliesLimit: true }
+        });
+        if (subscription && !hasUsableSubscription(subscription)) return false;
+        const usage = await this.getCurrentMonthUsage(workspaceId, timezone);
+        return usage.limit > 0 && usage.replyCount < usage.limit;
     }
 
     private static async timezoneFor(workspaceId: string): Promise<string> {
