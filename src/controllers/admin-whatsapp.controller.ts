@@ -1,4 +1,5 @@
 import { Request, Response } from "express";
+import axios from "axios";
 import { LogLevel, LogModule } from "@prisma/client";
 
 import { appConfig } from "../config/app.config";
@@ -6,9 +7,12 @@ import { WhatsAppAccountService } from "../services/whatsapp-account.service";
 import { NumberUsageService } from "../services/number-usage.service";
 import { SendPolicyService } from "../services/send-policy.service";
 import { WhatsAppNumberService } from "../services/whatsapp-number.service";
+import { WhatsAppNumberSyncConflictError, WhatsAppNumberSyncService } from "../services/whatsapp-number-sync.service";
+import { WhatsAppCloudOperationsService } from "../services/whatsapp-cloud-operations.service";
 import { LogService } from "../services/log.service";
 import { monthKeyIn, startOfMonthIn } from "../utils/date";
 import { getRequiredParam } from "../utils/request";
+import { describeMetaError } from "../utils/meta-error";
 import { updateWhatsAppCredentialsSchema } from "../validations/whatsapp-account.validation";
 import { createWhatsAppAccountSchema } from "../validations/whatsapp-account.validation";
 import {
@@ -198,6 +202,22 @@ export class AdminWhatsAppController {
             return res.redirect(AdminWhatsAppController.panelUrl(req, "success", "number_created"));
         } catch {
             return res.redirect(AdminWhatsAppController.panelUrl(req, "error", "number_create"));
+        }
+    }
+
+    static async syncNumbers(req: Request, res: Response) {
+        const whatsappAccountId = getRequiredParam(req, "accountId");
+        const workspaceId = req.user!.workspaceId;
+        try {
+            const remoteNumbers = await WhatsAppCloudOperationsService.listWabaPhoneNumbers(workspaceId, whatsappAccountId);
+            const result = await WhatsAppNumberSyncService.applySnapshot(workspaceId, whatsappAccountId, remoteNumbers);
+            return res.json(result);
+        } catch (error) {
+            if (error instanceof WhatsAppNumberSyncConflictError) return res.status(409).json({ error: error.message });
+            const metaError = axios.isAxiosError(error) && error.response?.data
+                ? describeMetaError({ data: error.response.data, status: error.response.status })
+                : null;
+            return res.status(502).json({ error: metaError || (error instanceof Error ? error.message : "No se pudieron sincronizar los números con Meta.") });
         }
     }
 

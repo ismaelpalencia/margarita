@@ -4,6 +4,7 @@ import { prisma } from "../config/prisma";
 import { decryptSecret } from "../utils/crypto";
 import { WhatsAppAccountContextService } from "./whatsapp-account-context.service";
 import { WhatsAppNumberService } from "./whatsapp-number.service";
+import type { MetaPhoneNumberSnapshot } from "./whatsapp-number-sync.service";
 
 const PROFILE_FIELDS = ["about", "address", "description", "email", "profile_picture_url", "websites", "vertical"] as const;
 export type WhatsAppProfile = Partial<Record<(typeof PROFILE_FIELDS)[number], string | string[]>>;
@@ -76,6 +77,37 @@ async function graph<T>(numberId: string, workspaceId: string, method: "GET" | "
 }
 
 export class WhatsAppCloudOperationsService {
+    static async listWabaPhoneNumbers(workspaceId: string, whatsappAccountId: string): Promise<MetaPhoneNumberSnapshot[]> {
+        const account = await accountFor(workspaceId, whatsappAccountId);
+        const accessToken = decryptSecret(account.accessToken);
+        const records: MetaPhoneNumberSnapshot[] = [];
+        const seenCursors = new Set<string>();
+        let after: string | undefined;
+
+        for (let page = 0; page < 100; page++) {
+            const response = await axios.get(`${appConfig.graphBaseUrl}/${account.apiVersion}/${account.businessAccountId}/phone_numbers`, {
+                params: {
+                    fields: "id,display_phone_number,verified_name,quality_rating,status",
+                    limit: 100,
+                    ...(after ? { after } : {})
+                },
+                headers: { Authorization: `Bearer ${accessToken}` },
+                timeout: 15000
+            });
+            const data = response.data as { data?: unknown; paging?: { next?: unknown; cursors?: { after?: unknown } } };
+            if (!Array.isArray(data?.data)) throw new Error("Meta no devolvió una lista completa de números.");
+            records.push(...data.data as MetaPhoneNumberSnapshot[]);
+
+            if (!data.paging?.next) return records;
+            const cursor = typeof data.paging.cursors?.after === "string" ? data.paging.cursors.after : "";
+            if (!cursor || seenCursors.has(cursor)) throw new Error("Meta devolvió una paginación incompleta. No se modificaron los números locales.");
+            seenCursors.add(cursor);
+            after = cursor;
+        }
+
+        throw new Error("La lista de Meta excedió el límite de páginas permitido. No se modificaron los números locales.");
+    }
+
     private static async accountGraphRequest<T>(workspaceId: string, method: "GET" | "POST" | "DELETE", path: string, data?: unknown, params?: Record<string, string>, whatsappAccountId?: string) {
         const account = await accountFor(workspaceId, whatsappAccountId);
         const response = await axios.request<T>({ method, url: `${appConfig.graphBaseUrl}/${account.apiVersion}/${path}`, headers: { Authorization: `Bearer ${decryptSecret(account.accessToken)}` }, ...(data ? { data } : {}), ...(params ? { params } : {}), timeout: 20000, maxBodyLength: 1_500_000 });
