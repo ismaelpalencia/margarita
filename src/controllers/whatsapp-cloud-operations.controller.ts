@@ -1,4 +1,5 @@
 import { Request, Response } from "express";
+import { MediaScanStatus } from "@prisma/client";
 import axios from "axios";
 import { prisma } from "../config/prisma";
 import { ConversationService } from "../services/conversation.service";
@@ -260,7 +261,7 @@ export class WhatsAppCloudOperationsController {
             const result = await WhatsAppCloudOperationsService.deleteRemoteMedia(req.user!.workspaceId, mediaId, numberIds[0]);
             await Promise.all(owned.map(async (message) => {
                 if (message.mediaPath) await deleteStoredMedia(message.mediaPath).catch(() => undefined);
-                await prisma.message.update({ where: { id: message.id }, data: { mediaPath: null, mediaSize: null, mediaDownloadedAt: null, mediaDownloadError: "Archivo eliminado de Meta por un administrador." } });
+                await prisma.message.update({ where: { id: message.id }, data: { mediaPath: null, mediaSize: null, mediaDownloadedAt: null, mediaDownloadError: "Archivo eliminado de Meta por un administrador.", mediaScanStatus: MediaScanStatus.NOT_REQUIRED, mediaScannedAt: null, mediaScanError: null, mediaSha256: null } });
             }));
             return res.json(result);
         } catch (error) { return res.status(502).json({ error: error instanceof Error ? error.message : "meta_error" }); }

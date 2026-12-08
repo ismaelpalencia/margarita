@@ -86,6 +86,14 @@ enum MessageStatus {
   FAILED
 }
 
+enum MediaScanStatus {
+  NOT_REQUIRED
+  PENDING
+  CLEAN
+  BLOCKED
+  ERROR
+}
+
 enum MessageSource {
   MANUAL
   CAMPAIGN
@@ -1088,6 +1096,10 @@ model Message {
   mediaFilename      String?
   mediaDownloadedAt  DateTime?
   mediaDownloadError String?
+  mediaScanStatus   MediaScanStatus @default(NOT_REQUIRED)
+  mediaScannedAt    DateTime?
+  mediaScanError    String?
+  mediaSha256       String?
 
   /**
    * Borrado suave: el mensaje desaparece del hilo pero sigue en la base

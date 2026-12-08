@@ -437,8 +437,11 @@ export const appConfig = {
     mediaStorage: (process.env.MEDIA_STORAGE || "local").trim().toLowerCase(),
 
     /** Tamaño máximo que se descarga de Meta (por defecto 25 MB). */
-    mediaMaxBytes: Number(process.env.MEDIA_MAX_BYTES) || 25 * 1024 * 1024
-    ,
+    mediaMaxBytes: Number(process.env.MEDIA_MAX_BYTES) || 25 * 1024 * 1024,
+    /** ClamAV interno. Si falta el host, los adjuntos fallan cerrados. */
+    clamavHost: process.env.CLAMAV_HOST?.trim() || "",
+    clamavPort: Number(process.env.CLAMAV_PORT) || 3310,
+    clamavTimeoutMs: Number(process.env.CLAMAV_TIMEOUT_MS) || 20000,
     /**
      * Palabras que dan de baja a un contacto cuando las escribe un cliente.
      * Varias se separan por coma: `OPT_OUT_KEYWORDS="STOP,BAJA"`.

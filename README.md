@@ -13,6 +13,7 @@ La presentación pública del producto y la página [`/novedades`](https://marga
 - Bandeja compartida, asignación, historial, notas internas, etiquetas y acciones masivas.
 - Contactos, consentimiento declarado, bajas y bloqueos operativos.
 - Mensajes de texto y medios, plantillas aprobadas por Meta, respuestas rápidas, botones y listas.
+- Adjuntos multimedia recibidos por WhatsApp y archivos multimedia que el equipo adjunta a conversaciones pasan por ClamAV antes de estar disponibles o enviarse. Si el escáner no está configurado o no responde, el archivo queda bloqueado; los mensajes de texto siguen funcionando.
 - Al escoger una plantilla en una conversación, el formulario muestra solo las variables de cuerpo, encabezado y enlace que esa plantilla requiere; la validación final sigue en el servidor.
 - Gestión administrativa de respuestas rápidas: crear, editar, activar, desactivar y eliminar con confirmación; eliminar una respuesta no altera los mensajes ya enviados.
 - Respuestas rápidas con alcance por WABA o compartidas explícitamente; en cada conversación solo aparecen las compartidas y las de la cuenta asociada a su número.
@@ -102,7 +103,8 @@ El asistente inicial está en `/setup`. No uses credenciales, datos, tokens ni r
 ## Variables de entorno
 
 - La lista y comentarios vigentes están en [`.env.example`](.env.example) y `src/config/app.config.ts`.
-- Las variables opcionales de IA, medios, push y almacenamiento deben configurarse solo si se habilitan esas capacidades.
+- Las variables opcionales de IA, medios, push y almacenamiento están en `.env.example`. Para abrir o enviar adjuntos también es obligatorio un ClamAV privado (`CLAMAV_HOST`, `CLAMAV_PORT`); sin él se falla de forma segura.
+- La guía de puesta en marcha del antivirus, estados de archivo y límites operativos está en [`docs/seguridad-archivos.md`](docs/seguridad-archivos.md).
 - Las variables de Calls para Margarita y para el servicio independiente se describen en [`services/calls/README.md`](services/calls/README.md). `CLOUDFLARE_TURN_API_TOKEN` solo vive en el servidor Calls; no se expone al navegador.
 - No guardes valores de secretos en documentación, capturas, issues ni commits.
 
@@ -130,6 +132,8 @@ El servicio principal se configura para Railway mediante `railway.json`; revisa 
 
 - Usa HTTPS y valida la firma del webhook de Meta.
 - Conserva `ENCRYPTION_KEY` y secretos fuera de Git; limita acceso al volumen, base y cuenta de Meta.
+- Mantén ClamAV en red privada, con firmas actualizadas y `CLAMAV_TIMEOUT_MS` acotado. El servidor solo entrega archivos con estado `CLEAN`; `PENDING`, `ERROR` y `BLOCKED` no se sirven.
+- El análisis antivirus reduce riesgo, pero no garantiza detectar todos los archivos maliciosos. Los archivos conservan autorización por sesión, workspace y conversación.
 - Revisa migraciones, permisos y restauración de backups antes de publicar.
 - Las revocaciones administrativas de sesión se restringen a usuarios del mismo workspace.
 - Las exportaciones CSV neutralizan valores que podrían ejecutarse como fórmulas al abrirlos en una hoja de cálculo.
@@ -165,4 +169,4 @@ El índice y estado de la documentación están en [`docs/README.md`](docs/READM
 
 ## Límites conocidos
 
-La disponibilidad depende de Meta y de la infraestructura/configuración de cada instalación. El estado reportado por Meta no garantiza entrega al usuario final. La búsqueda de algunos datos cifrados es exacta, no parcial. La recepción entrante usa una sesión global del panel para agentes y administradores autorizados; Web Push es un aviso complementario y no garantiza atender con la PWA cerrada. RAG requiere flags, modelo/clave de embeddings y validación en staging; la asistencia para flows/documentos PDF aún no está disponible. No hay grabación ni transcripción. La política de privacidad, conservación y facturación debe acordarse con cada negocio.
+La disponibilidad depende de Meta y de la infraestructura/configuración de cada instalación. El estado reportado por Meta no garantiza entrega al usuario final. La búsqueda de algunos datos cifrados es exacta, no parcial. La recepción entrante usa una sesión global del panel para agentes y administradores autorizados; Web Push es un aviso complementario y no garantiza atender con la PWA cerrada. Los adjuntos requieren un daemon ClamAV configurado y accesible por red privada: si no está disponible, no se muestran ni se envían hasta reintentar. La protección antivirus no es garantía absoluta y las importaciones CSV/XLSX todavía no pasan por ese escáner. Una WABA se puede desactivar, pero todavía no existe una acción de desvinculación; borrarla físicamente puede afectar números, campañas e historial. RAG requiere flags, modelo/clave de embeddings y validación en staging; la asistencia para flows/documentos PDF aún no está disponible. No hay grabación ni transcripción. La política de privacidad, conservación y facturación debe acordarse con cada negocio.

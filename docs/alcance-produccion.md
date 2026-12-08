@@ -25,6 +25,8 @@ La landing presenta “Margarita 2.0” como etapa de evolución del producto y 
 - Bandeja de administración/agente, conversación, asignación, toma/cierre, notas internas y eventos en vivo.
 - Contactos, etiquetas, bajas, consentimiento declarado, bloqueo y acciones masivas.
 - Mensajes de texto y multimedia, plantillas aprobadas por Meta, botones/listas cuando corresponden, respuestas rápidas y campañas controladas.
+- Los adjuntos multimedia recibidos por WhatsApp y los adjuntos multimedia que manda el equipo se analizan con ClamAV antes de mostrarse en el panel o enviarse a Meta. Si el escáner falta o no responde, el archivo se bloquea y el mensaje permanece; la operación de texto sigue disponible.
+- La administración puede desactivar una WABA, pero aún no tiene una acción de desvinculación lógica ni de borrado físico. No se debe borrar manualmente la fila: los números se relacionan con conversaciones, campañas y otros datos históricos.
 - Analítica Meta agregada de mensajes enviados y entregados de la WABA activa, consultada junto con costos y llamadas; los errores parciales de Meta se aíslan por fuente.
 - En una conversación, la selección de plantilla muestra las variables requeridas por cuerpo, encabezado y botón con enlace. El servidor conserva la validación del envío.
 - Las respuestas rápidas se pueden crear, editar, activar, desactivar y eliminar desde administración. El borrado afecta la plantilla guardada del espacio, no mensajes ya enviados.
@@ -114,12 +116,15 @@ La bienvenida/Flows requiere `20261206120000_ai_welcome_and_flow_actions`; las r
 - Webhook de Meta valida firma cuando la app está configurada; producción requiere el secreto correspondiente.
 - Campos sensibles se cifran en reposo; la clave `ENCRYPTION_KEY` y secretos de integración deben custodiase fuera de Git y respaldarse de forma segura.
 - Acceso a archivos debe conservar autorización de sesión, workspace y relación con el recurso.
+- Los adjuntos multimedia entrantes y los archivos multimedia que el equipo adjunta a conversaciones solo se sirven/envían tras un resultado `CLEAN` del daemon ClamAV privado. `PENDING`, `ERROR` o `BLOCKED` no permiten acceso. Los registros guardan estado y hash, no contenido ni firmas del antivirus.
+- ClamAV debe actualizar firmas, estar limitado a red privada y tener límites compatibles con `MEDIA_MAX_BYTES`. La falta del servicio bloquea archivos, pero no detiene el webhook ni el resto del panel.
+- El escaneo no es una garantía absoluta contra malware; se conservan controles de tamaño, autorización, `nosniff` y descarga segura.
 - Las exportaciones CSV neutralizan valores de usuario que una hoja de cálculo podría interpretar como fórmula.
 - No guardar tokens, SDP, TURN credentials ni credenciales de Meta en logs, capturas o reportes.
 - Respaldos requieren volumen persistente, retención acordada, control de acceso y restauración de prueba en entorno desechable.
 - El negocio debe definir consentimiento, bajas, finalidad, retención, exportación, borrado, responsable de cuenta y solicitudes de privacidad.
 
-Esta lista describe controles visibles en el código; proxy, secretos de producción, cuentas externas, permisos de proveedor, backups reales y estado del deployment deben verificarse en cada instalación.
+Esta lista describe controles visibles en el código; proxy, secretos de producción, cuentas externas, permisos de proveedor, backups reales y estado del deployment deben verificarse en cada instalación. Para habilitar adjuntos hay que configurar `CLAMAV_HOST`, `CLAMAV_PORT` y `CLAMAV_TIMEOUT_MS` siguiendo [`seguridad-archivos.md`](seguridad-archivos.md).
 
 ## Precios y gastos externos
 
