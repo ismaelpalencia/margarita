@@ -56,7 +56,7 @@ const PAGES: Page[] = [
     {
         template: "novedades.ejs",
         file: "novedades.html",
-        title: "Novedades de producto — Margarita 2.0",
+        title: "Novedades de producto — Margarita 2.1",
         description:
             "Conoce las herramientas actuales de Margarita para atender WhatsApp en equipo y sus condiciones de disponibilidad.",
         active: "novedades"

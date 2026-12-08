@@ -1,12 +1,12 @@
 # Margarita: alcance de producto y producción
 
-**Revisión:** 7 de diciembre de 2026. Este documento describe el estado del código del repositorio; no verifica el estado de un despliegue concreto. La disponibilidad de WhatsApp, llamadas, IA y almacenamiento depende de las cuentas y servicios configurados en cada instalación.
+**Revisión:** 8 de diciembre de 2026. Este documento describe el estado del código del repositorio; no verifica el estado de un despliegue concreto. La disponibilidad de WhatsApp, llamadas, IA y almacenamiento depende de las cuentas y servicios configurados en cada instalación.
 
-La analítica de mensajes enviados/entregados de WABA se añade en esta rama como consulta agregada e independiente; no modifica las rutas de envío ni sustituye los estados individuales. Las operaciones de Embedded Signup, registro de número y Flow Data Endpoint siguen pendientes y no deben anunciarse como terminadas. La simulación de sus escenarios y riesgos está en [`simulacion-implementacion-mejoras-meta.md`](simulacion-implementacion-mejoras-meta.md). La previsualización genérica de plantillas queda descartada hasta que Meta ofrezca un contrato soportado.
+Margarita 2.1 reúne mejoras de operación multi-WABA, respuestas rápidas con alcance por cuenta y herramientas de conversación para emojis y stickers. La analítica de mensajes enviados/entregados de WABA es una consulta agregada e independiente; no sustituye los estados individuales. Embedded Signup, registro de número y Flow Data Endpoint siguen pendientes y no deben anunciarse como terminados. La simulación de sus escenarios y riesgos está en [`simulacion-implementacion-mejoras-meta.md`](simulacion-implementacion-mejoras-meta.md). La previsualización genérica de plantillas queda descartada hasta que Meta ofrezca un contrato soportado.
 
 Los precios y límites comerciales se mantienen en [`precios.md`](precios.md). Para dar de alta un negocio usa [`configuracion-por-negocio.md`](configuracion-por-negocio.md).
 
-Las capacidades Meta actuales y la simulación de próximos endpoints están en [`simulacion-endpoints-meta.md`](simulacion-endpoints-meta.md). El reporte enumera las funciones existentes, el borde agregado de analítica ya incorporado en esta rama y las capacidades de Flows/Embedded Signup que siguen pendientes.
+Las capacidades Meta actuales y la simulación de próximos endpoints están en [`simulacion-endpoints-meta.md`](simulacion-endpoints-meta.md). El reporte enumera las funciones existentes, la analítica agregada y las capacidades de Flows/Embedded Signup que siguen pendientes.
 
 ## Estado real del producto
 
@@ -14,11 +14,11 @@ Margarita es una aplicación web para operar WhatsApp Business Cloud API con un 
 
 La aplicación puede recibir mensajes y estados desde el webhook firmado de Meta, mostrar conversaciones y contactos, asignar hilos, responder con mensajes/medios/plantillas y registrar seguimiento. Campañas, IA, llamadas, notificaciones y almacenamiento externo requieren sus respectivas configuraciones y aceptación del cliente.
 
-El código de `main` permite varias WABA por workspace, nombre descriptivo por cuenta, selección administrativa e identificación de la WABA junto a cada teléfono. El selector de operación cambia y verifica el número activo antes de abrir su resumen. El aislamiento por WABA incluye webhooks de mensajes y llamadas. La integración con cuentas Meta reales y el estado del despliegue no se verifican en esta revisión.
+El código permite varias WABA por workspace, nombre descriptivo por cuenta, selección administrativa e identificación de la WABA junto a cada teléfono. El selector de operación cambia y verifica el número activo antes de abrir su resumen. Las respuestas rápidas pueden limitarse a una WABA o compartirse; Flows, plantillas y operaciones asociadas validan la cuenta del número. El aislamiento por WABA incluye webhooks de mensajes y llamadas. La integración con cuentas Meta reales y el estado del despliegue no se verifican en esta revisión.
 
 **Multi-tenant SaaS no está habilitado como producto:** el código tiene entidades y scoping por workspace, pero el despliegue, origen web y varias credenciales todavía suponen un negocio por instalación. La propuesta de tenant por subdominio, login aislado, pruebas negativas y operación por cliente está en [`simulacion-multi-tenant.md`](simulacion-multi-tenant.md); no debe venderse como capacidad terminada.
 
-La landing presenta “Margarita 2.0” como etapa de evolución del producto y publica las capacidades en [`/novedades`](https://margaritaapp.org/novedades) desde una fuente compartida. Esto no equivale a un número de versión de despliegue: el panel muestra la versión y el commit reportados por el servidor de cada instalación. La versión SemVer no se cambia automáticamente ni se declara publicada por editar la landing.
+La landing presenta “Margarita 2.1” como etapa de evolución del producto y publica las capacidades en [`/novedades`](https://margaritaapp.org/novedades) desde una fuente compartida. Esto no equivale a un número de versión de despliegue: el panel muestra la versión y el commit reportados por el servidor de cada instalación. La versión SemVer no se cambia automáticamente ni se declara publicada por editar la landing.
 
 ## Funcionalidades disponibles en el código
 
@@ -144,7 +144,7 @@ Antes de habilitar clientes, completa [`configuracion-por-negocio.md`](configura
 
 ## Pendientes conocidos
 
-- Completar y validar soporte multi-WABA: resolución de todos los recursos por cuenta, aislamiento de plantillas/Flows/campañas/webhooks/llamadas, migración ensayada con datos representativos y pruebas con dos WABA antes de habilitarlo en producción.
+- Validar las operaciones multi-WABA con cada negocio: permisos de sus cuentas Meta, teléfonos elegibles, recursos disponibles y comportamiento de webhooks y llamadas.
 - Implementar y validar RAG antes de ofertarlo como función disponible.
 - Probar llamadas entrantes/salientes por cada configuración Meta/país elegible, incluyendo TURN, estados de colgado, servicio caído y política cuando PWA/agent no está disponible.
 - Definir/pactar límites de IA, llamadas/minutos y política de consumo de cada cuenta.
