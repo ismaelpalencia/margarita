@@ -81,6 +81,12 @@ export type MetaWebhookMessage = {
         mime_type?: string;
         sha256?: string;
     };
+    sticker?: {
+        id?: string;
+        mime_type?: string;
+        sha256?: string;
+        animated?: boolean;
+    };
     document?: {
         id?: string;
         mime_type?: string;

@@ -207,6 +207,13 @@ interface WhatsAppFlowOption { id: string; name: string; }
                 <input type="text" name="caption" maxlength="1024" placeholder="Texto opcional">
                 <button type="submit">Adjuntar</button>
               </form>
+              <form class="sticker-send-form" (submit)="sendSticker($event, model)">
+                <label class="sticker-file-button"><ui-icon name="image"/><span>Elegir sticker</span><input #stickerInput type="file" accept="image/webp,.webp" aria-label="Elegir sticker WebP" (change)="selectSticker($event)"></label>
+                @if (stickerFile(); as file) { <span class="sticker-file-name" [title]="file.name">{{ file.name }} · {{ stickerSize(file) }}</span> }
+                <button type="submit" [disabled]="!stickerFile() || sendingSticker()"><ui-icon [name]="sendingSticker() ? 'clock' : 'send'"/><span>{{ sendingSticker() ? 'Enviando…' : 'Enviar sticker' }}</span></button>
+                <small>WebP estático · máximo 100 KB</small>
+              </form>
+              @if (stickerError()) { <p class="composer-warning danger" role="alert">{{ stickerError() }}</p> }
               <section class="voice-recorder" aria-label="Nota de voz" aria-live="polite">
                 @if (recording()) {
                   <div class="voice-recording-state"><span class="recording-indicator"><i></i></span><div><strong>Grabando nota de voz</strong><small>{{ formatRecordingTime(recordingSeconds()) }} · Máximo 3:00</small></div><button type="button" class="voice-stop" (click)="stopVoiceRecording()"><ui-icon name="check"/><span>Listo</span></button></div>
@@ -252,7 +259,10 @@ interface WhatsAppFlowOption { id: string; name: string; }
             </div>
             @if (!model.conversation.contact.optOutAt && model.conversation.status === 'OPEN' && model.hasOpenWindow) {
               <form [action]="messageUrl(model)" method="post" class="send-form">
-                <textarea name="body" required maxlength="4000" rows="2" [value]="draft()" (input)="setDraft($event)" placeholder="Escribe un mensaje" aria-label="Mensaje para el contacto"></textarea>
+                <div class="message-compose-field">
+                  <div class="compose-toolbar"><button type="button" class="emoji-toggle" (click)="emojiTrayOpen.set(!emojiTrayOpen())" [attr.aria-expanded]="emojiTrayOpen()" aria-label="Insertar emoji" title="Insertar emoji">☺</button>@if (emojiTrayOpen()) { <div class="emoji-tray" role="group" aria-label="Selecciona un emoji">@for (emoji of emojiChoices; track emoji) { <button type="button" (click)="insertEmoji(emoji)" [attr.aria-label]="'Insertar ' + emoji">{{ emoji }}</button> }</div> }</div>
+                  <textarea #messageInput name="body" required maxlength="4000" rows="2" [value]="draft()" (input)="setDraft($event)" (keydown.escape)="emojiTrayOpen.set(false)" placeholder="Escribe un mensaje" aria-label="Mensaje para el contacto"></textarea>
+                </div>
                 <button type="submit">Enviar mensaje</button>
               </form>
             }
@@ -338,6 +348,11 @@ export class AgentConversationPage implements OnDestroy {
   protected readonly flowResponseCopyStatus = signal<{ messageId: string; state: 'copied' | 'error' } | null>(null);
   protected readonly loading = signal(true);
   protected readonly draft = signal('');
+  protected readonly emojiTrayOpen = signal(false);
+  protected readonly stickerFile = signal<File | null>(null);
+  protected readonly sendingSticker = signal(false);
+  protected readonly stickerError = signal('');
+  protected readonly emojiChoices = ['😊', '👋', '👍', '❤️', '🙏', '✨', '🎉', '📍', '✅', '🤝', '😍', '🙌', '☀️', '🌿', '💬', '💚', '😉', '😄', '🤗', '👌', '📦', '🛍️', '🚚', '💡', '⭐', '😃', '🥳', '💐', '☕', '📅'];
   protected readonly advanced = signal<AdvancedConversationData | null>(null);
   protected readonly selectedTemplateId = signal('');
   protected readonly selectedTemplate = computed(() => this.advanced()?.templates.find((template) => template.id === this.selectedTemplateId()) || null);
@@ -363,6 +378,8 @@ export class AgentConversationPage implements OnDestroy {
   protected readonly listRows = Array.from({ length: 10 }, (_, index) => index);
   protected readonly reactionChoices = ['👍', '❤️', '😂', '😮', '😢', '🙏', ''];
   @ViewChild('thread') private thread?: ElementRef<HTMLDivElement>;
+  @ViewChild('messageInput') private messageInput?: ElementRef<HTMLTextAreaElement>;
+  @ViewChild('stickerInput') private stickerInput?: ElementRef<HTMLInputElement>;
   @ViewChild('callHistoryDetails') private callHistoryDetails?: ElementRef<HTMLDetailsElement>;
   private readonly id: string;
   protected readonly isAdmin = window.location.pathname.startsWith('/panel/admin/conversations/');
@@ -563,6 +580,61 @@ export class AgentConversationPage implements OnDestroy {
   protected setDraft(event: Event): void {
     this.draft.set((event.target as HTMLTextAreaElement).value);
     this.signalTyping();
+  }
+  protected insertEmoji(emoji: string): void {
+    const textarea = this.messageInput?.nativeElement;
+    const current = textarea?.value ?? this.draft();
+    const start = textarea?.selectionStart ?? current.length;
+    const end = textarea?.selectionEnd ?? current.length;
+    const next = `${current.slice(0, start)}${emoji}${current.slice(end)}`;
+    this.draft.set(next);
+    this.emojiTrayOpen.set(false);
+    this.signalTyping();
+    window.requestAnimationFrame(() => {
+      const input = this.messageInput?.nativeElement;
+      if (!input) return;
+      const cursor = start + emoji.length;
+      input.focus();
+      input.setSelectionRange(cursor, cursor);
+    });
+  }
+  protected selectSticker(event: Event): void {
+    this.stickerFile.set((event.target as HTMLInputElement).files?.[0] || null);
+    this.stickerError.set('');
+  }
+  protected stickerSize(file: File): string { return `${Math.ceil(file.size / 1024)} KB`; }
+  protected async sendSticker(event: Event, model: AgentConversationDetail): Promise<void> {
+    event.preventDefault();
+    const file = this.stickerFile();
+    if (!file) return;
+    if (file.size > 100 * 1024) {
+      this.stickerError.set('El sticker estático debe pesar 100 KB o menos.');
+      return;
+    }
+    if (file.type !== 'image/webp' && !file.name.toLowerCase().endsWith('.webp')) {
+      this.stickerError.set('Selecciona un sticker WebP estático.');
+      return;
+    }
+    this.sendingSticker.set(true);
+    this.stickerError.set('');
+    const formData = new FormData();
+    formData.append('file', file);
+    try {
+      const response = await fetch(this.mediaUrl(model), { method: 'POST', body: formData, credentials: 'same-origin' });
+      const finalUrl = new URL(response.url, window.location.origin);
+      if (!response.ok || finalUrl.searchParams.get('error') === 'media') {
+        throw new Error(finalUrl.searchParams.get('detail') || 'No se pudo enviar el sticker.');
+      }
+      this.stickerFile.set(null);
+      const input = this.stickerInput?.nativeElement;
+      if (input) input.value = '';
+      this.operationNotice.set('Sticker enviado.');
+      await this.load(false);
+    } catch (reason) {
+      this.stickerError.set(reason instanceof Error ? reason.message : 'No se pudo enviar el sticker. Revisa tu conexión.');
+    } finally {
+      this.sendingSticker.set(false);
+    }
   }
   protected async react(model: AgentConversationDetail, message: ConversationMessage, emoji: string): Promise<void> {
     if (!message.wamid) return;
@@ -926,7 +998,7 @@ export class AgentConversationPage implements OnDestroy {
   protected clearMediaUrl(model: AgentConversationDetail): string { return `/admin/conversations/${model.conversation.id}/media/clear`; }
   protected deleteConversationUrl(model: AgentConversationDetail): string { return `/admin/conversations/${model.conversation.id}/delete`; }
   protected isPlaceholder(body: string): boolean { return body.startsWith('[') && body.endsWith(']'); }
-  protected mediaLabel(type: string): string { return ({ IMAGE: 'Imagen', VIDEO: 'Video', AUDIO: 'Audio', DOCUMENT: 'Documento', CONTACT: 'Contacto' } as Record<string, string>)[type] || 'Archivo'; }
+  protected mediaLabel(type: string): string { return ({ IMAGE: 'Imagen', STICKER: 'Sticker', VIDEO: 'Video', AUDIO: 'Audio', DOCUMENT: 'Documento', CONTACT: 'Contacto' } as Record<string, string>)[type] || 'Archivo'; }
   protected tick(status: string): string { return ({ CREATED: '🕓', SENDING: '🕓', SENT: '✓', DELIVERED: '✓✓', READ: '✓✓', FAILED: '⚠' } as Record<string, string>)[status] || '🕓'; }
 
   protected dateLabel(value: string, timezone: string): string {

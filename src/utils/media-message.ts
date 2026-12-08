@@ -9,10 +9,12 @@ export const MAX_BYTES_BY_TYPE: Record<string, number> = {
     IMAGE: 5 * 1024 * 1024,
     VIDEO: 16 * 1024 * 1024,
     AUDIO: 16 * 1024 * 1024,
+    STICKER: 100 * 1024,
     DOCUMENT: 100 * 1024 * 1024
 };
 
 const IMAGE_MIME_TYPES = ["image/jpeg", "image/png"];
+const STICKER_MIME_TYPE = "image/webp";
 const VIDEO_MIME_TYPES = ["video/mp4", "video/3gpp"];
 const AUDIO_MIME_TYPES = [
     "audio/aac",
@@ -75,11 +77,15 @@ export function classifyUpload(params: {
     const extension = params.filename.split(".").pop()?.toLowerCase() || "";
     const mimeType =
         AUDIO_MIME_ALIASES[rawMimeType] ||
-        (rawMimeType === "application/octet-stream" && extension === "m4a"
-            ? "audio/mp4"
-            : rawMimeType);
+        (rawMimeType === "application/octet-stream" && extension === "webp"
+            ? STICKER_MIME_TYPE
+            : rawMimeType === "application/octet-stream" && extension === "m4a"
+              ? "audio/mp4"
+              : rawMimeType);
 
-    const type = IMAGE_MIME_TYPES.includes(mimeType)
+    const type = mimeType === STICKER_MIME_TYPE
+        ? MessageType.STICKER
+        : IMAGE_MIME_TYPES.includes(mimeType)
         ? MessageType.IMAGE
         : VIDEO_MIME_TYPES.includes(mimeType)
           ? MessageType.VIDEO
@@ -94,7 +100,7 @@ export function classifyUpload(params: {
             ok: false,
             reason:
                 `El formato ${mimeType || "desconocido"} no se puede enviar por WhatsApp. ` +
-                "Acepta imágenes JPG o PNG, video MP4, audio MP3/OGG/AMR, PDF, Word, Excel, PowerPoint o texto."
+                "Acepta imágenes JPG o PNG, stickers WebP estáticos de hasta 100 KB, video MP4, audio MP3/OGG/AMR, PDF, Word, Excel, PowerPoint o texto."
         };
     }
 
@@ -107,6 +113,38 @@ export function classifyUpload(params: {
             maxBytes: MAX_BYTES_BY_TYPE[type]
         }
     };
+}
+
+/** Rechaza archivos que solo declaran WebP por MIME pero no tienen estructura RIFF/WebP. */
+export function validateStaticWebpSticker(buffer: Buffer): { ok: true } | { ok: false; reason: string } {
+    if (buffer.length < 20 || buffer.toString("ascii", 0, 4) !== "RIFF" || buffer.toString("ascii", 8, 12) !== "WEBP") {
+        return { ok: false, reason: "El archivo no es una imagen WebP válida." };
+    }
+
+    const riffEnd = buffer.readUInt32LE(4) + 8;
+    if (riffEnd > buffer.length || riffEnd < 20) {
+        return { ok: false, reason: "El archivo WebP está incompleto o dañado." };
+    }
+
+    let offset = 12;
+    let containsImageData = false;
+    while (offset < riffEnd) {
+        if (offset + 8 > riffEnd) return { ok: false, reason: "El archivo WebP está incompleto o dañado." };
+        const chunkType = buffer.toString("ascii", offset, offset + 4);
+        const chunkSize = buffer.readUInt32LE(offset + 4);
+        if (chunkType === "ANIM" || chunkType === "ANMF") {
+            return { ok: false, reason: "Por ahora solo se pueden enviar stickers WebP estáticos." };
+        }
+        if (chunkType === "VP8X" && chunkSize > 0 && (buffer[offset + 8] & 0x02) !== 0) {
+            return { ok: false, reason: "Por ahora solo se pueden enviar stickers WebP estáticos." };
+        }
+        if (chunkType === "VP8 " || chunkType === "VP8L") containsImageData = true;
+        if (offset + 8 + chunkSize > riffEnd) return { ok: false, reason: "El archivo WebP está incompleto o dañado." };
+        offset += 8 + chunkSize + (chunkSize % 2);
+    }
+
+    if (!containsImageData) return { ok: false, reason: "El archivo WebP no contiene una imagen válida." };
+    return { ok: true };
 }
 
 export function buildMediaMessagePayload(params: {
@@ -131,6 +169,14 @@ export function buildMediaMessagePayload(params: {
                 id: params.mediaId,
                 ...(caption ? { caption } : {})
             }
+        };
+    }
+
+    if (params.type === MessageType.STICKER) {
+        return {
+            ...base,
+            type: "sticker" as const,
+            sticker: { id: params.mediaId }
         };
     }
 
