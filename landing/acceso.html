@@ -99,21 +99,101 @@
     </section>
 
     <section class="section section--tight">
-        <div class="container grid grid--2">
-            <div class="card">
-                <h3>Entrar al panel</h3>
+        <div class="container access-grid">
+            <div class="card access-login">
+                <span class="access-step">Para clientes</span>
+                <h2>Ya tienes un espacio</h2>
                 <p class="mt-2">Entra con el correo y la contraseña de tu cuenta. Si es tu primer acceso, cambia la contraseña y activa la verificación en dos pasos.</p>
-                <a class="btn btn--primary mt-4" href="https://app.margaritaapp.org/auth/login">Iniciar sesión</a>
+                <a class="btn btn--primary btn--lg mt-4" href="https://app.margaritaapp.org/auth/login">Iniciar sesión</a>
             </div>
 
-            <div class="card">
-                <h3>¿Aún no tienes acceso?</h3>
-                <p class="mt-2">Por ahora, el alta se prepara con acompañamiento: creamos tu espacio y el acceso de la persona administradora. El registro automático todavía no está habilitado.</p>
-                <p class="small mt-3">Para conectar WhatsApp participa una persona con permisos de administración en Meta. No envíes contraseñas, tokens ni secretos por correo o WhatsApp.</p>
-                <a class="btn btn--secondary mt-4" href="mailto:contacto@margaritaapp.org">Consultar cómo empezar</a>
+            <div class="card access-request">
+                <span class="access-step">Alta acompañada</span>
+                <h2>Solicita un espacio para tu negocio</h2>
+                <p class="mt-2">Cuéntanos lo básico y te contactaremos para definir el plan y preparar tu acceso. No necesitas configurar Meta para enviar esta solicitud.</p>
+
+                <form id="access-request-form" class="access-form"
+                    data-whatsapp-url="https://wa.me/5215564870481?text=Hola%2C%20quiero%20saber%20si%20Margarita%20puede%20ayudar%20a%20organizar%20los%20mensajes%20de%20WhatsApp%20de%20mi%20negocio."
+                    data-email="contacto@margaritaapp.org">
+                    <div class="access-form__grid">
+                        <label>
+                            Tu nombre
+                            <input name="name" autocomplete="name" required maxlength="100" placeholder="Nombre y apellido" />
+                        </label>
+                        <label>
+                            Nombre del negocio
+                            <input name="business" autocomplete="organization" required maxlength="120" placeholder="Cómo se llama tu negocio" />
+                        </label>
+                        <label>
+                            Correo de contacto
+                            <input name="email" type="email" autocomplete="email" required maxlength="254" placeholder="tu@negocio.com" />
+                        </label>
+                        <label>
+                            WhatsApp de contacto <span>(opcional)</span>
+                            <input name="phone" type="tel" autocomplete="tel" maxlength="30" placeholder="Con lada de país" />
+                        </label>
+                        <label>
+                            Plan que te interesa
+                            <select name="plan" required>
+                                <option value="">Selecciona una opción</option>
+                                <option>Autoservicio</option>
+                                <option>Negocio</option>
+                                <option>Pro</option>
+                                <option>Aún no lo sé</option>
+                            </select>
+                        </label>
+                        <label>
+                            Números de WhatsApp que usas
+                            <select name="numbers" required>
+                                <option value="">Selecciona una opción</option>
+                                <option>1 número</option>
+                                <option>2 o 3 números</option>
+                                <option>4 o más números</option>
+                                <option>Aún no lo sé</option>
+                            </select>
+                        </label>
+                    </div>
+                    <label class="access-consent">
+                        <input name="privacy" type="checkbox" required />
+                        <span>Acepto que Margarita use estos datos para responder mi solicitud. Consulta el <a href="/privacidad">aviso de privacidad</a>.</span>
+                    </label>
+                    <button class="btn btn--primary btn--lg" type="submit">Preparar solicitud</button>
+                    <p class="access-form__note">Se abrirá WhatsApp con el mensaje listo. Revísalo y pulsa <strong>Enviar</strong> para que recibamos tus datos. Nunca incluyas contraseñas, tokens ni códigos de Meta.</p>
+                    <p id="access-request-status" class="access-form__status" role="status" aria-live="polite"></p>
+                </form>
             </div>
         </div>
     </section>
+
+    <script>
+        (function () {
+            var form = document.getElementById("access-request-form");
+            if (!form) return;
+            form.addEventListener("submit", function (event) {
+                event.preventDefault();
+                if (!form.reportValidity()) return;
+                var values = new FormData(form);
+                var message = [
+                    "Hola, quiero solicitar un espacio de Margarita.",
+                    "", "Nombre: " + values.get("name"),
+                    "Negocio: " + values.get("business"),
+                    "Correo: " + values.get("email"),
+                    "WhatsApp de contacto: " + (values.get("phone") || "No indicado"),
+                    "Plan de interés: " + values.get("plan"),
+                    "Números que usa: " + values.get("numbers")
+                ].join("\n");
+                var configuredUrl = form.getAttribute("data-whatsapp-url") || "";
+                if (configuredUrl.indexOf("https://wa.me/") === 0) {
+                    var whatsapp = new URL(configuredUrl);
+                    whatsapp.searchParams.set("text", message);
+                    window.location.href = whatsapp.toString();
+                    return;
+                }
+                var email = form.getAttribute("data-email") || "contacto@margaritaapp.org";
+                window.location.href = "mailto:" + encodeURIComponent(email) + "?subject=" + encodeURIComponent("Solicitud de acceso a Margarita") + "&body=" + encodeURIComponent(message);
+            });
+        })();
+    </script>
 </main>
 
 <footer class="site-footer">
