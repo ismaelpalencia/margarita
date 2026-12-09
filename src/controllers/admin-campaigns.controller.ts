@@ -46,6 +46,7 @@ export class AdminCampaignsController {
     private static failureCode(error: unknown): string {
         const message = AdminCampaignsController.describeFailure(error);
 
+        if (/consentimiento|permiso vigente/i.test(message)) return "consent";
         if (/marketing/i.test(message)) return "marketing";
         if (/columna/i.test(message)) return "column";
         if (/variable|encabezado|botón de enlace/i.test(message)) return "variables";
@@ -106,7 +107,7 @@ export class AdminCampaignsController {
             AdminCampaignsController.requireActiveNumber(req)
         );
 
-        if (req.accepts("json") && !req.accepts("html")) return res.json({ templates: data.templates.map(({ id, name, language, variableCount, headerVariableCount, urlVariableCount }) => ({ id, name, language, variableCount, headerVariableCount, urlVariableCount })), contacts: data.contacts.map(({ id, phone, customName, profileName, optOutAt }) => ({ id, phone, customName, profileName, optedOut: Boolean(optOutAt) })) });
+        if (req.accepts("json") && !req.accepts("html")) return res.json({ templates: data.templates.map(({ id, name, language, variableCount, headerVariableCount, urlVariableCount }) => ({ id, name, language, variableCount, headerVariableCount, urlVariableCount })), contacts: data.contacts.map(({ id, phone, customName, profileName, optInAt, optOutAt, pausedAt }) => ({ id, phone, customName, profileName, optedIn: Boolean(optInAt), optedOut: Boolean(optOutAt), paused: Boolean(pausedAt) })) });
 
         const query = req.originalUrl.includes("?")
             ? req.originalUrl.slice(req.originalUrl.indexOf("?"))
@@ -207,7 +208,7 @@ export class AdminCampaignsController {
             return res.redirect("/panel/admin/campaigns?error=not_found");
         }
 
-        if (req.accepts("json") && !req.accepts("html")) return res.json({ campaign: { id: campaign.id, name: campaign.name, status: campaign.status, createdAt: campaign.createdAt, scheduledFor: campaign.scheduledFor, totalRecipients: campaign.totalRecipients, template: { name: campaign.template.name, language: campaign.template.language }, whatsappNumber: campaign.whatsappNumber ? { displayName: campaign.whatsappNumber.displayName, phoneNumber: campaign.whatsappNumber.phoneNumber } : null, recipients: campaign.recipients.map((recipient) => { const values = readRecipientTemplateValues(recipient.variables); return { id: recipient.id, phone: recipient.phone, name: recipient.contact?.customName || recipient.contact?.profileName || recipient.phone, status: recipient.status, errorMessage: recipient.errorMessage, hasMessage: Boolean(recipient.message), variables: [values.header ? `Encabezado: ${values.header}` : null, ...values.body, values.button ? `Botón: ${values.button}` : null].filter(Boolean) }; }) }, success: req.query.success || null, error: req.query.error || null });
+        if (req.accepts("json") && !req.accepts("html")) return res.json({ campaign: { id: campaign.id, name: campaign.name, status: campaign.status, createdAt: campaign.createdAt, scheduledFor: campaign.scheduledFor, totalRecipients: campaign.totalRecipients, skippedRecipients: campaign.skippedRecipients + campaign.recipients.filter((recipient) => recipient.status === "SKIPPED").length, template: { name: campaign.template.name, language: campaign.template.language }, whatsappNumber: campaign.whatsappNumber ? { displayName: campaign.whatsappNumber.displayName, phoneNumber: campaign.whatsappNumber.phoneNumber } : null, recipients: campaign.recipients.map((recipient) => { const values = readRecipientTemplateValues(recipient.variables); return { id: recipient.id, phone: recipient.phone, name: recipient.contact?.customName || recipient.contact?.profileName || recipient.phone, status: recipient.status, errorMessage: recipient.errorMessage, hasMessage: Boolean(recipient.message), variables: [values.header ? `Encabezado: ${values.header}` : null, ...values.body, values.button ? `Botón: ${values.button}` : null].filter(Boolean) }; }) }, success: req.query.success || null, error: req.query.error || null });
 
         return res.redirect(`/panel/admin/campaigns/${encodeURIComponent(campaign.id)}`);
     }

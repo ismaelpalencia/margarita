@@ -19,7 +19,7 @@ const activeStatuses = ["RINGING", "CONNECTING", "ACTIVE"];
 const finalStatuses = new Set(["COMPLETED", "MISSED", "REJECTED", "FAILED"]);
 
 type InternalContextRequest = {
-    purpose?: "conversation" | "incoming" | "presence";
+    purpose?: "conversation" | "incoming" | "presence" | "reconcile";
     userId?: string;
     workspaceId?: string;
     role?: string;
@@ -158,6 +158,22 @@ export class CallsController {
             if (body.purpose === "incoming" && body.phoneNumberId && body.phone) {
                 return res.json({ context: await CallsController.getIncomingContext(body.phoneNumberId, body.phone, body.callId) });
             }
+            if (body.purpose === "reconcile") {
+                const calls = await prisma.call.findMany({
+                    where: { status: { in: activeStatuses } },
+                    include: { conversation: { include: { contact: true, whatsappNumber: { include: { whatsappAccount: true } } } } },
+                    orderBy: { startedAt: "asc" },
+                    take: 100
+                });
+                return res.json({ calls: calls.map(call => ({
+                    workspaceId: call.workspaceId, conversationId: call.conversationId, agentId: call.agentId || "",
+                    metaCallId: call.metaCallId, direction: call.direction,
+                    phone: call.conversation.contact.phone,
+                    phoneNumberId: call.conversation.whatsappNumber.phoneNumberId,
+                    apiVersion: call.conversation.whatsappNumber.whatsappAccount.apiVersion,
+                    metaAccessToken: decryptSecret(call.conversation.whatsappNumber.whatsappAccount.accessToken)
+                })) });
+            }
             return res.status(400).json({ error: "Solicitud de contexto inválida." });
         } catch {
             return res.status(400).json({ error: "No se pudo resolver el contexto de llamada." });
@@ -189,7 +205,7 @@ export class CallsController {
             if (previous && (previous.workspaceId !== workspaceId || previous.conversationId !== conversationId)) {
                 return res.status(409).json({ error: "El evento no corresponde a la llamada registrada." });
             }
-            if (previous && finalStatuses.has(previous.status) && !finalStatuses.has(status)) {
+            if (previous && finalStatuses.has(previous.status) && previous.status !== status) {
                 return res.status(202).json({ accepted: true, id: previous.id });
             }
             const createData = { metaCallId, workspaceId, conversationId, agentId, direction, status, ...(acceptedAt ? { acceptedAt } : {}), ...(endedAt ? { endedAt } : {}), ...(durationSeconds !== null ? { durationSeconds } : {}), ...(error ? { error } : {}) };

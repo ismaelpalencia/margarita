@@ -62,6 +62,7 @@ export class App {
   protected readonly pendingNumberId = signal('');
   protected readonly numberSwitching = signal(false);
   protected readonly numberSwitchError = signal('');
+  protected readonly shellError = signal('');
   private readonly router = inject(Router);
   protected readonly callFeature = inject(CallFeatureService);
   protected readonly pageName = signal(this.resolvePageName(window.location.pathname));
@@ -284,8 +285,17 @@ export class App {
         cache: 'no-store',
         headers: { Accept: 'application/json' }
       });
-      if (!response.ok) return false;
+      if (!response.ok) {
+        if (response.status === 503) {
+          const issue = await response.json().catch(() => null) as { error?: string } | null;
+          if (issue?.error === 'workspace_profile_unavailable') {
+            this.shellError.set('No se pudo cargar la configuración de este negocio. Recarga la página y, si continúa, contacta al administrador.');
+          }
+        }
+        return false;
+      }
       const data = await response.json() as ShellData;
+      this.shellError.set('');
       this.shell.set(this.latestBadges ? {
         ...data,
         unreadTotal: this.latestBadges.dashboardUnread,

@@ -19,17 +19,15 @@ import {
  * Deja el giro de la instalación disponible en la petición y en las vistas.
  *
  * Se aplica después de autenticar y antes de montar los módulos del panel.
- * Si la consulta falla (por ejemplo, en una base a la que todavía le falta la
- * migración del perfil), se asume COBRANZA: es el comportamiento que tenía la
- * herramienta antes de existir este interruptor, así que nada desaparece por
- * un error de lectura.
+ * Si no se puede leer el perfil, la petición falla cerrada: no mostramos por
+ * accidente módulos de otro giro ni permitimos continuar con un estado incierto.
  */
 export async function workspaceProfileMiddleware(
     req: Request,
     res: Response,
     next: NextFunction
 ) {
-    let profile: WorkspaceProfile = WorkspaceProfile.COBRANZA;
+    let profile: WorkspaceProfile;
     let offHoursNow = false;
     let interactiveListsEnabled = false;
     let feedbackEnabled = false;
@@ -48,7 +46,14 @@ export async function workspaceProfileMiddleware(
             }
         });
 
-        profile = workspace?.profile ?? WorkspaceProfile.COBRANZA;
+        if (!workspace) {
+            return res.status(503).json({
+                error: "workspace_profile_unavailable",
+                message: "No se pudo cargar la configuración del negocio. Intenta de nuevo o contacta al administrador."
+            });
+        }
+
+        profile = workspace.profile;
         interactiveListsEnabled = Boolean(workspace?.interactiveListsEnabled);
         feedbackEnabled = Boolean(workspace?.feedbackEnabled);
 
@@ -60,6 +65,10 @@ export async function workspaceProfileMiddleware(
         timezone = workspace?.settings?.timezone || appConfig.timezone;
     } catch (error) {
         console.error("No se pudo leer el giro de la instalación:", error);
+        return res.status(503).json({
+            error: "workspace_profile_unavailable",
+            message: "No se pudo cargar la configuración del negocio. Intenta de nuevo o contacta al administrador."
+        });
     }
 
     req.workspaceProfile = profile;

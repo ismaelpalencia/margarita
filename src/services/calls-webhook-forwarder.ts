@@ -7,7 +7,10 @@ export async function forwardCallingWebhook(
     const hasCallingEvent = (payload.entry || []).some((entry) =>
         (entry.changes || []).some((change) => change.field === "calls")
     );
-    if (!hasCallingEvent || !options.internalSecret || !options.serviceUrl) return;
+    if (!hasCallingEvent) return;
+    if (!options.internalSecret || !options.serviceUrl) {
+        throw new Error("El servicio de llamadas no está configurado para recibir webhooks.");
+    }
     const callingPayload: MetaWebhookPayload = {
         object: payload.object,
         entry: (payload.entry || []).map((entry) => ({
@@ -22,7 +25,7 @@ export async function forwardCallingWebhook(
             "Content-Type": "application/json"
         },
         body: JSON.stringify(callingPayload),
-        signal: AbortSignal.timeout(5000)
+        signal: AbortSignal.timeout(12_000)
     });
     if (!response.ok) throw new Error(`El servicio de llamadas respondió ${response.status}.`);
 }

@@ -1,12 +1,13 @@
 # Índice de documentación
 
-Este índice se revisó el **8 de diciembre de 2026** para ubicar fuentes vigentes, materiales históricos y documentos protegidos. La fecha en la tabla indica cuándo se comprobó su ubicación/estado; salvo que se indique “contenido revisado”, no es una certificación técnica línea por línea.
+Este índice se revisó el **9 de diciembre de 2026** para ubicar fuentes vigentes, materiales históricos y documentos protegidos. La fecha en la tabla indica cuándo se comprobó su ubicación/estado; salvo que se indique “contenido revisado”, no es una certificación técnica línea por línea.
 
 Usa `alcance-produccion.md` para el estado funcional, `precios.md` para oferta comercial y `configuracion-por-negocio.md` para cada alta. Los documentos legales y de seguridad deben conservarse y consultarse con su responsable.
 
 | Documento | Para qué sirve | Estado | Última revisión |
 | --- | --- | --- | --- |
 | [`alcance-produccion.md`](alcance-produccion.md) | Estado funcional, límites, arquitectura, seguridad y operación | vigente | 2026-12-05, reorganización de Administración documentada |
+| [`aceptacion-primer-lanzamiento.md`](aceptacion-primer-lanzamiento.md) | Checklist de staging para automatizaciones, ClamAV, respaldos, llamadas y operación | operativo | 2026-12-09, pendiente ejecutar por instalación |
 | [`auditoria-panel.md`](auditoria-panel.md) | Hallazgos técnicos de navegación, permisos, estilos y pruebas del panel | operativo | 2026-12-05, primera reorganización visual implementada |
 | [`aviso-privacidad.md`](aviso-privacidad.md) | Aviso para tratamiento de datos personales | legal | Clasificación 2026-11-25; revisión legal según versión |
 | [`catalogo-producto.md`](catalogo-producto.md) | Catálogo por pantallas y capacidades | vigente | 2026-11-25, referencia de precios añadida |

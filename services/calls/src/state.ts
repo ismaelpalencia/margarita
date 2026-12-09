@@ -1,5 +1,5 @@
 export type CallPhase = "incoming" | "outgoing" | "connecting" | "active" | "terminating" | "ended" | "rejected" | "failed";
-export type CallRecord = { callId: string; metaCallId?: string; agentId: string; workspaceId: string; conversationId: string; phase: CallPhase; direction: "INBOUND" | "OUTBOUND"; createdAt: number; peer?: unknown; context?: unknown; incomingSdp?: string; recipientUserIds?: string[]; notifiedUserIds?: string[]; terminationWasActive?: boolean; cancelRequested?: boolean };
+export type CallRecord = { callId: string; metaCallId?: string; agentId: string; workspaceId: string; conversationId: string; phase: CallPhase; direction: "INBOUND" | "OUTBOUND"; createdAt: number; peer?: unknown; context?: unknown; incomingSdp?: string; recipientUserIds?: string[]; notifiedUserIds?: string[]; terminationWasActive?: boolean; cancelRequested?: boolean; terminalStatus?: "COMPLETED" | "MISSED" | "REJECTED" | "FAILED" };
 export type IncomingRecipientCandidate = { userId: string; role: string; workspaceId: string; conversationId: string; ready: boolean; assignedAgentCanCall: boolean; adminCanCall: boolean; hasActiveCall: boolean };
 
 const callEventFields = ["workspaceId", "conversationId", "agentId", "metaCallId", "localCallId", "direction", "status", "accepted", "durationSeconds", "error", "recipientUserIds", "pushUserIds", "closePushUserIds"] as const;

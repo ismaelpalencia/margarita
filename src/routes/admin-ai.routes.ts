@@ -23,6 +23,7 @@ router.get("/flow-options", AdminAiController.flowOptions);
 router.get("/welcome-flows", AdminAiController.welcomeFlows);
 router.post("/welcome-flows", AdminAiController.saveWelcomeFlow);
 router.get("/keyword-flows", AdminAiController.keywordFlows);
+router.post("/automations/simulate", AdminAiController.simulateAutomation);
 router.post("/keyword-flows", AdminAiController.saveKeywordFlow);
 router.post("/keyword-flows/:id/toggle", AdminAiController.toggleKeywordFlow);
 router.delete("/keyword-flows/:id", AdminAiController.deleteKeywordFlow);

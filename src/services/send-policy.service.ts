@@ -164,7 +164,7 @@ export class SendPolicyService {
 
         if (contact.pausedAt) {
             throw new Error(
-                "Este contacto está en pausa (normalmente porque no reconoce la deuda): " +
+                "Este contacto está en pausa y no puede recibir mensajes. Un administrador debe reactivarlo antes de enviar: " +
                     "revisa el caso y quita la pausa desde su ficha antes de escribirle."
             );
         }

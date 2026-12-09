@@ -7,7 +7,7 @@ Servicio independiente de señalización para WhatsApp Calling. Ejecuta Node.js 
 ```text
 Navegador -- HTTPS y sesión --> Margarita
 Navegador -- WSS /signal --> Calls
-Meta -- webhook firmado --> Margarita -- evento firmado, asíncrono --> Calls
+Meta -- webhook firmado --> Margarita -- POST interno autenticado --> Calls
 Calls -- contexto y eventos autenticados --> Margarita
 Calls -- HTTPS --> Graph API de Meta
 Calls -- HTTPS --> Cloudflare Realtime TURN
@@ -80,6 +80,8 @@ Los endpoints internos de Margarita son `POST /internal/calls/context` y `POST /
 - Si no existe una conversación abierta, no hay una persona autorizada, el contacto tiene baja o está inactivo, Calls rechaza la llamada. Las llamadas pendientes que expiran se registran como perdidas y nunca como contestadas.
 - Saliente: el agente disponible inicia WebRTC desde la conversación y Calls manda `action=connect` a Meta. Requiere permiso de llamada previamente concedido por el usuario. El `biz_opaque_callback_data` asocia el webhook de respuesta con la llamada interna.
 - Se guarda estado, dirección, agente, tiempos, duración y error acotado. Las relaciones `Call` no escriben en tablas cifradas ni guardan SDP/tokens.
+- El estado duradero permite limpiar llamadas activas tras un reinicio: Calls consulta internamente los registros activos, solicita `terminate` a Meta cuando ya tiene su ID remoto y marca la sesión como fallida en Margarita. El audio no puede reanudarse porque SDP no se persiste. La recuperación automática presupone **una sola réplica** de Calls; no escales horizontalmente este servicio.
+- Una llamada saliente registra primero su estado `CONNECTING` en Margarita antes de pedir el inicio a Meta. Si el historial interno no está disponible, el servicio no inicia la llamada.
 - No se implementan grabación ni transcripción. El panel puede recibir llamadas desde cualquier pantalla mientras su sesión WebSocket esté conectada. Web Push avisa en segundo plano, pero para negociar y contestar la PWA debe abrirse antes de que expire el tiempo de Meta. No se puede garantizar una experiencia telefónica con la aplicación cerrada.
 
 ## Ejecutar y probar
@@ -100,4 +102,4 @@ npm run build
 npm --prefix frontend test -- --watch=false
 ```
 
-Las unitarias no necesitan Meta ni Cloudflare: prueban JWT, cache/filtro TURN, parseo de eventos, petición Graph API, reenvío webhook y máquina de estados. La prueba manual México necesita número Cloud API elegible, permiso de llamada del usuario, webhook `calls`, dominio público HTTPS/WSS y credenciales TURN reales. Comprueba primero entrante, después saliente, red con TURN y caída del servicio; esta configuración externa no se puede simular con credenciales de desarrollo.
+Las unitarias no necesitan Meta ni Cloudflare: prueban JWT, cache/filtro TURN, parseo de eventos, petición Graph API, reenvío webhook y máquina de estados. La prueba manual México necesita número Cloud API elegible, permiso de llamada del usuario, webhook `calls`, dominio público HTTPS/WSS y credenciales TURN reales. Comprueba primero entrante, después saliente, red con TURN y caída/reinicio del servicio; registra evidencia en [`../../docs/aceptacion-primer-lanzamiento.md`](../../docs/aceptacion-primer-lanzamiento.md). Esta configuración externa no se puede simular con credenciales de desarrollo.
