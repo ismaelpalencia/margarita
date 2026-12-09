@@ -3,6 +3,7 @@
 
 /* Sistema visual compartido del panel Angular. */
 :root {
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   --brand-950: #123126; --brand-900: #173b2f; --brand-800: #2f7056; --brand-700: #3b8062;
   --accent-amber: #c58a36; --surface-cream: #f2eee3; --surface-warm: #fffdfa;
   --color-success: #28734e; --color-warning: #9a651d; --color-danger: #a7463d;
@@ -46,7 +47,7 @@ html[data-theme="dark"] {
 @keyframes fade-out { to { opacity:0; } }
 @media (prefers-reduced-motion: reduce) { *,*::before,*::after { scroll-behavior:auto !important; animation-duration:.01ms !important; animation-iteration-count:1 !important; transition-duration:.01ms !important; } }
 html { font-size:var(--fs16); --surface-page:#f3f5f1; --surface-card:#fffefa; --surface-raised:#f7f7f1; --surface-border:#dce4dd; --text-primary:#21372d; --text-secondary:#5d6e63; --text-muted:#78867d; --brand-green:#21634a; }
-body { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size:var(--fs14); }
+body { font-family: var(--font-sans); font-size:var(--fs14); }
 .page-content :is(h1,.page-title) { font-family: Georgia,"Times New Roman",serif; font-size:clamp(calc(28px * var(--ui-font-scale, 1)), calc(3vw * var(--ui-font-scale, 1)), calc(38px * var(--ui-font-scale, 1))); line-height:1.12; }
 .page-content small { font-size:var(--fs11) !important; }
 .page-content app-admin-leads-page .leads-number-scope { display:block; margin-top:7px; color:#296a4d; font-size:var(--fs12) !important; font-weight:700; }
