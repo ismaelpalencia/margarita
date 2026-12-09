@@ -4,6 +4,7 @@ import axios from "axios";
 import { appConfig } from "../config/app.config";
 import { prisma } from "../config/prisma";
 import { hasUsableSubscription } from "../utils/plan-entitlement";
+import { effectiveLimit } from "./plan-catalog";
 import { decryptSecret, encryptSecret } from "../utils/crypto";
 import { LogService } from "./log.service";
 import { WhatsAppAccountContextService } from "./whatsapp-account-context.service";
@@ -144,15 +145,16 @@ export class WhatsAppNumberService {
             NumberInput
     ) {
         const subscription = await prisma.workspaceSubscription.findUnique({
-            where: { workspaceId }, select: { maxNumbers: true, status: true, periodEndsAt: true, graceEndsAt: true }
+            where: { workspaceId }, select: { maxNumbers: true, pendingPlan: true, status: true, periodEndsAt: true, trialEndsAt: true, graceEndsAt: true }
         });
-        if (subscription && !hasUsableSubscription(subscription)) {
+        if (subscription && subscription.status !== "PENDING_PAYMENT" && !hasUsableSubscription(subscription)) {
             throw new Error("La instalación no tiene un plan activo. Contacta al proveedor.");
         }
         if (subscription) {
             const activeNumbers = await prisma.whatsAppNumber.count({ where: { whatsappAccount: { workspaceId }, isActive: true } });
-            if (activeNumbers >= subscription.maxNumbers) {
-                throw new Error(`El plan actual permite hasta ${subscription.maxNumbers} números activos.`);
+            const maxNumbers = effectiveLimit(subscription.maxNumbers, subscription.pendingPlan, "maxNumbers");
+            if (activeNumbers >= maxNumbers) {
+                throw new Error(`El plan vigente o ya programado permite hasta ${maxNumbers} números activos.`);
             }
         }
 

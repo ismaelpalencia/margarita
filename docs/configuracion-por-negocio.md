@@ -1,6 +1,6 @@
 # Alta y configuración por negocio
 
-Checklist reutilizable para incorporar una instalación/cliente de Margarita. Completa una copia por negocio y conserva la evidencia en el espacio autorizado del proyecto; no guardes secretos ni datos personales en Git.
+Checklist reutilizable para incorporar un negocio como workspace en la plataforma compartida de Margarita. Completa una copia por negocio y conserva la evidencia en el espacio autorizado; no guardes secretos ni datos personales en Git. Para operar la plataforma y el CLI consulta [`operacion-multitenant.md`](operacion-multitenant.md).
 
 ## Cómo usar el checklist
 
@@ -10,16 +10,18 @@ Checklist reutilizable para incorporar una instalación/cliente de Margarita. Co
 - Un punto bloqueante debe estar validado antes de habilitar producción o el flujo que depende de él.
 - No actives campañas ni respuestas automáticas hasta confirmar consentimiento, bajas, límites y responsables.
 
-## Instalación y activación comercial
+## Alta y activación comercial del workspace
 
 | Punto | Responsable | Estado | Evidencia (sin secretos/datos innecesarios) | Fecha | Bloqueante |
 | --- | --- | --- | --- | --- | --- |
 | Plan, precio, período y límites de uso aprobados por escrito |  | ☐ Pendiente | Orden/alcance autorizado |  | Sí |
-| Proyecto Railway separado, base PostgreSQL y dominio del cliente |  | ☐ Pendiente | IDs internos del proyecto/servicio, sin credenciales |  | Sí |
-| Secreto OPS_API_TOKEN único y guardado en el gestor de secretos |  | ☐ Pendiente | Nombre de variable y responsable de custodia; nunca el valor |  | Sí |
+| Workspace creado en la plataforma compartida con slug y perfil correctos |  | ☐ Pendiente | ID/slug interno del workspace |  | Sí |
+| Usuario administrador inicial creado y acceso de primer ingreso entregado de forma segura |  | ☐ Pendiente | Correo, operador y confirmación de cambio de contraseña; nunca contraseña |  | Sí |
+| Tenant asociado al pago, plan, límites y vigencia aprobados |  | ☐ Pendiente | Referencia comercial, operador y vigencia |  | Sí |
+| Estado comercial del workspace confirmado antes de habilitar el servicio |  | ☐ Pendiente | Estado consultado desde Margarita Ops |  | Sí |
 | Transferencia recibida y conciliada antes de activar |  | ☐ Pendiente | Referencia, importe y fecha en registro aprobado |  | Sí |
-| Plan activado por la herramienta interna del proveedor |  | ☐ Pendiente | Referencia de pago, operador y vigencia |  | Sí |
-| Panel del cliente muestra plan, vigencia y consumo esperados |  | ☐ Pendiente | Revisión desde cuenta administradora del negocio |  | Sí |
+| Plan activado por el operador desde Margarita Ops |  | ☐ Pendiente | Referencia de pago, operador y vigencia |  | Sí |
+| Panel del negocio muestra plan, vigencia y consumo esperados |  | ☐ Pendiente | Revisión desde cuenta administradora del workspace |  | Sí |
 
 ## Identidad del negocio
 
@@ -43,14 +45,15 @@ Checklist reutilizable para incorporar una instalación/cliente de Margarita. Co
 | Business Manager/portafolio empresarial correcto |  | ☐ Pendiente | ID o vínculo interno protegido |  | Sí |
 | Verificación de empresa y estado de revisión |  | ☐ Pendiente | Estado visible en Meta Business |  | Sí / No |
 | WABA asociada al negocio |  | ☐ Pendiente | WABA ID protegido |  | Sí |
+| Persona administradora autoriza la app central de Margarita para esa WABA |  | ☐ Pendiente | Confirmación del administrador; no guardar credenciales en evidencia |  | Sí |
+| Token de acceso de la WABA con permisos de gestión y mensajería ingresado por el canal seguro de Margarita |  | ☐ Pendiente | Estado de conexión y fecha; nunca el token |  | Sí |
 | Número empresarial registrado y activo |  | ☐ Pendiente | Últimos 4 dígitos e ID protegido |  | Sí |
 | PIN de verificación configurado y custodiado por el responsable |  | ☐ Pendiente | Confirmar configuración; no copiar PIN |  | Sí |
 | Método de pago activo en Meta |  | ☐ Pendiente | Estado de facturación, sin datos bancarios |  | Sí |
-| Callback webhook apunta al dominio de Margarita |  | ☐ Pendiente | URL y resultado de verificación |  | Sí |
-| Verify token cargado en ambas configuraciones |  | ☐ Pendiente | Confirmación de coincidencia; nunca registrar el valor |  | Sí |
-| App Secret cargado en el gestor de secretos de la instalación |  | ☐ Pendiente | Nombre de variable y prueba de firma; no copiar secreto |  | Sí |
-| App suscrita al campo `messages` de la WABA |  | ☐ Pendiente | Captura/registro de suscripción |  | Sí |
-| App suscrita al campo `calls` si se habilitarán llamadas |  | ☐ Pendiente | Captura/registro de suscripción o No aplica justificado |  | Sí / No |
+| Callback único de la app central de Margarita verificado por Meta |  | ☐ Pendiente | URL central y resultado de verificación |  | Sí |
+| `META_VERIFY_TOKEN` y `META_APP_SECRET` presentes solo en los secretos centrales de la plataforma |  | ☐ Pendiente | Nombres de variables y prueba de firma; nunca valores |  | Sí |
+| WABA suscrita a la app central para el campo `messages` |  | ☐ Pendiente | Revisión con Margarita Ops y prueba entrante |  | Sí |
+| WABA suscrita al campo `calls` si se habilitarán llamadas |  | ☐ Pendiente | Revisión con Margarita Ops o No aplica justificado |  | Sí / No |
 | Categoría de cuenta/negocio y casos de uso revisados |  | ☐ Pendiente | Categoría registrada en Meta |  | Sí / No |
 | Límite de mensajería y nivel actual confirmados |  | ☐ Pendiente | Estado y límite visibles en Meta |  | Sí |
 | Calidad del número y alertas/restricciones revisadas |  | ☐ Pendiente | Calidad reportada y fecha |  | Sí |
@@ -77,8 +80,8 @@ Checklist reutilizable para incorporar una instalación/cliente de Margarita. Co
 | País de destino/origen permitido para la cuenta y el caso de uso |  | ☐ Pendiente | Países/limitaciones confirmados en Meta |  | Sí |
 | Tier o nivel de llamadas y límites confirmados |  | ☐ Pendiente | Estado visible en Meta |  | Sí |
 | Permiso de llamada requerido concedido por el usuario/cliente |  | ☐ Pendiente | Registro permitido por las reglas de Meta |  | Sí |
-| Cloudflare TURN Key ID configurado en Call Service |  | ☐ Pendiente | Identificador en gestor de secretos |  | Sí |
-| API token de TURN configurado solo en Call Service |  | ☐ Pendiente | Nombre/estado del secreto; nunca copiar el token |  | Sí |
+| Cloudflare TURN de la plataforma disponible si el plan y la cuenta usan llamadas |  | ☐ Pendiente | Healthcheck de Call Service; el cliente no recibe la llave |  | Sí / No |
+| API token de TURN guardado solo en los secretos centrales del Call Service |  | ☐ Pendiente | Nombre/estado del secreto; nunca copiar el token |  | Sí / No |
 | Dominio del Call Service con HTTPS/WSS y origen correcto |  | ☐ Pendiente | URL y healthcheck HTTPS |  | Sí |
 | Prueba entrante: timbrado, aceptación, audio bidireccional y colgado |  | ☐ Pendiente | Fecha, número de prueba y resultado; sin grabar audio |  | Sí |
 | Prueba saliente: permiso, timbrado, audio bidireccional y colgado |  | ☐ Pendiente | Fecha, número de prueba y resultado; sin grabar audio |  | Sí |
@@ -122,20 +125,22 @@ Checklist reutilizable para incorporar una instalación/cliente de Margarita. Co
 | Leads: campos, etapas, responsable y acceso acordados |  | ☐ Pendiente | Flujo aprobado |  | Sí / No |
 | Google Sheets configurado solo si aplica y con permisos mínimos |  | ☐ Pendiente | Hoja/cuenta de prueba y propietario |  | Sí / No |
 
-## Infraestructura
+## Infraestructura de la plataforma (responsable: Margarita)
+
+Estos puntos se validan para la plataforma compartida, no se le piden al negocio ni se repiten por workspace.
 
 | Punto | Responsable | Estado | Evidencia (sin secretos/datos innecesarios) | Fecha | Bloqueante |
 | --- | --- | --- | --- | --- | --- |
-| Dominio de la instalación validado y asociado al negocio |  | ☐ Pendiente | DNS/hostname visible |  | Sí |
-| HTTPS válido en el dominio público |  | ☐ Pendiente | Certificado y navegación HTTPS |  | Sí |
-| PostgreSQL accesible por la instalación y con backups definidos |  | ☐ Pendiente | Healthcheck de DB sin credenciales |  | Sí |
+| Dominio público central validado |  | ☐ Pendiente | DNS/hostname visible |  | Sí |
+| HTTPS válido en el dominio público central |  | ☐ Pendiente | Certificado y navegación HTTPS |  | Sí |
+| PostgreSQL compartido accesible y con separación por workspace verificada |  | ☐ Pendiente | Pruebas de aislamiento y healthcheck sin credenciales |  | Sí |
 | Volumen persistente de medios montado y ruta configurada |  | ☐ Pendiente | Ruta y prueba de persistencia |  | Sí si media aplica |
 | Respaldos automáticos y manuales verificados |  | ☐ Pendiente | Último resultado y restauración en entorno de prueba |  | Sí |
 | Retención y borrado de medios/datos acordados |  | ☐ Pendiente | Política aprobada con responsable |  | Sí |
 | Cloudflare R2 configurado si aplica; credenciales y permisos mínimos |  | ☐ Pendiente | Estado de conexión, sin secretos |  | Sí / No |
 | Logs, alertas y responsable de incidentes definidos |  | ☐ Pendiente | Canal y prueba de alerta |  | Sí |
 | `/health` responde desde el entorno y el resultado se entiende |  | ☐ Pendiente | Estado/fecha, sin exponer token |  | Sí |
-| Variables de entorno comparadas con `.env.example` y secretos rotables |  | ☐ Pendiente | Lista de nombres presentes, nunca valores |  | Sí |
+| Variables centrales de entorno comparadas con `.env.example` y secretos rotables |  | ☐ Pendiente | Lista de nombres presentes, nunca valores |  | Sí |
 
 ## Legal y privacidad
 

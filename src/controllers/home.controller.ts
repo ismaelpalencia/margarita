@@ -57,18 +57,16 @@ export class HomeController {
         }
 
         /**
-         * Cada operación vive en su propio subdominio (por ejemplo
-         * `palencia.margaritaapp.org`) y ahí la raíz no es la página de venta:
-         * el equipo del cliente cae directo al inicio de sesión. La oferta vive
-         * en los dominios declarados en `PRODUCT_DOMAIN`, y de ahí en adelante
-         * en su propio sitio estático (`landing/`).
+         * La operación de cada negocio vive en su espacio de trabajo dentro de
+         * Margarita. Los dominios comerciales sirven la oferta; las cuentas de
+         * negocio entran por el inicio de sesión compartido.
          */
         if (!servesLanding(req.hostname || "")) {
             return res.redirect("/auth/login");
         }
 
         return res.render("pages/home/index", {
-            title: "Margarita — Automatiza WhatsApp con IA",
+            title: "Margarita — WhatsApp para ventas y atención en equipo",
             pricing: PRODUCT_PRICING,
             ...supportContext()
         });
@@ -100,7 +98,7 @@ export class HomeController {
      */
     static async onboarding(_req: Request, res: Response) {
         return res.render("pages/home/onboarding", {
-            title: "Alta en 7 días - Margarita",
+            title: "Puesta en marcha acompañada - Margarita",
             ...supportContext()
         });
     }
@@ -147,9 +145,8 @@ export class HomeController {
     }
 
     /**
-     * «Ya tengo acceso»: la página a la que apunta el botón de la landing
-     * estática. Explica de dónde se entra, porque cada operación tiene su
-     * propio subdominio y aquí no hay formulario que valga.
+     * «Ya tengo acceso»: explica el acceso al panel compartido y cómo recuperar
+     * el enlace o la cuenta del espacio de trabajo del negocio.
      */
     static async access(_req: Request, res: Response) {
         return res.render("pages/home/access", {

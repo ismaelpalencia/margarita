@@ -7,9 +7,9 @@ import { prisma } from "../config/prisma";
 import { LogService } from "../services/log.service";
 import { WebhookService } from "../services/webhook.service";
 import { MetaWebhookHandlerService } from "../services/meta-webhook-handler.service";
+import { MetaWebhookTenantService } from "../services/meta-webhook-tenant.service";
 import { webhookTelemetry } from "../services/webhook-telemetry.service";
 import { MetaWebhookPayload } from "../types/meta-webhook";
-import { extractPhoneNumberId } from "../utils/meta-payload";
 import { verifyMetaSignature } from "../utils/webhook-signature";
 import { forwardCallingWebhook, withoutCallChanges } from "../services/calls-webhook-forwarder";
 
@@ -136,8 +136,40 @@ export class MetaWebhookController {
         }
 
         const payload = req.body as MetaWebhookPayload;
+        let resolution: Awaited<ReturnType<typeof MetaWebhookTenantService.resolveEntries>>;
         try {
-            await forwardCallingWebhook(payload, {
+            resolution = await MetaWebhookTenantService.resolveEntries(payload);
+        } catch (error) {
+            logger.error(
+                { errorName: error instanceof Error ? error.name : "UnknownError" },
+                "No se pudo resolver el workspace de una entrada de Meta"
+            );
+            return res.sendStatus(503);
+        }
+        if (resolution.rejected.length) {
+            await MetaWebhookTenantService.logRejectedEntries(resolution.rejected);
+            webhookTelemetry.recordRejected("Una o más entradas no coincidieron con una WABA y teléfono activos.");
+        }
+        if (!resolution.accepted.length) return res.sendStatus(200);
+
+        const maintenancePaused = await prisma.workspace.findFirst({
+            where: {
+                id: { in: [...new Set(resolution.accepted.map((item) => item.account.workspaceId))] },
+                webhookProcessingPausedAt: { not: null }
+            },
+            select: { id: true }
+        });
+        if (maintenancePaused) {
+            // Meta reintentará cuando termine la ventana de mantenimiento.
+            return res.sendStatus(503);
+        }
+
+        const resolvedPayload: MetaWebhookPayload = {
+            object: payload.object,
+            entry: resolution.accepted.map(({ entry }) => entry)
+        };
+        try {
+            await forwardCallingWebhook(resolvedPayload, {
                 serviceUrl: appConfig.calls.serviceUrl,
                 internalSecret: appConfig.calls.internalSecret
             });
@@ -148,7 +180,7 @@ export class MetaWebhookController {
             );
             return res.sendStatus(503);
         }
-        const margaritaPayload = withoutCallChanges(payload);
+        const margaritaPayload = withoutCallChanges(resolvedPayload);
         if (!margaritaPayload.entry?.length) return res.sendStatus(200);
 
         /**
@@ -158,16 +190,24 @@ export class MetaWebhookController {
          */
         if (appConfig.webhookQueueEnabled) {
             try {
-                await prisma.webhookEvent.create({
-                    data: {
-                        payload: JSON.parse(
-                            JSON.stringify(margaritaPayload)
-                        ) as Prisma.InputJsonValue,
-                        phoneNumberId: extractPhoneNumberId(payload)
-                    }
+                const rows = resolution.accepted.flatMap((resolved) => {
+                    const entryPayload = withoutCallChanges({ object: payload.object, entry: [resolved.entry] });
+                    const entry = entryPayload.entry?.[0];
+                    if (!entry) return [];
+                    return [{
+                        workspaceId: resolved.account.workspaceId,
+                        businessAccountId: resolved.account.businessAccountId,
+                        phoneNumberIds: resolved.phoneNumberIds,
+                        phoneNumberId: resolved.phoneNumberIds[0] || null,
+                        dedupeKey: resolved.dedupeKey,
+                        payload: JSON.parse(JSON.stringify(entryPayload)) as Prisma.InputJsonValue
+                    }];
                 });
 
-                webhookTelemetry.recordEnqueued();
+                if (rows.length) {
+                    const inserted = await prisma.webhookEvent.createMany({ data: rows, skipDuplicates: true });
+                    if (inserted.count) webhookTelemetry.recordEnqueued();
+                }
 
                 return res.sendStatus(200);
             } catch (error) {

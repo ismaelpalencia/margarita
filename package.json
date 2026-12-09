@@ -33,6 +33,7 @@
         "db:restore:dist": "node dist/tools/restore-backup.js",
         "db:backup": "tsx src/tools/backup-now.ts",
         "db:backup:dist": "node dist/tools/backup-now.js",
+        "db:clean-workspace-operational:dist": "node dist/tools/clean-workspace-operational-data.js",
         "admin:reset-password": "tsx src/tools/reset-password.ts",
         "admin:reset-password:dist": "node dist/tools/reset-password.js",
         "db:migrate-deploy": "tsx src/tools/deploy-migrations.ts",

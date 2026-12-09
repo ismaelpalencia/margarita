@@ -7,6 +7,7 @@ import {
 
 import { appConfig } from "../config/app.config";
 import { prisma } from "../config/prisma";
+import { hasUsableSubscription } from "../utils/plan-entitlement";
 import { startOfTodayIn } from "../utils/date";
 
 type SendableUser = {
@@ -185,10 +186,6 @@ export class SendPolicyService {
     }): Promise<void> {
         this.assertContactReachable(params.contact);
 
-        if (params.role !== UserRole.AGENT) {
-            return;
-        }
-
         const user = await prisma.user.findUnique({
             where: {
                 id: params.userId
@@ -205,6 +202,28 @@ export class SendPolicyService {
         if (!user) {
             throw new Error("Usuario no encontrado.");
         }
+
+        const maintenance = await prisma.workspace.findUnique({
+            where: { id: user.workspaceId },
+            select: { webhookProcessingPausedAt: true }
+        });
+        if (maintenance?.webhookProcessingPausedAt) {
+            throw new Error("El workspace está en mantenimiento. Intenta enviar de nuevo en unos minutos.");
+        }
+
+        if (user.role !== params.role) {
+            throw new Error("El permiso de tu cuenta cambió. Actualiza el panel antes de enviar.");
+        }
+
+        const subscription = await prisma.workspaceSubscription.findUnique({
+            where: { workspaceId: user.workspaceId },
+            select: { status: true, periodEndsAt: true, trialEndsAt: true, graceEndsAt: true }
+        });
+        if (subscription && !hasUsableSubscription(subscription)) {
+            throw new Error("El plan de esta instalación no está vigente. Puedes consultar el historial, pero no enviar mensajes.");
+        }
+
+        if (user.role !== UserRole.AGENT) return;
 
         if (!user.canSendManualMessages) {
             throw new Error(

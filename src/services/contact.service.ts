@@ -1,5 +1,6 @@
 import { prisma } from "../config/prisma";
 import { deleteStoredMedia } from "./media-storage.service";
+import { ContactConsentLedgerService } from "./contact-consent-ledger.service";
 import { ContactOutcomeType, LogLevel, LogModule } from "@prisma/client";
 import { contactSearchOr } from "../utils/contact-search";
 import { startOfTodayIn } from "../utils/date";
@@ -32,6 +33,17 @@ type ListContactsParams = {
 };
 
 export class ContactService {
+    private static preserveConsent(contact: {
+        workspaceId: string;
+        phoneHash: string;
+        optInAt: Date | null;
+        optInSource: string | null;
+        optOutAt: Date | null;
+        optOutSource: string | null;
+    }) {
+        return ContactConsentLedgerService.preserve(contact);
+    }
+
     static async listContacts(params: ListContactsParams) {
         const search = params.search?.trim();
 
@@ -270,6 +282,12 @@ export class ContactService {
             where: { id: contactId, workspaceId },
             select: {
                 id: true,
+                workspaceId: true,
+                phoneHash: true,
+                optInAt: true,
+                optInSource: true,
+                optOutAt: true,
+                optOutSource: true,
                 conversations: {
                     select: { messages: { select: { mediaPath: true } } }
                 }
@@ -285,6 +303,8 @@ export class ContactService {
                 if (message.mediaPath) await deleteStoredMedia(message.mediaPath).catch(() => undefined);
             }
         }
+
+        await this.preserveConsent(contact);
 
         await prisma.contact.delete({ where: { id: contact.id } });
     }
@@ -326,6 +346,7 @@ export class ContactService {
                 optOutSource: source
             }
         });
+        await this.preserveConsent(contact);
 
         await LogService.create({
             workspaceId,
@@ -418,6 +439,7 @@ export class ContactService {
                 optInRecordedById: options.userId || null
             }
         });
+        await this.preserveConsent(contact);
 
         await LogService.create({
             workspaceId,

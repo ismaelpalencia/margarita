@@ -37,6 +37,11 @@ const resolvedAppUrl = resolveAppUrl({
 });
 
 const appUrl = resolvedAppUrl.url;
+const appUrlAliases = (process.env.APP_URL_ALIASES || "")
+    .split(",")
+    .map((value) => value.trim())
+    .filter(Boolean)
+    .map((value) => resolveAppUrl({ APP_URL: value }).url.url);
 
 /**
  * Dominios donde vive la **página de venta** (la landing), separados por
@@ -97,6 +102,7 @@ if (
 }
 
 const metaAppSecret = process.env.META_APP_SECRET || "";
+const metaAppId = process.env.META_APP_ID?.trim() || "";
 
 /**
  * El App Secret real de Meta son 32 caracteres hexadecimales. Un valor
@@ -160,6 +166,7 @@ export const appConfig = {
     /** Railway expone el commit desplegado en esta variable. */
     commit: process.env.RAILWAY_GIT_COMMIT_SHA?.trim().slice(0, 7) || "",
     appUrl: appUrl.url,
+    appUrlAliases,
     productDomains,
     port: Number(process.env.PORT) || 3000,
 
@@ -184,6 +191,8 @@ export const appConfig = {
         process.env.AI_MONTHLY_BUDGET_CENTS ||
             process.env.AI_MAX_MONTHLY_BUDGET_CENTS
     ),
+    /** Tipo de cambio conservador usado al comparar el costo USD del proveedor con el presupuesto MXN del plan. */
+    aiUsdToMxnRate: envCount(process.env.AI_USD_TO_MXN_RATE, 20),
     /** Precio del excedente, para la estimación del panel. */
     aiOveragePriceMxn: envCount(process.env.AI_OVERAGE_PRICE_MXN, 150),
     /** Con true, el hard cap apaga el modo AUTO y entrega a una persona. */
@@ -218,6 +227,8 @@ export const appConfig = {
      * X-Hub-Signature-256 de los webhooks entrantes.
      */
     metaAppSecret: process.env.META_APP_SECRET || "",
+    /** Identificador de la aplicación central usada para confirmar suscripciones por WABA. */
+    metaAppId,
 
     /**
      * Token compartido de verificación del callback de Meta. No pertenece a

@@ -15,7 +15,8 @@ export async function runCampaignSchedulerOnce(): Promise<number> {
     const due = await prisma.campaign.findMany({
         where: {
             status: CampaignStatus.SCHEDULED,
-            scheduledFor: { lte: new Date() }
+            scheduledFor: { lte: new Date() },
+            workspace: { webhookProcessingPausedAt: null }
         },
         select: { id: true, workspaceId: true, name: true }
     });

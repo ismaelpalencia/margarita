@@ -5,6 +5,7 @@ import { prisma } from "../config/prisma";
 import { DashboardService } from "../services/dashboard.service";
 import { ConversationService } from "../services/conversation.service";
 import { AiUsageService } from "../services/aiUsage.service";
+import { PlanUsageService } from "../services/plan-usage.service";
 import { SendPolicyService } from "../services/send-policy.service";
 import { CallQuotaService } from "../services/call-quota.service";
 
@@ -56,13 +57,15 @@ async function getDashboardData(req: Request) {
         })
     ]);
 
-    const [subscription, activeUsers, activeNumbers, aiUsage] = await Promise.all([
+    const [subscription, activeUsers, activeNumbers, aiUsage, planUsage] = await Promise.all([
         prisma.workspaceSubscription.findUnique({
             where: { workspaceId },
             select: {
-                plan: true, status: true, periodEndsAt: true, graceEndsAt: true,
-                maxUsers: true, maxNumbers: true, aiRepliesLimit: true, callMinutesLimit: true,
-                callsEnabled: true, campaignsEnabled: true, advancedReportsEnabled: true
+                plan: true, status: true, periodEndsAt: true, trialStartedAt: true, trialEndsAt: true, graceEndsAt: true,
+                maxUsers: true, maxNumbers: true, aiRepliesLimit: true, aiBudgetLimitMxnCents: true,
+                templateMessagesLimit: true, campaignRecipientsLimit: true, callMinutesLimit: true,
+                callsEnabled: true, campaignsEnabled: true, advancedReportsEnabled: true, ragEnabled: true,
+                pendingPlan: true, pendingPlanEffectiveAt: true, cancelAtPeriodEnd: true, billingProvider: true
             }
         }),
         prisma.user.count({ where: { workspaceId, isActive: true } }),
@@ -71,7 +74,8 @@ async function getDashboardData(req: Request) {
             const timezone = await SendPolicyService.timezoneFor(workspaceId);
             const usage = await AiUsageService.getCurrentMonthUsage(workspaceId, timezone);
             return { replyCount: usage.replyCount, limit: usage.limit };
-        })()
+        })(),
+        PlanUsageService.currentMonthlyUsage(workspaceId)
     ]);
 
     const callMinutesRemainingSeconds = subscription?.callsEnabled
@@ -81,7 +85,7 @@ async function getDashboardData(req: Request) {
         ? { limitMinutes: subscription.callMinutesLimit, remainingSeconds: callMinutesRemainingSeconds }
         : null;
 
-    return { dashboard, unassignedCount, handoffs, handoffCount, subscription, activeUsers, activeNumbers, aiUsage, callUsage };
+    return { dashboard, unassignedCount, handoffs, handoffCount, subscription, activeUsers, activeNumbers, aiUsage, planUsage, callUsage };
 }
 
 export class AdminDashboardController {

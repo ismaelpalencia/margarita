@@ -223,6 +223,14 @@ export async function deleteStoredMedia(relativePath: string): Promise<void> {
     }
 }
 
+/** Borrado estricto para tareas de limpieza: falla si R2 no confirma el borrado. */
+export async function deleteStoredMediaStrict(relativePath: string): Promise<void> {
+    if (objectStorageConfig()) {
+        await deleteObject(mediaObjectKey(relativePath));
+    }
+    deleteMediaFile(relativePath);
+}
+
 /**
  * Borra todos los archivos de un workspace. Se usa al eliminar los datos
  * de una instalación al terminar un contrato.

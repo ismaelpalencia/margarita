@@ -47,6 +47,7 @@ import { AiKnowledgeFlowService } from "./ai/knowledge-flow.service";
 import { BadgeService } from "./badge.service";
 import { PushService } from "./push.service";
 import { LeadService } from "./lead.service";
+import { ContactConsentLedgerService } from "./contact-consent-ledger.service";
 import { extractEmail } from "../utils/lead";
 import { isWithinBusinessHours, parseBusinessHours } from "../utils/business-hours";
 
@@ -72,16 +73,22 @@ export class MetaWebhookHandlerService {
     // Se usa cuando un evento de la cola agotó sus reintentos.
     static async logProcessorFailure(params: {
         webhookEventId: string;
+        workspaceId?: string | null;
         attempts: number;
         error: string;
     }) {
         await LogService.create({
+            ...(params.workspaceId ? { workspaceId: params.workspaceId } : {}),
             level: LogLevel.ERROR,
             module: LogModule.WEBHOOK,
             action: "WEBHOOK_EVENT_FAILED",
             message:
                 "Un evento de webhook agotó sus reintentos y no pudo procesarse.",
-            payload: params
+            payload: {
+                webhookEventId: params.webhookEventId,
+                attempts: params.attempts,
+                error: params.error
+            }
         });
     }
 
@@ -181,6 +188,12 @@ export class MetaWebhookHandlerService {
                 const contacts = value.contacts || [];
                 const messages = value.messages || [];
                 const statuses = value.statuses || [];
+                const cleanupCutoff = messages.length
+                    ? (await prisma.workspace.findUnique({
+                          where: { id: number.whatsappAccount.workspaceId },
+                          select: { webhookIgnoreMessagesBefore: true }
+                      }))?.webhookIgnoreMessagesBefore ?? null
+                    : null;
 
                 for (const message of messages) {
                     await this.handleIncomingMessage({
@@ -190,6 +203,7 @@ export class MetaWebhookHandlerService {
                         numberFlowsEnabled: number.flowsEnabled,
                         numberGuidedFlowsEnabled: number.guidedFlowsEnabled,
                         message,
+                        cleanupCutoff,
                         profileName: contacts.find(
                             (contact) => contact.wa_id === message.from
                         )?.profile?.name
@@ -213,6 +227,7 @@ export class MetaWebhookHandlerService {
         numberFlowsEnabled: boolean;
         numberGuidedFlowsEnabled: boolean;
         message: MetaWebhookMessage;
+        cleanupCutoff: Date | null;
         profileName?: string;
     }) {
         const {
@@ -222,6 +237,7 @@ export class MetaWebhookHandlerService {
             numberFlowsEnabled,
             numberGuidedFlowsEnabled,
             message,
+            cleanupCutoff,
             profileName
         } = params;
 
@@ -238,6 +254,23 @@ export class MetaWebhookHandlerService {
             return;
         }
 
+        if (cleanupCutoff && message.timestamp) {
+            const sentAt = new Date(Number(message.timestamp) * 1000);
+            if (!Number.isNaN(sentAt.getTime()) && sentAt < cleanupCutoff) {
+                return;
+            }
+        }
+
+        const wasDeleted = await prisma.deletedMessageReceipt.findUnique({
+            where: {
+                workspaceId_wamid: { workspaceId, wamid: message.id }
+            },
+            select: { id: true }
+        });
+        if (wasDeleted) {
+            return;
+        }
+
         const existingMessage = await prisma.message.findUnique({
             where: {
                 wamid: message.id
@@ -250,6 +283,20 @@ export class MetaWebhookHandlerService {
 
         const normalizedPhone = normalizePhone(message.from);
         const phoneFields = contactPhoneFields(normalizedPhone);
+        const consent = await prisma.contactConsentLedger.findUnique({
+            where: {
+                workspaceId_phoneHash: {
+                    workspaceId,
+                    phoneHash: phoneFields.phoneHash
+                }
+            },
+            select: {
+                optInAt: true,
+                optInSource: true,
+                optOutAt: true,
+                optOutSource: true
+            }
+        });
 
         const contact = await prisma.contact.upsert({
             where: {
@@ -268,7 +315,11 @@ export class MetaWebhookHandlerService {
                 ...phoneFields,
                 profileName: profileName || null,
                 lastSeenAt: new Date(),
-                isActive: true
+                isActive: true,
+                optInAt: consent?.optInAt || null,
+                optInSource: consent?.optInSource || null,
+                optOutAt: consent?.optOutAt || null,
+                optOutSource: consent?.optOutSource || null
             }
         });
 
@@ -834,6 +885,19 @@ export class MetaWebhookHandlerService {
                 optOutSource: "keyword"
             }
         });
+
+        const contact = await prisma.contact.findUnique({
+            where: { id: params.contactId },
+            select: {
+                workspaceId: true,
+                phoneHash: true,
+                optInAt: true,
+                optInSource: true,
+                optOutAt: true,
+                optOutSource: true
+            }
+        });
+        if (contact) await ContactConsentLedgerService.preserve(contact);
 
         await LogService.create({
             workspaceId: params.workspaceId,

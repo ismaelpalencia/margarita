@@ -52,6 +52,7 @@ import {
 import { emitToWorkspaceAndUsers } from "../sockets";
 import { LogService } from "./log.service";
 import { SendPolicyService } from "./send-policy.service";
+import { PlanUsageService } from "./plan-usage.service";
 import { assignedAgentConversationWhere } from "./agent-number-access.service";
 import { AiAutoReplyService } from "./ai/auto-reply.service";
 import { uploadMediaToMeta } from "./media.service";
@@ -288,26 +289,33 @@ export class MessageService {
             ? `${used.header}\n\n${previewBody}`
             : previewBody;
 
-        const localMessage = await prisma.message.create({
-            data: {
-                workspaceId: params.workspaceId,
-                conversationId: conversation.id,
-                sentByUserId: params.userId,
-                direction: MessageDirection.OUT,
-                type: MessageType.TEMPLATE,
-                status: MessageStatus.SENDING,
-                source: MessageSource.MANUAL,
-                body: previewText,
-                metaPayload: {
-                    templateId: template.id,
-                    templateName: template.name,
-                    language: template.language,
-                    variables: used.body,
-                    headerVariable: used.header || null,
-                    buttonVariable: used.button || null
+        const quotaReservation = await PlanUsageService.reserveTemplateMessage(params.workspaceId);
+        let localMessage: Awaited<ReturnType<typeof prisma.message.create>>;
+        try {
+            localMessage = await prisma.message.create({
+                data: {
+                    workspaceId: params.workspaceId,
+                    conversationId: conversation.id,
+                    sentByUserId: params.userId,
+                    direction: MessageDirection.OUT,
+                    type: MessageType.TEMPLATE,
+                    status: MessageStatus.SENDING,
+                    source: MessageSource.MANUAL,
+                    body: previewText,
+                    metaPayload: {
+                        templateId: template.id,
+                        templateName: template.name,
+                        language: template.language,
+                        variables: used.body,
+                        headerVariable: used.header || null,
+                        buttonVariable: used.button || null
+                    }
                 }
-            }
-        });
+            });
+        } catch (error) {
+            await PlanUsageService.release(quotaReservation).catch(() => undefined);
+            throw error;
+        }
 
         const payload = buildTemplateMessagePayload({
             to: conversation.contact.phone,
@@ -318,6 +326,7 @@ export class MessageService {
             button: used.button
         });
 
+        let acceptedByMeta = false;
         try {
             const response = await axios.post(
                 `${appConfig.graphBaseUrl}/${credentials.apiVersion}/${credentials.phoneNumberId}/messages`,
@@ -329,6 +338,7 @@ export class MessageService {
                     timeout: 15000
                 }
             );
+            acceptedByMeta = true;
 
             const wamid =
                 Array.isArray(response.data?.messages) &&
@@ -361,6 +371,12 @@ export class MessageService {
 
             return updatedMessage;
         } catch (error) {
+            // Un timeout es ambiguo: Meta pudo aceptar el mensaje antes de
+            // perderse la respuesta. Solo se reembolsa cuota ante rechazo HTTP
+            // explícito, para no permitir reintentos que excedan el límite.
+            if (!acceptedByMeta && axios.isAxiosError(error) && error.response) {
+                await PlanUsageService.release(quotaReservation).catch(() => undefined);
+            }
             const errorPayload =
                 axios.isAxiosError(error)
                     ? {

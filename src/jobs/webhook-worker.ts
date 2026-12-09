@@ -4,12 +4,14 @@ import { appConfig } from "../config/app.config";
 import { logger } from "../config/logger";
 import { prisma } from "../config/prisma";
 import { MetaWebhookHandlerService } from "../services/meta-webhook-handler.service";
+import { MetaWebhookTenantService } from "../services/meta-webhook-tenant.service";
 import { MetaWebhookPayload } from "../types/meta-webhook";
-import { extractPhoneNumberId } from "../utils/meta-payload";
 
 type WebhookEventRecord = {
     id: string;
     workspaceId: string | null;
+    businessAccountId: string | null;
+    phoneNumberIds: string[];
     attempts: number;
     payload: unknown;
 };
@@ -105,6 +107,10 @@ async function claimNextEvent(): Promise<WebhookEventRecord | null> {
     const candidate = await prisma.webhookEvent.findFirst({
         where: {
             status: WebhookEventStatus.PENDING,
+            OR: [
+                { workspaceId: null },
+                { workspace: { webhookProcessingPausedAt: null } }
+            ],
             nextAttemptAt: {
                 lte: new Date()
             }
@@ -115,6 +121,8 @@ async function claimNextEvent(): Promise<WebhookEventRecord | null> {
         select: {
             id: true,
             workspaceId: true,
+            businessAccountId: true,
+            phoneNumberIds: true,
             attempts: true,
             payload: true
         }
@@ -146,6 +154,8 @@ async function claimNextEvent(): Promise<WebhookEventRecord | null> {
     return {
         id: candidate.id,
         workspaceId: candidate.workspaceId,
+        businessAccountId: candidate.businessAccountId,
+        phoneNumberIds: candidate.phoneNumberIds,
         attempts: candidate.attempts + 1,
         payload: candidate.payload
     };
@@ -155,44 +165,31 @@ async function resolveWorkspaceId(
     event: WebhookEventRecord,
     payload: MetaWebhookPayload
 ): Promise<string | null> {
-    if (event.workspaceId) {
-        return event.workspaceId;
-    }
+    const resolution = await MetaWebhookTenantService.resolveEntries(payload);
+    const entries = payload.entry || [];
+    if (!entries.length || resolution.accepted.length !== entries.length) return null;
+    const workspaceIds = new Set(resolution.accepted.map((item) => item.account.workspaceId));
+    const businessAccountIds = new Set(resolution.accepted.map((item) => item.account.businessAccountId));
+    const phoneNumberIds = [...new Set(resolution.accepted.flatMap((item) => item.phoneNumberIds))];
+    if (workspaceIds.size !== 1) return null;
 
-    const phoneNumberId = extractPhoneNumberId(payload);
+    const workspaceId = [...workspaceIds][0];
+    const businessAccountId = businessAccountIds.size === 1 ? [...businessAccountIds][0] : null;
+    if (event.workspaceId && event.workspaceId !== workspaceId) return null;
+    if (event.businessAccountId && (!businessAccountId || event.businessAccountId !== businessAccountId)) return null;
+    if (event.phoneNumberIds.length && event.phoneNumberIds.some((id) => !phoneNumberIds.includes(id))) return null;
 
-    if (!phoneNumberId) {
-        return null;
-    }
-
-    const number = await prisma.whatsAppNumber.findUnique({
-        where: {
-            phoneNumberId
-        },
-        select: {
-            id: true,
-            whatsappAccount: {
-                select: {
-                    workspaceId: true
-                }
-            }
-        }
-    });
-
-    const workspaceId = number?.whatsappAccount.workspaceId ?? null;
-
-    if (workspaceId) {
+    if (!event.workspaceId || !event.businessAccountId || !event.phoneNumberIds.length) {
         await prisma.webhookEvent.update({
-            where: {
-                id: event.id
-            },
+            where: { id: event.id },
             data: {
                 workspaceId,
-                phoneNumberId
+                businessAccountId: event.businessAccountId || businessAccountId,
+                phoneNumberIds,
+                phoneNumberId: phoneNumberIds[0] || null
             }
         });
     }
-
     return workspaceId;
 }
 
@@ -200,7 +197,26 @@ async function processEvent(event: WebhookEventRecord) {
     const payload = event.payload as MetaWebhookPayload;
 
     try {
-        await resolveWorkspaceId(event, payload);
+        const workspaceId = await resolveWorkspaceId(event, payload);
+        if (!workspaceId) {
+            throw new Error("La unidad de webhook no tiene una relación WABA/workspace válida; se omite su procesamiento.");
+        }
+
+        const workspace = await prisma.workspace.findUnique({
+            where: { id: workspaceId },
+            select: { webhookProcessingPausedAt: true }
+        });
+        if (workspace?.webhookProcessingPausedAt) {
+            await prisma.webhookEvent.update({
+                where: { id: event.id },
+                data: {
+                    status: WebhookEventStatus.PENDING,
+                    nextAttemptAt: new Date(Date.now() + 30_000),
+                    lastError: "Procesamiento pausado temporalmente para mantenimiento."
+                }
+            });
+            return;
+        }
 
         await MetaWebhookHandlerService.handleIncomingPayload(payload);
 
@@ -276,6 +292,7 @@ async function processEvent(event: WebhookEventRecord) {
             // dispara el aviso externo.
             await MetaWebhookHandlerService.logProcessorFailure({
                 webhookEventId: event.id,
+                workspaceId: event.workspaceId,
                 attempts: event.attempts,
                 error: message
             });

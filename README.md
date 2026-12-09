@@ -1,6 +1,6 @@
 # Margarita 2.1
 
-Margarita es una aplicación web para que un negocio opere WhatsApp Business Cloud API con un equipo. El panel operativo principal está construido en Angular; Express/TypeScript aplica autenticación, permisos, reglas de negocio e integración con Meta. La operación actual se considera de un negocio por instalación; alojar varios negocios en un despliegue compartido todavía requiere implementar y validar aislamiento multi-tenant.
+Margarita es una aplicación web para que equipos operen WhatsApp Business Cloud API. El panel operativo principal está construido en Angular; Express/TypeScript aplica autenticación, permisos, reglas de negocio e integración con Meta. La rama actual incorpora la base local para varios negocios (`Workspace`) en una instalación compartida, alta y operación mediante rutas internas de plataforma y resolución de webhooks por WABA. Esta capacidad requiere migrar la base, configurar credenciales centrales y completar la aceptación antes de alojar clientes reales; no implica que Embedded Signup esté disponible.
 
 ## Qué problema resuelve
 
@@ -45,7 +45,8 @@ Las llamadas requieren que la PWA esté abierta, el agente disponible y la conve
 
 ## Funciones en desarrollo y límites
 
-- **Varias WABA en un workspace:** el panel organiza cuentas con nombre descriptivo, teléfonos, recursos y operaciones por WABA. Las respuestas rápidas pueden limitarse a una WABA o compartirse; Flows, plantillas y envíos se validan contra la cuenta del número activo. La conexión y elegibilidad de cada cuenta siguen dependiendo de Meta y deben comprobarse por instalación.
+- **Varias WABA en un workspace:** el panel organiza cuentas con nombre descriptivo, teléfonos, recursos y operaciones por WABA. Las respuestas rápidas pueden limitarse a una WABA o compartirse; Flows, plantillas y envíos se validan contra la cuenta del número activo.
+- **Plataforma multi-tenant (base local):** varios workspaces pueden vivir en la misma base y despliegue. El webhook central valida la firma de la app, resuelve cada `entry.id` y sus `phone_number_id` contra WABAs/números activos, encola cada entrada por separado y vuelve a validarla antes de procesarla. Margarita Ops, que se mantiene fuera de este repositorio, puede dar de alta un workspace/admin, listar tenants y consultar o reconciliar la suscripción de cada WABA a la app central. Cada negocio conserva sus propios usuarios, datos y credenciales Meta cifradas. El modo compartido no se debe activar en producción hasta completar las verificaciones de aceptación y respaldo descritas en [`docs/operacion-multitenant.md`](docs/operacion-multitenant.md).
 - **RAG:** recuperación documental opt-in por número, con carga de TXT/Markdown y búsqueda híbrida con la base manual; requiere flags y proveedor de embeddings configurados. Sigue apagado por defecto y no se asocia automáticamente con acciones de WhatsApp Flow. La nueva migración de bienvenida y asociaciones FAQ→Flow debe aplicarse antes de desplegar esta versión; valida la WABA y el Flow publicados con un número de prueba. Consulta la [simulación de bienvenida e IA + Flow](docs/simulacion-ia-bienvenida-flow.md).
 - La previsualización genérica de plantillas vía `message_template_previews` no está implementada: la referencia actual de Meta no expone una operación soportada para este uso. El envío de la plantilla sigue el flujo actual y Meta conserva la aprobación.
 - Embedded Signup, registro de teléfonos por API y Flows con endpoint de intercambio cifrado están pendientes; requieren elegibilidad, configuración y validación con una WABA de pruebas.
@@ -57,7 +58,7 @@ Las llamadas requieren que la PWA esté abierta, el agente disponible y la conve
 - Las llamadas dependen de configuración externa, permisos Meta, micrófono, conectividad y servicio Calls. No se contestan con la PWA cerrada; no se graban ni transcriben.
 - Meta factura por separado mensajes y llamadas. Cloudflare TURN e IA pueden generar cargos por uso; no se promete consumo ilimitado.
 - Margarita no es un CRM/ERP, pasarela de pagos, servicio de reservas ni herramienta de envío sin consentimiento. No crea ni aprueba las plantillas de Meta.
-- El control de planes sigue siendo manual respecto al pago, pero sus límites técnicos se aplican por instalación: respuestas IA, usuarios, números, campañas y llamadas habilitadas. Una bolsa positiva de minutos impide nuevas llamadas al agotarse y termina la llamada activa al consumir el saldo; `callMinutesLimit=0` significa que no hay bolsa configurada. Los reportes de servicio y uso de IA requieren la opción de reportes avanzados. Los vencimientos se muestran y bloquean acciones con entitlement, pero la suspensión global la ejecuta el operador.
+- Stripe Billing ofrece checkout de prueba de 14 días con tarjeta, conversión mensual y Customer Portal para administrar tarjeta/cancelación cuando se configura. El aviso de final de prueba/renovación aparece dentro del panel seis días antes; no se envía correo desde Margarita. El alta pública sigue pendiente: Ops provisiona el workspace y su administrador antes de que el cliente pueda iniciar el checkout. Los límites técnicos se aplican por workspace y los comparten administrador y agentes: respuestas IA, envíos individuales de plantillas, destinatarios de campañas, usuarios, números y minutos de llamadas. Las cuotas mensuales actuales son 300/2,000/8,000 respuestas IA; 200/1,000/5,000 plantillas; 0/1,000/5,000 destinatarios de campañas; y 0/100/500 minutos de llamada para Autoservicio/Negocio/Pro. Se cuentan números activos sin cuota independiente por WABA. Una baja antes del vencimiento se programa para el siguiente periodo y exige reducir previamente usuarios y números al nuevo máximo. RAG sigue fuera de todos los planes. Las pruebas requieren aplicar la migración nueva, configurar Stripe en modo de prueba, precios mensuales en MXN con impuesto exclusivo, Stripe Tax y el webhook. No habilites cobros reales hasta verificar cargos, IVA, cancelación y fallos de tarjeta.
 - Los roles operan dentro del espacio/instalación y los agentes pueden tener una lista de números permitidos. Esto no equivale a una matriz independiente de permisos por acción.
 - Las preferencias de sonido y avisos del navegador son generales por usuario. Los avisos siguen llegando para todos los números que le corresponden; el selector los distingue por número y contador, pero todavía no permite silenciar cada número por separado.
 
@@ -80,7 +81,7 @@ Navegador ↔ WSS/WebRTC ↔ services/calls ↔ Meta Calling API
 - **Vistas EJS:** EJS sigue activo para el asistente `/setup`, algunas páginas públicas/acceso y compatibilidad. Las plantillas EJS retiradas sin referencias se eliminaron tras revisión; las vistas activas restantes no se consideran código muerto por no aparecer en Angular.
 - **Landing:** sitio estático separado en `landing/`, generado desde EJS y fuentes compartidas.
 
-Una instalación corresponde a un negocio; no se presenta como SaaS multi-tenant administrado centralmente.
+La arquitectura permite una plataforma compartida con varios workspaces, además del modelo de despliegues separados. La operación multi-tenant actual es una base operativa inicial: el operador crea tenants con Margarita Ops y conecta manualmente cada WABA desde el panel. El cobro por suscripción se sincroniza desde Stripe Billing mediante webhook; cada cliente puede iniciar un trial con tarjeta desde Estado del sistema. El alta pública y Embedded Signup siguen pendientes. No hay Embedded Signup, dominios personalizados por tenant ni membresía de un usuario en varios workspaces. Consulta [`docs/operacion-multitenant.md`](docs/operacion-multitenant.md) y la [simulación técnica](docs/simulacion-multitenant-meta-cli.md).
 
 ## Requisitos
 
@@ -132,7 +133,7 @@ Para cambios de servidor ejecuta pruebas unitarias y typecheck; para Angular, bu
 
 El servicio principal se configura para Railway mediante `railway.json`; revisa variables, healthcheck, predeploy de migraciones y volumen persistente antes de cada publicación. `services/calls/` tiene Dockerfile y despliegue independiente. `landing/` se publica por separado como sitio estático; véase [`landing/README.md`](landing/README.md). Este repositorio no implica que un entorno concreto esté desplegado o correctamente configurado.
 
-Cada cliente se instala como proyecto Railway independiente con PostgreSQL y secretos propios; el sistema no es multi-tenant. El panel del negocio muestra plan, vigencia y consumo en modo de solo lectura, avisa cuando el vencimiento está a siete días o menos y enseña el uso de llamadas configurado. Una bolsa mensual positiva se aplica a llamadas; el valor `0` deja el uso sin tope automático. Reportes de servicio y de uso de IA requieren la opción Pro de reportes avanzados. La gracia y suspensión se administran desde la herramienta interna; el panel no procesa pagos. Consulta la [configuración por negocio](docs/configuracion-por-negocio.md).
+Se pueden operar clientes en instalaciones Railway separadas o en una plataforma compartida con workspaces; el modo compartido requiere completar la aceptación de [`docs/operacion-multitenant.md`](docs/operacion-multitenant.md). El panel del negocio muestra plan, vigencia y consumo en modo de solo lectura, avisa cuando el vencimiento está a siete días o menos y enseña el uso de llamadas configurado. Una bolsa mensual positiva se aplica a llamadas; el valor `0` deja el uso sin tope automático. Reportes de servicio y de uso de IA requieren la opción Pro de reportes avanzados. La gracia y suspensión se administran desde la herramienta interna; el panel no procesa pagos. Consulta la [configuración por negocio](docs/configuracion-por-negocio.md).
 
 ## Seguridad
 
@@ -149,6 +150,8 @@ Cada cliente se instala como proyecto Railway independiente con PostgreSQL y sec
 ## Configuración por negocio
 
 Usa el [checklist de alta por negocio](docs/configuracion-por-negocio.md) para Meta, llamadas, IA, operación, infraestructura y asuntos legales. Cada instalación debe tener responsables y evidencia de sus bloqueantes.
+
+La herramienta interna también permite borrar el historial operativo de un workspace conservando su plan, usuarios y configuración. Esa operación es destructiva para chats y adjuntos, requiere respaldo y confirmación exacta; consulta el [procedimiento de mantenimiento](docs/operacion-multitenant.md#limpieza-de-datos-operativos).
 
 ## Precios
 

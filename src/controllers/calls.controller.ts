@@ -85,7 +85,7 @@ export class CallsController {
 
     static async setReception(req: Request, res: Response) {
         if (req.user!.role !== UserRole.AGENT && req.user!.role !== UserRole.ADMIN) return res.sendStatus(403);
-        const subscription = await prisma.workspaceSubscription.findUnique({ where: { workspaceId: req.user!.workspaceId }, select: { callsEnabled: true, status: true, periodEndsAt: true, graceEndsAt: true } });
+        const subscription = await prisma.workspaceSubscription.findUnique({ where: { workspaceId: req.user!.workspaceId }, select: { callsEnabled: true, status: true, periodEndsAt: true, trialEndsAt: true, graceEndsAt: true } });
         if (!subscription || !hasUsableSubscription(subscription) || !subscription.callsEnabled) return res.status(403).json({ error: "Las llamadas no están habilitadas para el plan vigente." });
         const enabled = req.body?.enabled;
         if (typeof enabled !== "boolean") return res.status(400).json({ error: "Indica si la recepción debe estar activa." });
@@ -236,7 +236,7 @@ export class CallsController {
 
     private static async getAgentContext(input: { userId: string; workspaceId: string; role: string; conversationId: string }) {
         const user = await prisma.user.findFirst({ where: { id: input.userId, workspaceId: input.workspaceId, isActive: true }, select: { id: true, role: true, status: true, allowedNumberIds: true, workspace: { select: { status: true } } } });
-        const subscription = await prisma.workspaceSubscription.findUnique({ where: { workspaceId: input.workspaceId }, select: { status: true, callsEnabled: true, callMinutesLimit: true, periodEndsAt: true, graceEndsAt: true } });
+        const subscription = await prisma.workspaceSubscription.findUnique({ where: { workspaceId: input.workspaceId }, select: { status: true, callsEnabled: true, callMinutesLimit: true, periodEndsAt: true, trialEndsAt: true, graceEndsAt: true } });
         const conversation = await prisma.conversation.findFirst({
             where: { id: input.conversationId, workspaceId: input.workspaceId },
             include: { contact: true, whatsappNumber: { include: { whatsappAccount: true } } }
@@ -267,7 +267,7 @@ export class CallsController {
     }
 
     private static async getIncomingContext(phoneNumberId: string, rawPhone: string, callId?: string) {
-        const number = await prisma.whatsAppNumber.findUnique({ where: { phoneNumberId, whatsappAccount: { isActive: true } }, include: { whatsappAccount: { include: { workspace: { select: { id: true, status: true, businessHoursEnabled: true, businessHours: true, subscription: { select: { status: true, callsEnabled: true, callMinutesLimit: true, periodEndsAt: true, graceEndsAt: true } } } } } } } });
+        const number = await prisma.whatsAppNumber.findUnique({ where: { phoneNumberId, whatsappAccount: { isActive: true } }, include: { whatsappAccount: { include: { workspace: { select: { id: true, status: true, businessHoursEnabled: true, businessHours: true, subscription: { select: { status: true, callsEnabled: true, callMinutesLimit: true, periodEndsAt: true, trialEndsAt: true, graceEndsAt: true } } } } } } } });
         if (!number) return null;
         const phone = normalizePhone(rawPhone);
         const hash = contactPhoneFields(phone).phoneHash;
@@ -316,7 +316,7 @@ export class CallsController {
     private static async getPresenceContext(input: { userId: string; workspaceId: string; role: string }) {
         const user = await prisma.user.findFirst({
             where: { id: input.userId, workspaceId: input.workspaceId, isActive: true, role: { in: [UserRole.AGENT, UserRole.ADMIN] } },
-            select: { id: true, role: true, workspace: { select: { status: true, businessHoursEnabled: true, businessHours: true, subscription: { select: { status: true, callsEnabled: true, periodEndsAt: true, graceEndsAt: true } } } } }
+            select: { id: true, role: true, workspace: { select: { status: true, businessHoursEnabled: true, businessHours: true, subscription: { select: { status: true, callsEnabled: true, periodEndsAt: true, trialEndsAt: true, graceEndsAt: true } } } } }
         });
         const callEntitled = Boolean(user?.workspace.subscription?.callsEnabled && hasUsableSubscription(user.workspace.subscription));
         const canReceiveCalls = Boolean(appConfig.calls.enabled && callEntitled && user && user.role === input.role && user.workspace.status === "ACTIVE");

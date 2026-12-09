@@ -7,6 +7,7 @@ import { appConfig } from "../config/app.config";
 import { logger } from "../config/logger";
 import { prisma } from "../config/prisma";
 import { verifyAuthToken } from "../utils/jwt";
+import { checkRequestOrigin } from "../middlewares/origin-check";
 
 export type LiveMessage = {
     id: string;
@@ -68,7 +69,11 @@ function parseCookies(cookieHeader: string | undefined): Map<string, string> {
 export function initSocket(server: HttpServer): SocketServer {
     io = new SocketServer(server, {
         cors: {
-            origin: appConfig.appUrl,
+            origin: (origin, callback) => {
+                if (!origin) return callback(null, true);
+                const allowed = checkRequestOrigin(origin, [appConfig.appUrl, ...appConfig.appUrlAliases]).allowed;
+                return callback(null, allowed ? origin : false);
+            },
             credentials: true
         }
     });

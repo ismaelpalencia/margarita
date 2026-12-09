@@ -11,6 +11,7 @@ import { WorkspaceService } from "../services/workspace.service";
 import { appConfig } from "../config/app.config";
 import { probeObjectStorage } from "../services/object-storage.service";
 import { storageSummary, StorageSummary } from "../services/object-storage.service";
+import { PlanUsageService } from "../services/plan-usage.service";
 import {
     WORKSPACE_PROFILE_DESCRIPTIONS,
     WORKSPACE_PROFILE_LABELS,
@@ -79,9 +80,12 @@ export class AdminSystemController {
         const subscription = await prisma.workspaceSubscription.findUnique({
             where: { workspaceId: req.user!.workspaceId },
             select: {
-                plan: true, status: true, periodStartedAt: true, periodEndsAt: true, graceEndsAt: true,
+                plan: true, status: true, periodStartedAt: true, periodEndsAt: true, trialStartedAt: true, trialEndsAt: true, graceEndsAt: true,
                 maxUsers: true, maxNumbers: true, aiRepliesLimit: true, callMinutesLimit: true,
-                campaignsEnabled: true, callsEnabled: true, advancedReportsEnabled: true
+                campaignsEnabled: true, callsEnabled: true, advancedReportsEnabled: true,
+                templateMessagesLimit: true, campaignRecipientsLimit: true, cancelAtPeriodEnd: true,
+                pendingPlan: true, pendingPlanEffectiveAt: true, billingProvider: true,
+                billingCustomerId: true
             }
         });
         const unassignedCount = await ConversationService.countUnassigned(
@@ -99,6 +103,7 @@ export class AdminSystemController {
             req.user!.workspaceId,
             aiTimezone
         );
+        const planUsage = await PlanUsageService.currentMonthlyUsage(req.user!.workspaceId);
 
         const data = {
             status: {
@@ -131,7 +136,24 @@ export class AdminSystemController {
             activeUsers,
             activeNumbers,
             aiUsage,
-            subscription,
+            subscription: subscription ? { ...subscription, billingCustomerId: undefined } : null,
+            planUsage,
+            billing: {
+                checkoutConfigured: Boolean(
+                    process.env.STRIPE_SECRET_KEY?.trim() &&
+                    process.env.STRIPE_WEBHOOK_SECRET?.trim() &&
+                    process.env.STRIPE_PRICE_ID_AUTOSERVICIO?.trim() &&
+                    process.env.STRIPE_PRICE_ID_NEGOCIO?.trim() &&
+                    process.env.STRIPE_PRICE_ID_PRO?.trim()
+                ),
+                portalConfigured: Boolean(
+                    process.env.STRIPE_SECRET_KEY?.trim() &&
+                    process.env.STRIPE_WEBHOOK_SECRET?.trim() &&
+                    process.env.STRIPE_PORTAL_CONFIGURATION_ID?.trim() &&
+                    subscription?.billingCustomerId
+                ),
+                hasBillingCustomer: Boolean(subscription?.billingCustomerId)
+            },
             success: req.query.success || null,
             error: req.query.error || null
         };

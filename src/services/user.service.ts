@@ -10,6 +10,7 @@ import {
 
 import { prisma } from "../config/prisma";
 import { hasUsableSubscription } from "../utils/plan-entitlement";
+import { effectiveLimit } from "./plan-catalog";
 import {
     CreateUserInput,
     UpdateUserInput
@@ -116,14 +117,17 @@ export class UserService {
 
     static async createUser(workspaceId: string, input: CreateUserInput) {
         const [subscription, activeUsers] = await Promise.all([
-            prisma.workspaceSubscription.findUnique({ where: { workspaceId }, select: { maxUsers: true, status: true, periodEndsAt: true, graceEndsAt: true } }),
+            prisma.workspaceSubscription.findUnique({ where: { workspaceId }, select: { maxUsers: true, pendingPlan: true, status: true, periodEndsAt: true, trialEndsAt: true, graceEndsAt: true } }),
             prisma.user.count({ where: { workspaceId, isActive: true } })
         ]);
         if (subscription && !hasUsableSubscription(subscription)) {
             throw new Error("La instalación no tiene un plan activo. Contacta al proveedor.");
         }
-        if (subscription && activeUsers >= subscription.maxUsers) {
-            throw new Error(`El plan actual permite hasta ${subscription.maxUsers} usuarios activos.`);
+        const maxUsers = subscription
+            ? effectiveLimit(subscription.maxUsers, subscription.pendingPlan, "maxUsers")
+            : null;
+        if (maxUsers !== null && activeUsers >= maxUsers) {
+            throw new Error(`El plan vigente o ya programado permite hasta ${maxUsers} usuarios activos.`);
         }
 
         /**

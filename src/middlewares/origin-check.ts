@@ -23,9 +23,11 @@ export type OriginCheckResult = {
  */
 export function checkRequestOrigin(
     requestOrigin: string | null | undefined,
-    expectedUrl: string
+    expectedUrl: string | string[]
 ): OriginCheckResult {
-    const expectedHost = hostFromUrl(expectedUrl);
+    const expectedUrls = Array.isArray(expectedUrl) ? expectedUrl : [expectedUrl];
+    const expectedHosts = expectedUrls.map(hostFromUrl).filter((host): host is string => Boolean(host));
+    const expectedHost = expectedHosts[0] || null;
     const received = String(requestOrigin ?? "").trim();
     const receivedHost = hostFromUrl(received);
 
@@ -55,16 +57,17 @@ export function checkRequestOrigin(
         };
     }
 
-    if (receivedHost !== expectedHost) {
+    if (!expectedHosts.includes(receivedHost)) {
         return {
             allowed: false,
             schemeMismatch: false,
             opaqueOrigin: false,
-            reason: `El origen "${receivedHost}" no coincide con el dominio configurado en APP_URL ("${expectedHost}").`
+            reason: `El origen "${receivedHost}" no coincide con el dominio configurado en APP_URL/APP_URL_ALIASES ("${expectedHosts.join(", ")}").`
         };
     }
 
-    const expectedScheme = expectedUrl.slice(0, expectedUrl.indexOf(":"));
+    const matchedUrl = expectedUrls.find((url) => hostFromUrl(url) === receivedHost) || expectedUrls[0];
+    const expectedScheme = matchedUrl.slice(0, matchedUrl.indexOf(":"));
     const receivedScheme = received.slice(0, received.indexOf(":"));
 
     return {

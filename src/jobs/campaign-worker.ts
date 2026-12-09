@@ -34,7 +34,8 @@ async function tick() {
     try {
         const campaigns = await prisma.campaign.findMany({
             where: {
-                status: CampaignStatus.RUNNING
+                status: CampaignStatus.RUNNING,
+                workspace: { webhookProcessingPausedAt: null }
             },
             select: {
                 id: true

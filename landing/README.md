@@ -14,7 +14,7 @@ Las fuentes son las plantillas `.ejs` de esta misma carpeta:
 - `precios.ejs` → `precios.html`
 - `demo.ejs` → `demo.html`
 - `onboarding.ejs` → `onboarding.html`
-- `configuracion-por-negocio.ejs` → `configuracion-por-negocio.html` (renderiza `docs/configuracion-por-negocio.md`)
+- `configuracion-por-negocio.ejs` → `configuracion-por-negocio.html` (guía pública breve; el checklist operativo completo se conserva en `docs/configuracion-por-negocio.md`)
 - `guia.ejs` → `guia.html`
 - `plantillas.ejs` → `plantillas.html`
 - `privacidad.ejs` → `privacidad.html`
@@ -33,8 +33,9 @@ assets de marca y los favicons, y **no borra** las plantillas, `assets/` ni el
 `README.md`. Los `.html` son generados: no se editan a mano.
 
 Los precios y alcances por plan viven en `src/content/pricing.ts`; la fuente
-comercial que gobierna es `docs/precios.md`. La guía de configuración publicada
-en esta carpeta se genera desde `docs/configuracion-por-negocio.md`.
+comercial que gobierna es `docs/precios.md`. La guía pública explica el alta
+sin exponer el checklist técnico interno; el equipo usa
+`docs/configuracion-por-negocio.md` para validar cada operación.
 El resumen de producto de la portada y la página `/novedades` se mantiene en
 `src/content/releases.ts`; no cambies los HTML generados a mano. Confirma que
 las funciones anunciadas estén implementadas en `main` y aclara cualquier

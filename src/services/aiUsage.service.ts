@@ -70,7 +70,8 @@ function overageCostFor(overage: number) {
  *
  * El mes se calcula en la zona del workspace (no en UTC) y se guarda en
  * `AiUsageMonthly` para no sumar toda la tabla de mensajes en cada vista.
- * Los límites y el hard cap son configuración del operador (Railway).
+ * El conteo y el presupuesto salen del plan del workspace. Railway puede
+ * fijar un techo global adicional para proteger el costo compartido.
  */
 export class AiUsageService {
     static async incrementAutoReply(workspaceId: string, timezone: string) {
@@ -137,13 +138,20 @@ export class AiUsageService {
         const suggestCount = row?.suggestCount ?? 0;
         const subscription = await prisma.workspaceSubscription.findUnique({
             where: { workspaceId },
-            select: { aiRepliesLimit: true }
+            select: { aiRepliesLimit: true, aiBudgetLimitMxnCents: true }
         });
         const limit = subscription ? subscription.aiRepliesLimit : appConfig.aiMonthlyRepliesLimit;
-        const hardCap = appConfig.aiMonthlyBudgetCents;
         const spentCents = Math.ceil((spent._sum.costMicros ?? 0) / MICROS_PER_CENT);
+        const planBudgetUsdCents = subscription?.aiBudgetLimitMxnCents
+            ? Math.floor(subscription.aiBudgetLimitMxnCents / Math.max(appConfig.aiUsdToMxnRate, 1))
+            : 0;
+        const hardCap = planBudgetUsdCents > 0
+            ? appConfig.aiMonthlyBudgetCents > 0
+                ? Math.min(planBudgetUsdCents, appConfig.aiMonthlyBudgetCents)
+                : planBudgetUsdCents
+            : appConfig.aiMonthlyBudgetCents;
         const overage = overageFor(replyCount, limit);
-        const enforce = appConfig.aiLimitsEnforce;
+        const enforce = Boolean(subscription?.aiBudgetLimitMxnCents) || appConfig.aiLimitsEnforce;
         const hardCapReached = enforce && hardCap > 0 && spentCents >= hardCap;
 
         const state: AiUsageState = hardCapReached
@@ -213,10 +221,6 @@ export class AiUsageService {
     }
 
     static async shouldHardCap(workspaceId: string): Promise<boolean> {
-        if (!appConfig.aiLimitsEnforce || appConfig.aiMonthlyBudgetCents <= 0) {
-            return false;
-        }
-
         const timezone = await this.timezoneFor(workspaceId);
         const usage = await this.getCurrentMonthUsage(workspaceId, timezone);
 
@@ -227,11 +231,13 @@ export class AiUsageService {
     static async canSendAutomaticReply(workspaceId: string, timezone: string): Promise<boolean> {
         const subscription = await prisma.workspaceSubscription.findUnique({
             where: { workspaceId },
-            select: { status: true, periodEndsAt: true, graceEndsAt: true, aiRepliesLimit: true }
+            select: { status: true, periodEndsAt: true, trialEndsAt: true, graceEndsAt: true, aiRepliesLimit: true }
         });
         if (subscription && !hasUsableSubscription(subscription)) return false;
         const usage = await this.getCurrentMonthUsage(workspaceId, timezone);
-        return usage.limit > 0 && usage.replyCount < usage.limit;
+        return usage.limit > 0 &&
+            usage.replyCount < usage.limit &&
+            usage.state !== "HARD_CAP_REACHED";
     }
 
     private static async timezoneFor(workspaceId: string): Promise<string> {

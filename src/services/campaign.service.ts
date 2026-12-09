@@ -33,6 +33,8 @@ import { LogService } from "./log.service";
 import { SendPolicyService } from "./send-policy.service";
 import { parseLocalDateTime } from "../utils/date";
 import { WhatsAppNumberService } from "./whatsapp-number.service";
+import { PlanUsageService } from "./plan-usage.service";
+import { hasUsableSubscription } from "../utils/plan-entitlement";
 
 function toPrismaJson(value: unknown): Prisma.InputJsonValue {
     return JSON.parse(JSON.stringify(value)) as Prisma.InputJsonValue;
@@ -432,6 +434,14 @@ export class CampaignService {
             throw new Error("Campaña no encontrada.");
         }
 
+        const maintenance = await prisma.workspace.findUnique({
+            where: { id: workspaceId },
+            select: { webhookProcessingPausedAt: true }
+        });
+        if (maintenance?.webhookProcessingPausedAt) {
+            throw new Error("El workspace está en mantenimiento. Intenta de nuevo en unos minutos.");
+        }
+
         if (
             campaign.status !== CampaignStatus.DRAFT &&
             campaign.status !== CampaignStatus.READY &&
@@ -520,15 +530,11 @@ export class CampaignService {
          * el worker la procesa por lotes. Antes esto corría dentro de la
          * petición HTTP y una lista grande se cortaba por timeout.
          */
-        await prisma.campaign.update({
-            where: {
-                id: campaign.id
-            },
-            data: {
-                status: CampaignStatus.RUNNING,
-                startedAt: campaign.startedAt || new Date(),
-                finishedAt: null
-            }
+        await PlanUsageService.reserveCampaignAndStart({
+            workspaceId,
+            campaignId: campaign.id,
+            recipients: campaign.recipients.length,
+            startedAt: new Date()
         });
 
         await LogService.create({
@@ -599,6 +605,38 @@ export class CampaignService {
         }
 
         const workspaceId = campaign.workspaceId;
+
+        const maintenance = await prisma.workspace.findUnique({
+            where: { id: workspaceId },
+            select: { webhookProcessingPausedAt: true }
+        });
+        if (maintenance?.webhookProcessingPausedAt) {
+            return {
+                sent: 0,
+                failed: 0,
+                remaining: campaign.recipients.length,
+                stopped: true,
+                reason: "El workspace está en mantenimiento."
+            };
+        }
+
+        const subscription = await prisma.workspaceSubscription.findUnique({
+            where: { workspaceId },
+            select: { campaignsEnabled: true, status: true, periodEndsAt: true, trialEndsAt: true, graceEndsAt: true }
+        });
+        if (!subscription?.campaignsEnabled || !hasUsableSubscription(subscription)) {
+            await prisma.campaign.updateMany({
+                where: { id: campaign.id, status: CampaignStatus.RUNNING },
+                data: { status: CampaignStatus.PAUSED }
+            });
+            return {
+                sent: 0,
+                failed: 0,
+                remaining: campaign.recipients.length,
+                stopped: true,
+                reason: "Las campañas ya no están incluidas en el plan vigente."
+            };
+        }
 
         const campaignNumber = await WhatsAppNumberService.getById(
             workspaceId,
@@ -683,6 +721,20 @@ export class CampaignService {
                 await new Promise((resolve) =>
                     setTimeout(resolve, appConfig.campaignSendIntervalMs)
                 );
+            }
+
+            const currentMaintenance = await prisma.workspace.findUnique({
+                where: { id: workspaceId },
+                select: { webhookProcessingPausedAt: true }
+            });
+            if (currentMaintenance?.webhookProcessingPausedAt) {
+                return {
+                    sent: sentCount,
+                    failed: failedCount,
+                    remaining: campaign.recipients.length,
+                    stopped: true,
+                    reason: "El workspace está en mantenimiento."
+                };
             }
 
             /**

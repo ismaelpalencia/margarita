@@ -20,6 +20,7 @@ import adminAiRoutes from "./admin-ai.routes";
 import adminSystemRoutes from "./admin-system.routes";
 import adminGuideRoutes from "./admin-guide.routes";
 import adminBackupRoutes from "./admin-backup.routes";
+import adminBillingRoutes from "./admin-billing.routes";
 import adminHoursRoutes from "./admin-hours.routes";
 import adminLeadsRoutes from "./admin-leads.routes";
 import { AdminServiceMetricsController } from "../controllers/admin-service-metrics.controller";
@@ -75,5 +76,6 @@ router.use("/leads", adminLeadsRoutes);
 /** Guía del producto para el equipo del cliente (antes: roadmap interno). */
 router.use("/guia", adminGuideRoutes);
 router.use("/backup", adminBackupRoutes);
+router.use("/billing", adminBillingRoutes);
 
 export default router;

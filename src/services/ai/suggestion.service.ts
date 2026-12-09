@@ -8,6 +8,7 @@ import {
 } from "@prisma/client";
 
 import { appConfig } from "../../config/app.config";
+import { hasUsableSubscription } from "../../utils/plan-entitlement";
 import { prisma } from "../../config/prisma";
 import { logger } from "../../config/logger";
 import { LogService } from "../log.service";
@@ -205,6 +206,10 @@ export class AiSuggestionService {
 
         if (!decision.generate) {
             throw new SuggestionSkip(decision.reason);
+        }
+
+        if (await AiUsageService.shouldHardCap(job.workspaceId)) {
+            throw new SuggestionSkip("BUDGET_EXCEEDED");
         }
 
         if (!isProviderConfigured()) {
@@ -820,6 +825,11 @@ export class AiSuggestionService {
             appConfig.ai.maxKnowledgeEntries
         );
         if (!params.ragEnabled || !appConfig.ai.rag.enabled) return lexical;
+        const subscription = await prisma.workspaceSubscription.findUnique({
+            where: { workspaceId: params.workspaceId },
+            select: { ragEnabled: true, status: true, periodEndsAt: true, trialEndsAt: true, graceEndsAt: true }
+        });
+        if (!subscription?.ragEnabled || !hasUsableSubscription(subscription)) return lexical;
 
         try {
             const evidence = await RagRetrievalService.search({

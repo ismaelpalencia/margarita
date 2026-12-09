@@ -19,6 +19,7 @@ import webhookRoutes from "./webhook.routes";
 import callsRoutes from "./calls.routes";
 import internalCallsRoutes from "./internal-calls.routes";
 import internalOpsRoutes from "./internal-ops.routes";
+import { StripeWebhookController } from "../controllers/stripe-webhook.controller";
 
 
 const router = Router();
@@ -52,6 +53,7 @@ router.get("/ia", HomeController.ai);
 router.use("/auth", authRoutes);
 router.use("/admin", adminRoutes);
 router.use("/agent", agentRoutes);
+router.post("/webhooks/stripe", StripeWebhookController.receive);
 router.use("/webhooks", webhookRoutes);
 router.use("/internal/calls", internalCallsRoutes);
 router.use("/internal/ops", internalOpsRoutes);

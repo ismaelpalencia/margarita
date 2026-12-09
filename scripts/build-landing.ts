@@ -21,7 +21,6 @@ import { appConfig } from "../src/config/app.config";
 import { loadGuide } from "../src/content/guides";
 import { money, PRODUCT_PRICING } from "../src/content/pricing";
 import { PRODUCT_RELEASE } from "../src/content/releases";
-import { renderMarkdown } from "../src/utils/markdown";
 
 const ROOT = process.cwd();
 const OUT = path.join(ROOT, "landing");
@@ -42,7 +41,7 @@ const PAGES: Page[] = [
         file: "index.html",
         title: "Margarita — Bandeja compartida para WhatsApp Business",
         description:
-            "Organiza y atiende conversaciones de WhatsApp Business con tu equipo. Asignación, respuestas rápidas, plantillas, campañas y automatización opcional.",
+            "Organiza los mensajes de tus anuncios, atiende prospectos por WhatsApp en equipo y recibe acompañamiento para poner en marcha el canal.",
         active: "home"
     },
     {
@@ -80,17 +79,17 @@ const PAGES: Page[] = [
     {
         template: "onboarding.ejs",
         file: "onboarding.html",
-        title: "Puesta en marcha de WhatsApp — Margarita",
+        title: "Puesta en marcha acompañada — Margarita",
         description:
-            "Requisitos y pasos para conectar WhatsApp Business, preparar el equipo y empezar a operar Margarita.",
+            "Conoce qué necesitas para empezar y cómo te acompañamos a conectar WhatsApp y preparar al equipo.",
         active: "onboarding"
     },
     {
         template: "configuracion-por-negocio.ejs",
         file: "configuracion-por-negocio.html",
-        title: "Checklist de configuración por negocio — Margarita",
+        title: "Qué necesitamos para configurar Margarita — Margarita",
         description:
-            "Checklist para configurar Meta, llamadas, IA, operación, infraestructura y privacidad de cada negocio en Margarita.",
+            "Guía sencilla de lo que necesitamos de tu negocio y de lo que configuramos juntos durante el alta.",
         active: "onboarding"
     },
     {
@@ -138,7 +137,7 @@ const metaPixelId = (
 ).trim();
 const whatsappText =
     process.env.SUPPORT_WHATSAPP_TEXT?.trim() ||
-    "Hola, quiero una demo de Margarita IA";
+    "Hola, quiero saber si Margarita puede ayudar a organizar los mensajes de WhatsApp de mi negocio.";
 
 function copy(from: string, to: string) {
     fs.mkdirSync(path.dirname(to), { recursive: true });
@@ -203,17 +202,6 @@ function build() {
         uso: loadGuide("uso"),
         plantillas: loadGuide("plantillas")
     };
-    const businessSetupSource = fs.readFileSync(
-        path.join(ROOT, "docs", "configuracion-por-negocio.md"),
-        "utf8"
-    );
-    const businessSetupStart = businessSetupSource.search(/^## /m);
-    const businessSetup = renderMarkdown(
-        businessSetupStart === -1
-            ? businessSetupSource
-            : businessSetupSource.slice(businessSetupStart)
-    );
-
     for (const page of PAGES) {
         const templatePath = path.join(OUT, page.template);
 
@@ -235,11 +223,6 @@ function build() {
             extra.guideHeadings = guides.plantillas.headings.filter(
                 (heading) => heading.level === 2
             );
-        }
-
-        if (page.file === "configuracion-por-negocio.html") {
-            extra.setupGuideHtml = businessSetup.html;
-            extra.setupGuideHeadings = businessSetup.headings;
         }
 
         const siteUrl = (

@@ -6,13 +6,14 @@ Usa `alcance-produccion.md` para el estado funcional, `precios.md` para oferta c
 
 | Documento | Para qué sirve | Estado | Última revisión |
 | --- | --- | --- | --- |
-| [`alcance-produccion.md`](alcance-produccion.md) | Estado funcional, límites, arquitectura, seguridad y operación | vigente | 2026-12-05, reorganización de Administración documentada |
+| [`alcance-produccion.md`](alcance-produccion.md) | Estado funcional, límites, arquitectura, seguridad, planes y operación | vigente | 2026-12-09, trial y Stripe Billing documentados |
 | [`aceptacion-primer-lanzamiento.md`](aceptacion-primer-lanzamiento.md) | Checklist de staging para automatizaciones, ClamAV, respaldos, llamadas y operación | operativo | 2026-12-09, pendiente ejecutar por instalación |
 | [`auditoria-panel.md`](auditoria-panel.md) | Hallazgos técnicos de navegación, permisos, estilos y pruebas del panel | operativo | 2026-12-05, primera reorganización visual implementada |
 | [`aviso-privacidad.md`](aviso-privacidad.md) | Aviso para tratamiento de datos personales | legal | Clasificación 2026-11-25; revisión legal según versión |
 | [`catalogo-producto.md`](catalogo-producto.md) | Catálogo por pantallas y capacidades | vigente | 2026-11-25, referencia de precios añadida |
 | [`cloudflare.md`](cloudflare.md) | Configuración/operación Cloudflare y almacenamiento | operativo | Clasificación 2026-11-25; revisar cambios del proveedor |
-| [`configuracion-por-negocio.md`](configuracion-por-negocio.md) | Checklist accionable de alta y puesta en marcha | vigente | 2026-11-25, creado |
+| [`configuracion-por-negocio.md`](configuracion-por-negocio.md) | Checklist de alta del workspace, tareas del negocio y verificación central de la plataforma | vigente | 2026-12-09, alineado al modelo compartido |
+| [`simulacion-alta-cliente.md`](simulacion-alta-cliente.md) | Simulación del recorrido comercial y de alta multi-tenant, con fricciones y puertas de validación | operativo | 2026-12-09, narrativa ajustada localmente; staging pendiente |
 | [`contrato-servicio.md`](contrato-servicio.md) | Borrador contractual sujeto a revisión legal | legal | No actualizado en este bloque; requiere revisión antes de usar |
 | [`decision-runtime.md`](decision-runtime.md) | Decisión histórica sobre runtimes y servicios | histórico | Clasificación 2026-11-25 |
 | [`archive/demanda-workana.md`](archive/demanda-workana.md) | Investigación comercial histórica sobre solicitudes de Workana | histórico | Archivado 2026-11-26 por precios/alcance supersedidos |
@@ -33,6 +34,7 @@ Usa `alcance-produccion.md` para el estado funcional, `precios.md` para oferta c
 | [`marca-colores.md`](marca-colores.md) | Reglas gráficas y mensajes de marca | comercial | 2026-11-25, precio remitido a fuente oficial |
 | [`simulacion-lanzamiento-margarita-2.md`](simulacion-lanzamiento-margarita-2.md) | Simulación del recorrido de landing, novedades y versión del panel | operativo | 2026-12-06, antes de implementación |
 | [`simulacion-multi-tenant.md`](simulacion-multi-tenant.md) | Simulación de aislamiento y arquitectura para alojar varios negocios en un despliegue | operativo | 2026-12-06, propuesta no implementada |
+| [`simulacion-multitenant-meta-cli.md`](simulacion-multitenant-meta-cli.md) | Simulación Meta de Embedded Signup, callback compartido, partición de webhooks por WABA y evolución de Ops CLI para tenants | operativo | 2026-12-09, simulación base y referencia histórica de decisión |
 | [`simulacion-endpoints-meta.md`](simulacion-endpoints-meta.md) | Inventario de endpoints Meta y simulación de mejoras seguras al panel | operativo | 2026-12-06, analítica de entrega implementada en rama de trabajo |
 | [`simulacion-implementacion-mejoras-meta.md`](simulacion-implementacion-mejoras-meta.md) | Simulación de analítica, Flows, Embedded Signup y alta de números con huecos y solución única | operativo | 2026-12-06, analítica implementada; funciones sensibles pendientes |
 | [`marca.md`](marca.md) | Sistema de marca | vigente | Clasificación 2026-11-25 |
@@ -40,8 +42,9 @@ Usa `alcance-produccion.md` para el estado funcional, `precios.md` para oferta c
 | [`multinumero.md`](multinumero.md) | Alcance de varios números en una instalación | operativo | Clasificación 2026-11-25 |
 | [`multi-waba-implementation.md`](multi-waba-implementation.md) | Contexto, aislamiento y verificación del soporte multi-WABA | operativo | Clasificación 2026-11-25; revisar tras pruebas reales |
 | [`operacion/runbook.md`](operacion/runbook.md) | Procedimientos de operación y respuesta | operativo | Clasificación 2026-11-25; seguir versión aprobada |
+| [`operacion-multitenant.md`](operacion-multitenant.md) | Provisionamiento de tenants, WABA, webhook central, Stripe Billing, Ops CLI y aceptación | operativo | 2026-12-09, configuración de Stripe añadida; staging pendiente |
 | [`plantilla-railway.md`](plantilla-railway.md) | Plantilla de despliegue de cliente | operativo | Clasificación 2026-11-25; validar variables actuales |
-| [`precios.md`](precios.md) | Fuente de verdad de precios, planes y exclusiones | comercial | 2026-11-25, creado |
+| [`precios.md`](precios.md) | Fuente de verdad de precios, cuotas, prueba y exclusiones | comercial | 2026-12-09, trial de Stripe y cuotas documentados |
 | [`propuesta-comercial.md`](propuesta-comercial.md) | Plantilla para presentar alcance e inversión | comercial | 2026-11-25, alineada con precios; personalizar términos por contrato |
 | [`pruebas-meta.md`](pruebas-meta.md) | Pruebas manuales con Meta/WhatsApp | operativo | Clasificación 2026-11-25; usar credenciales de prueba |
 | [`pruebas/README.md`](pruebas/README.md) | Convenciones para evidencia/fixtures de pruebas | operativo | Clasificación 2026-11-25 |

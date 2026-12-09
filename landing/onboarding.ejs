@@ -4,119 +4,132 @@
 <main id="contenido">
     <section class="section section--tight">
         <div class="container">
-            <span class="eyebrow">Puesta en marcha</span>
-            <h1 class="section-title" style="font-size:34px;line-height:42px;">Prepara tu equipo para atender WhatsApp desde Margarita</h1>
+            <span class="eyebrow">Puesta en marcha acompañada</span>
+            <h1 class="section-title" style="font-size:34px;line-height:42px;">Empezar con Margarita es más sencillo de lo que parece</h1>
             <p class="section-lede">
-                Revisa los accesos y decisiones necesarios para conectar el canal, preparar a
-                los agentes y validar el flujo de atención. El calendario depende de Meta y
-                de que el negocio entregue sus materiales.
+                No necesitas preparar una configuración técnica antes de hablar con nosotros.
+                Revisamos tu operación, te guiamos con Meta y dejamos una prueba lista con tu equipo.
             </p>
             <div class="hero__actions">
-                <a class="btn btn--primary btn--lg" href="/configuracion-por-negocio">Abrir checklist por negocio</a>
+                <a class="btn btn--primary btn--lg" href="<%= supportWhatsappUrl %>" target="_blank" rel="noopener">Cuéntanos de tu negocio</a>
                 <a class="btn btn--secondary btn--lg" href="/precios">Ver planes</a>
             </div>
-            <p class="small mt-3">La implementación asistida cuesta desde $<%= money(pricing.assistedImplementation.price) %> MXN + IVA. Los planes Negocio y Pro incluyen onboarding; Autoservicio es autoguiado.</p>
-            <p class="small mt-2">Cada negocio opera en una instalación separada. La activación y renovación se confirman con el equipo después del pago; Meta factura por separado los consumos del canal.</p>
+            <p class="small mt-3">Negocio incluye 2 horas de onboarding y Pro incluye onboarding. La implementación asistida está disponible desde $<%= money(pricing.assistedImplementation.price) %> MXN + IVA. Meta cobra sus consumos por separado.</p>
         </div>
     </section>
 
-    <section class="section">
+    <section class="section section--muted">
         <div class="container">
             <div class="section-head">
-                <p class="section-kicker">Antes de empezar</p>
-                <h2 class="section-title">Lo que necesitas tener a mano</h2>
+                <p class="section-kicker">Para la primera conversación</p>
+                <h2 class="section-title">Solo necesitamos entender tres cosas</h2>
+                <p class="section-lede">No hace falta traer IDs, tokens ni documentos técnicos para pedir una demo.</p>
             </div>
-
             <div class="grid grid--3">
-                <article class="card"><h3>Cuenta de Meta Business</h3><p>Verificada y con facturación configurada. Meta controla la verificación y el consumo; Margarita no los cubre.</p></article>
-                <article class="card"><h3>Número dedicado</h3><p>Un número que no esté en uso en la app normal de WhatsApp, o que se pueda migrar. Debe quedar registrado con PIN en Meta.</p></article>
-                <article class="card"><h3>Plantillas iniciales</h3><p>Las plantillas las aprueba Meta. Conviene tener el texto de las 3 o 4 que se van a usar en el arranque.</p></article>
-                <article class="card"><h3>Información del negocio</h3><p>Horarios, productos y respuestas autorizadas para configurar respuestas rápidas, flujos o IA opcional.</p></article>
-                <article class="card"><h3>Lista del equipo</h3><p>Quién administra, quiénes atienden y con qué número entran. Cada persona recibe su propia cuenta.</p></article>
-                <article class="card"><h3>Una persona con decisión</h3><p>Alguien del negocio disponible durante el arranque para aprobar textos, flujos y la base de conocimiento.</p></article>
-            </div>
-        </div>
-    </section>
-
-    <section class="section section--muted">
-        <div class="container">
-            <div class="section-head">
-                <p class="section-kicker">El plan</p>
-                <h2 class="section-title">Etapas de preparación</h2>
-            </div>
-
-            <div class="plan-table-wrap">
-                <table class="plan-table">
-                    <thead><tr><th>Etapa</th><th>Qué pasa</th></tr></thead>
-                    <tbody>
-                        <tr><td>Canal</td><td>Conectar la cuenta, el número y el webhook de Meta; probar recepción y envío.</td></tr>
-                        <tr><td>Equipo</td><td>Crear usuarios y definir asignación, horarios y proceso de seguimiento.</td></tr>
-                        <tr><td>Respuestas</td><td>Preparar respuestas rápidas y sincronizar las plantillas aprobadas que use el negocio.</td></tr>
-                        <tr><td>Automatización opcional</td><td>Si se requiere IA o flujos, configurar conocimiento, límites y reglas de entrega; probar antes de habilitar.</td></tr>
-                        <tr><td>Validación</td><td>Revisar accesos, estados, archivos, notificaciones y respaldos según la instalación.</td></tr>
-                    </tbody>
-                </table>
+                <article class="card">
+                    <h3>Qué vendes y cómo llegan tus prospectos</h3>
+                    <p>Cuéntanos qué preguntas recibes y qué te gustaría que pase después de un mensaje como “COMPRA”.</p>
+                </article>
+                <article class="card">
+                    <h3>Qué número quieres usar</h3>
+                    <p>Dinos si ya atiendes con ese número en WhatsApp Business. Revisamos contigo las opciones que Meta permite antes de hacer cambios.</p>
+                </article>
+                <article class="card">
+                    <h3>Quién administra tu cuenta de Meta</h3>
+                    <p>Necesitaremos que esa persona participe al conectar WhatsApp. Te guiamos paso a paso y nunca pedimos su contraseña.</p>
+                </article>
             </div>
         </div>
     </section>
 
     <section class="section">
-        <div class="container grid grid--2">
-            <div class="card">
-                <h3>Qué hacemos nosotros</h3>
-                <ul class="checklist mt-3">
-                    <li>Conectar la app de Meta, la cuenta, el número y el webhook firmado.</li>
-                    <li>Dejar el número recibiendo y enviando, con prueba de punta a punta.</li>
-                    <li>Configurar el servicio de llamadas y TURN cuando esté incluido en el plan contratado.</li>
-                    <li>Configurar las respuestas rápidas y opciones de atención acordadas.</li>
-                    <li>Si se habilita IA, preparar sus límites y reglas junto con el equipo.</li>
-                    <li>Revisar plantillas, botones, listas, flujos y respaldos.</li>
-                    <li>Capacitación y puesta en marcha según el plan o el servicio asistido contratado.</li>
-                </ul>
+        <div class="container">
+            <div class="section-head">
+                <p class="section-kicker">Así empezamos</p>
+                <h2 class="section-title">Lo hacemos contigo, en este orden</h2>
             </div>
-
-            <div class="card">
-                <h3>Qué necesitamos de ti</h3>
-                <ul class="checklist mt-3">
-                    <li>La cuenta de Meta verificada y con facturación.</li>
-                    <li>El número dedicado y acceso al portafolio comercial.</li>
-                    <li>La información y respuestas que el equipo puede compartir con clientes.</li>
-                    <li>La lista del equipo que va a atender.</li>
-                    <li>Una persona con poder de decisión durante el arranque.</li>
-                    <li>El consentimiento de los contactos que se van a escribir.</li>
-                </ul>
+            <div class="steps">
+                <div class="step">
+                    <h3>1. Aterrizamos tu operación</h3>
+                    <p>Definimos el número, cuántas personas atenderán y qué plan se ajusta. Creamos el espacio de tu negocio dentro de Margarita.</p>
+                </div>
+                <div class="step">
+                    <h3>2. Conectamos WhatsApp</h3>
+                    <p>Con la persona administradora de Meta, autorizamos la conexión y comprobamos que el número reciba mensajes. Los permisos y aprobaciones dependen de Meta.</p>
+                </div>
+                <div class="step">
+                    <h3>3. Preparamos al equipo</h3>
+                    <p>Invitamos a tus agentes, definimos horarios y dejamos listas las primeras respuestas. Las plantillas, flujos e IA se agregan cuando los necesites.</p>
+                </div>
+                <div class="step">
+                    <h3>4. Hacemos una prueba juntos</h3>
+                    <p>Enviamos un mensaje de prueba, confirmamos que el equipo pueda responder y repasamos cómo dar seguimiento a tus prospectos.</p>
+                </div>
             </div>
+            <p class="small mt-3">¿Quieres revisar los puntos con calma? <a href="/configuracion-por-negocio">Consulta la guía breve de configuración</a>.</p>
         </div>
     </section>
 
     <section class="section section--muted">
+        <div class="container grid grid--2">
+            <article class="card">
+                <h3>Lo que hacemos por ti</h3>
+                <ul class="checklist mt-3">
+                    <li>Preparamos el espacio de trabajo de tu negocio.</li>
+                    <li>Te guiamos para conectar la cuenta y sincronizar los números disponibles.</li>
+                    <li>Configuramos los accesos iniciales del equipo.</li>
+                    <li>Probamos recepción y respuesta antes de empezar a atender.</li>
+                    <li>Te damos una guía para que el equipo continúe con confianza.</li>
+                </ul>
+            </article>
+            <article class="card">
+                <h3>Lo que necesitaremos de tu equipo</h3>
+                <ul class="checklist mt-3">
+                    <li>Una persona con permisos de administración en Meta durante la conexión.</li>
+                    <li>Acceso al número para completar la verificación que solicite Meta.</li>
+                    <li>Nombres y correos de quienes atenderán los chats.</li>
+                    <li>Horarios y respuestas aprobadas por tu negocio.</li>
+                    <li>Autorización antes de enviar campañas o mensajes a contactos.</li>
+                </ul>
+            </article>
+        </div>
+    </section>
+
+    <section class="section">
         <div class="container">
             <div class="section-head">
-                <p class="section-kicker">Checklist</p>
-                <h2 class="section-title">Antes de decir “ya está”</h2>
+                <p class="section-kicker">Puedes dejarlo para después</p>
+                <h2 class="section-title">No tienes que activar todo el primer día</h2>
+                <p class="section-lede">Puedes empezar con la bandeja y el equipo. Llamadas, campañas, flujos e IA se revisan aparte según tu plan y la disponibilidad de Meta.</p>
             </div>
-            <ul class="checklist grid grid--2">
-                <li>El número ya recibe y envía por la API.</li>
-                <li>El webhook responde y la firma se valida.</li>
-                <li>Hay al menos un administrador y un agente activos.</li>
-                <li>La verificación en dos pasos está puesta en las cuentas de administrador.</li>
-                <li>Las plantillas del arranque están aprobadas por Meta.</li>
-                <li>La base de conocimiento tiene 20–30 entradas revisadas.</li>
-                <li>La IA está en modo sugerencias durante el arranque.</li>
-                <li>El equipo sabe pausar la IA por conversación.</li>
-                <li>Los respaldos están configurados y se probó una descarga.</li>
-                <li>El cliente tiene su guía de uso y sabe a quién escribir.</li>
-            </ul>
+            <div class="faq">
+                <details>
+                    <summary>¿Tengo que saber configurar Meta?</summary>
+                    <p>No. Solo necesitamos que la persona administradora de tu cuenta esté disponible para autorizar la conexión. Nosotros te acompañamos; no pedimos su contraseña.</p>
+                </details>
+                <details>
+                    <summary>¿Debo cambiar mi número actual?</summary>
+                    <p>No decidimos eso por adelantado. Revisamos el estado de tu número y las opciones disponibles en Meta. Te explicamos cualquier requisito antes de hacer cambios.</p>
+                </details>
+                <details>
+                    <summary>¿Necesito tener aprobadas mis plantillas?</summary>
+                    <p>No para conversar sobre el alta ni probar la recepción de mensajes. Si luego necesitas iniciar conversaciones fuera de la ventana permitida, te ayudamos a preparar las plantillas y Meta debe aprobarlas.</p>
+                </details>
+                <details>
+                    <summary>¿Qué pasa con los cobros de Meta?</summary>
+                    <p>Meta factura directamente los consumos de mensajes y llamadas a tu negocio. Te explicamos qué cargos externos aplican antes de activar esas funciones.</p>
+                </details>
+            </div>
         </div>
     </section>
 
     <section class="cta-band section--dark">
         <div class="container cta-band__inner">
             <div>
-                <h2>¿Preparamos la puesta en marcha?</h2>
-                <p>Escríbenos con el giro de tu negocio y cuántas conversaciones atiendes al día.</p>
+                <h2>Empecemos por conocer tu negocio</h2>
+                <p>Cuéntanos qué vendes, cómo llegan tus clientes y cuántas personas atienden WhatsApp.</p>
             </div>
-            <a class="btn btn--primary btn--lg" href="<%= supportWhatsappUrl %>" target="_blank" rel="noopener">Hablar por WhatsApp</a>
+            <a class="btn btn--primary btn--lg" href="<%= supportWhatsappUrl %>" target="_blank" rel="noopener">Hablar con Margarita</a>
         </div>
     </section>
 </main>

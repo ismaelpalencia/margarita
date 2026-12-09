@@ -8,10 +8,15 @@ export const PRODUCT_PRICING = {
             numbers: "1 número",
             description: "Para empezar a ordenar la atención con una operación autoguiada.",
             onboarding: "Autoguiado",
+            limits: {
+                users: 2, numbers: 1, aiReplies: 300, individualTemplates: 200,
+                campaignRecipients: 0, callMinutes: 0
+            },
             features: [
                 "Bandeja compartida y funciones base",
-                "Contactos, etiquetas y plantillas",
-                "IA limitada según la configuración del plan",
+                "Contactos, etiquetas y hasta 200 envíos individuales de plantillas al mes",
+                "Hasta 300 respuestas automáticas de IA al mes, con presupuesto de uso",
+                "Sin campañas ni llamadas",
                 "Onboarding autoguiado"
             ]
         },
@@ -23,11 +28,17 @@ export const PRODUCT_PRICING = {
             description: "Para equipos que necesitan seguimiento, automatización y coordinación.",
             onboarding: "2 horas",
             featured: true,
+            limits: {
+                users: 6, numbers: 1, aiReplies: 2_000, individualTemplates: 1_000,
+                campaignRecipients: 1_000, callMinutes: 100
+            },
             features: [
-                "Etiquetas y plantillas",
-                "Campañas y reportes",
-                "Funciones de IA",
-                "Llamadas con bolsa de minutos",
+                "Hasta 6 usuarios en total y 1 número de WhatsApp",
+                "Hasta 1,000 envíos individuales de plantillas al mes",
+                "Campañas hasta 1,000 destinatarios al mes",
+                "Hasta 2,000 respuestas automáticas de IA al mes",
+                "Reportes operativos",
+                "100 minutos de llamadas al mes; Meta cobra aparte",
                 "Onboarding de 2 horas"
             ]
         },
@@ -38,10 +49,18 @@ export const PRODUCT_PRICING = {
             numbers: "Varios números",
             description: "Para operaciones con varios equipos o números y necesidades avanzadas.",
             onboarding: "Incluido",
+            limits: {
+                users: 16, numbers: 5, aiReplies: 8_000, individualTemplates: 5_000,
+                campaignRecipients: 5_000, callMinutes: 500
+            },
             features: [
-                "IA; RAG en desarrollo y no disponible todavía",
-                "Llamadas",
+                "Hasta 16 usuarios y 5 números activos, incluso en varios WABA",
+                "Hasta 5,000 envíos individuales de plantillas al mes",
+                "Campañas hasta 5,000 destinatarios al mes",
+                "Hasta 8,000 respuestas automáticas de IA al mes",
+                "500 minutos de llamadas al mes; Meta cobra aparte",
                 "Reportes avanzados",
+                "RAG aún no disponible",
                 "Soporte prioritario",
                 "Onboarding incluido"
             ]

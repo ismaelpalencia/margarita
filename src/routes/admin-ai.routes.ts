@@ -5,6 +5,7 @@ import { AdminFlowController } from "../controllers/admin-flow.controller";
 import { AdminAiImportController } from "../controllers/admin-ai-import.controller";
 import { AdminGuidedFlowController } from "../controllers/admin-guided-flow.controller";
 import { AdminRagController } from "../controllers/admin-rag.controller";
+import { requirePlanFeature } from "../middlewares/plan-entitlement.middleware";
 
 /**
  * Capa de IA (fase 1: sugerencias).
@@ -38,6 +39,7 @@ router.post("/knowledge/:id/active", AdminAiController.setEntryActive);
 router.post("/knowledge/:id/delete", AdminAiController.deleteEntry);
 
 /** Fuentes RAG: esta sección permanece deshabilitada hasta configurar el proveedor. */
+router.use("/rag", requirePlanFeature("ragEnabled"));
 router.get("/rag/documents", AdminRagController.list);
 router.post("/rag/documents", AdminRagController.ingest);
 router.post("/rag/documents/:id/retry", AdminRagController.retry);

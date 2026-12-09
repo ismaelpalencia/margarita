@@ -19,6 +19,8 @@ enum ProductPlan {
 
 enum PlanSubscriptionStatus {
   PENDING_PAYMENT
+  PENDING_SETUP
+  TRIALING
   ACTIVE
   GRACE_PERIOD
   SUSPENDED
@@ -28,6 +30,7 @@ enum PlanSubscriptionStatus {
 enum PlanActivationSource {
   MANUAL_TRANSFER
   INITIAL_OWNER
+  STRIPE_BILLING
 }
 
 /**
@@ -377,7 +380,9 @@ model Workspace {
   offHoursMessage            String?
   offHoursReplyIntervalHours Int          @default(12)
 
-  /** Respuesta independiente cuando no hay agentes disponibles. */
+  /**
+   * Respuesta independiente cuando no hay agentes disponibles.
+   */
   agentAbsenceReplyEnabled       Boolean @default(false)
   agentAbsenceReplyManualEnabled Boolean @default(false)
   agentAbsenceReplyMessage       String?
@@ -394,11 +399,19 @@ model Workspace {
   leadsEnabled Boolean @default(false)
 
   /**
+   * Pausa operativa temporal para mantenimiento sin dejar de aceptar webhooks.
+   */
+  webhookProcessingPausedAt   DateTime?
+  webhookIgnoreMessagesBefore DateTime?
+
+  /**
    * URL y secreto del webhook saliente de leads (firmado con HMAC).
    */
-  leadWebhookUrl    String?
-  leadWebhookSecret String?
-  /** Web App de Google Apps Script para agregar leads a una hoja. */
+  leadWebhookUrl          String?
+  leadWebhookSecret       String?
+  /**
+   * Web App de Google Apps Script para agregar leads a una hoja.
+   */
   leadSheetsWebhookUrl    String?
   leadSheetsWebhookSecret String?
 
@@ -445,23 +458,25 @@ model Workspace {
    * Capa de IA. Todo es opcional: sin fila en `AiSettings` la herramienta
    * funciona igual que antes.
    */
-  aiSettings       AiSettings?
-  aiUsageMonthly   AiUsageMonthly[]
-  aiWelcomeFlows   AiWelcomeFlow[]
-  aiKeywordFlows   AiKeywordFlow[]
-  aiKnowledgeFlows AiKnowledgeFlow[]
-  knowledgeEntries KnowledgeEntry[]
-  ragDocuments     RagDocument[]
-  businessImports  BusinessImport[]
-  guidedFlows      GuidedFlow[]
-  pushSubscriptions PushSubscription[]
-  guidedFlowRuns   GuidedFlowRun[]
-  aiSuggestions    AiSuggestion[]
-  aiJobs           AiSuggestionJob[]
-  aiUsage          AiUsage[]
-  flows            Flow[]
-  leads            Lead[]
-  calls            Call[]
+  aiSettings             AiSettings?
+  aiUsageMonthly         AiUsageMonthly[]
+  aiWelcomeFlows         AiWelcomeFlow[]
+  aiKeywordFlows         AiKeywordFlow[]
+  aiKnowledgeFlows       AiKnowledgeFlow[]
+  knowledgeEntries       KnowledgeEntry[]
+  ragDocuments           RagDocument[]
+  businessImports        BusinessImport[]
+  guidedFlows            GuidedFlow[]
+  pushSubscriptions      PushSubscription[]
+  guidedFlowRuns         GuidedFlowRun[]
+  aiSuggestions          AiSuggestion[]
+  aiJobs                 AiSuggestionJob[]
+  aiUsage                AiUsage[]
+  flows                  Flow[]
+  leads                  Lead[]
+  calls                  Call[]
+  deletedMessageReceipts DeletedMessageReceipt[]
+  contactConsentLedger   ContactConsentLedger[]
 
   /**
    * Flujos precargados (respuesta automática por palabra clave).
@@ -472,43 +487,96 @@ model Workspace {
   updatedAt DateTime @updatedAt
 }
 
-/** Estado comercial controlado por la herramienta interna, no por el admin del negocio. */
+/**
+ * Estado comercial controlado por la herramienta interna, no por el admin del negocio.
+ */
 model WorkspaceSubscription {
-  workspaceId String @id
+  workspaceId String    @id
   workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
 
-  plan            ProductPlan @default(AUTOSERVICIO)
-  status          PlanSubscriptionStatus @default(PENDING_PAYMENT)
-  activationSource PlanActivationSource @default(MANUAL_TRANSFER)
-  periodStartedAt DateTime?
-  periodEndsAt    DateTime?
-  graceEndsAt     DateTime?
-  maxUsers        Int @default(2)
-  maxNumbers      Int @default(1)
-  aiRepliesLimit  Int @default(0)
-  callMinutesLimit Int @default(0)
-  campaignsEnabled Boolean @default(false)
-  callsEnabled Boolean @default(false)
-  advancedReportsEnabled Boolean @default(false)
-  internalNote String?
-  updatedAt DateTime @updatedAt
-  createdAt DateTime @default(now())
+  plan                    ProductPlan            @default(AUTOSERVICIO)
+  status                  PlanSubscriptionStatus @default(PENDING_PAYMENT)
+  activationSource        PlanActivationSource   @default(MANUAL_TRANSFER)
+  periodStartedAt         DateTime?
+  periodEndsAt            DateTime?
+  graceEndsAt             DateTime?
+  trialStartedAt          DateTime?
+  trialEndsAt             DateTime?
+  cancelAtPeriodEnd       Boolean                @default(false)
+  pendingPlan             ProductPlan?
+  pendingPlanEffectiveAt  DateTime?
+  billingProvider         String?
+  billingCustomerId       String?
+  billingSubscriptionId   String?
+  trialCheckoutKey        String?
+  billingCheckoutPlan     ProductPlan?
+  maxUsers                Int                    @default(2)
+  maxNumbers              Int                    @default(1)
+  aiRepliesLimit          Int                    @default(0)
+  aiBudgetLimitMxnCents   Int                    @default(0)
+  templateMessagesLimit   Int                    @default(0)
+  campaignRecipientsLimit Int                    @default(0)
+  callMinutesLimit        Int                    @default(0)
+  campaignsEnabled        Boolean                @default(false)
+  callsEnabled            Boolean                @default(false)
+  advancedReportsEnabled  Boolean                @default(false)
+  ragEnabled              Boolean                @default(false)
+  internalNote            String?
+  updatedAt               DateTime               @updatedAt
+  createdAt               DateTime               @default(now())
 
-  payments ManualPlanPayment[]
+  payments  ManualPlanPayment[]
+  planUsage PlanUsageMonthly[]
 }
 
-/** Registro de transferencias confirmadas. No almacena datos bancarios. */
+/**
+ * Contadores incluidos por workspace y mes calendario.
+ */
+model PlanUsageMonthly {
+  id                     String                @id @default(cuid())
+  workspaceId            String
+  subscription           WorkspaceSubscription @relation(fields: [workspaceId], references: [workspaceId], onDelete: Cascade)
+  year                   Int
+  month                  Int
+  templateMessageCount   Int                   @default(0)
+  campaignRecipientCount Int                   @default(0)
+  updatedAt              DateTime              @updatedAt
+  createdAt              DateTime              @default(now())
+
+  @@unique([workspaceId, year, month])
+  @@index([workspaceId, year, month])
+}
+
+/**
+ * Registro de eventos de cobro procesados para evitar aplicar webhooks duplicados.
+ */
+model BillingWebhookEvent {
+  id              String    @id @default(cuid())
+  provider        String
+  providerEventId String
+  eventType       String
+  workspaceId     String?
+  processedAt     DateTime?
+  createdAt       DateTime  @default(now())
+
+  @@unique([provider, providerEventId])
+  @@index([workspaceId, createdAt])
+}
+
+/**
+ * Registro de transferencias confirmadas. No almacena datos bancarios.
+ */
 model ManualPlanPayment {
-  id String @id @default(cuid())
-  workspaceId String
-  subscription WorkspaceSubscription @relation(fields: [workspaceId], references: [workspaceId], onDelete: Cascade)
+  id             String                @id @default(cuid())
+  workspaceId    String
+  subscription   WorkspaceSubscription @relation(fields: [workspaceId], references: [workspaceId], onDelete: Cascade)
   amountMxnCents Int
-  reference String
-  receivedAt DateTime @default(now())
+  reference      String
+  receivedAt     DateTime              @default(now())
   periodStartsAt DateTime
-  periodEndsAt DateTime
-  recordedBy String
-  createdAt DateTime @default(now())
+  periodEndsAt   DateTime
+  recordedBy     String
+  createdAt      DateTime              @default(now())
 
   @@unique([workspaceId, reference])
   @@index([workspaceId, receivedAt])
@@ -556,10 +624,10 @@ model Lead {
   workspaceId String
   workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
 
-  contactId      String?
-  contact        Contact?      @relation(fields: [contactId], references: [id], onDelete: SetNull)
-  conversationId String?
-  conversation   Conversation? @relation(fields: [conversationId], references: [id], onDelete: SetNull)
+  contactId        String?
+  contact          Contact?        @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  conversationId   String?
+  conversation     Conversation?   @relation(fields: [conversationId], references: [id], onDelete: SetNull)
   whatsappNumberId String?
   whatsappNumber   WhatsAppNumber? @relation(fields: [whatsappNumberId], references: [id], onDelete: SetNull)
 
@@ -568,9 +636,13 @@ model Lead {
   email     String?
   emailHash String?
   interest  String?
-  /** Comentarios internos del operador (cifrados). */
+  /**
+   * Comentarios internos del operador (cifrados).
+   */
   notes     String?
-  /** Datos capturados por un flujo guiado (cifrados). */
+  /**
+   * Datos capturados por un flujo guiado (cifrados).
+   */
   fields    Json?
   source    String
 
@@ -699,9 +771,11 @@ model User {
   twoFactorSecret    String?
   twoFactorEnabledAt DateTime?
 
-  canSendManualMessages Boolean @default(false)
+  canSendManualMessages Boolean  @default(false)
   manualMessageLimit    Int?
-  /** Números que puede ver y atender un agente. Vacío = todos. */
+  /**
+   * Números que puede ver y atender un agente. Vacío = todos.
+   */
   allowedNumberIds      String[] @default([])
 
   lastLoginAt DateTime?
@@ -709,7 +783,7 @@ model User {
   failedLoginAttempts Int       @default(0)
   lockedUntil         DateTime?
 
-  sessions UserSession[]
+  sessions          UserSession[]
   pushSubscriptions PushSubscription[]
 
   sentMessages     Message[]        @relation("MessageSentByUser")
@@ -774,11 +848,11 @@ model WhatsAppAccount {
 
   isActive Boolean @default(true)
 
-  numbers      WhatsAppNumber[]
-  templates    Template[]
-  quickReplies QuickReply[]
-  aiWelcomeFlows AiWelcomeFlow[]
-  aiKeywordFlows AiKeywordFlow[]
+  numbers          WhatsAppNumber[]
+  templates        Template[]
+  quickReplies     QuickReply[]
+  aiWelcomeFlows   AiWelcomeFlow[]
+  aiKeywordFlows   AiKeywordFlow[]
   aiKnowledgeFlows AiKnowledgeFlow[]
 
   createdAt DateTime @default(now())
@@ -815,7 +889,9 @@ model WhatsAppNumber {
    */
   aiEnabled Boolean @default(true)
 
-  /** Habilita recuperación RAG solo en este número, además del flag global. */
+  /**
+   * Habilita recuperación RAG solo en este número, además del flag global.
+   */
   ragEnabled Boolean @default(false)
 
   /**
@@ -830,7 +906,7 @@ model WhatsAppNumber {
    */
   guidedFlowsEnabled Boolean @default(true)
 
-  aiWelcomeFlow AiWelcomeFlow?
+  aiWelcomeFlow  AiWelcomeFlow?
   aiKeywordFlows AiKeywordFlow[]
 
   /**
@@ -879,6 +955,9 @@ model Contact {
    * documental del operador ante una revisión.
    */
   /**
+   * /**
+   * /**
+   * /**
    * /**
    * /**
    * /**
@@ -1046,10 +1125,14 @@ model Conversation {
    */
   lastOffHoursReplyAt DateTime?
 
-  /** Desde cuándo el siguiente mensaje puede volver a probar reglas por palabra/frase. */
+  /**
+   * Desde cuándo el siguiente mensaje puede volver a probar reglas por palabra/frase.
+   */
   keywordFlowResetAt DateTime?
 
-  /** Sello separado para limitar respuestas automáticas por ausencia. */
+  /**
+   * Sello separado para limitar respuestas automáticas por ausencia.
+   */
   lastAgentAbsenceReplyAt DateTime?
 
   /**
@@ -1129,7 +1212,9 @@ model Message {
   aiSuggestion   AiSuggestion? @relation(fields: [aiSuggestionId], references: [id], onDelete: SetNull)
   aiModel        String?
 
-  /** Clave de idempotencia por mensaje entrante para bienvenida/campaña con Flow. */
+  /**
+   * Clave de idempotencia por mensaje entrante para bienvenida/campaña con Flow.
+   */
   aiWelcomeInboundMessageId String? @unique
 
   wamid String? @unique
@@ -1159,10 +1244,10 @@ model Message {
   mediaFilename      String?
   mediaDownloadedAt  DateTime?
   mediaDownloadError String?
-  mediaScanStatus   MediaScanStatus @default(NOT_REQUIRED)
-  mediaScannedAt    DateTime?
-  mediaScanError    String?
-  mediaSha256       String?
+  mediaScanStatus    MediaScanStatus @default(NOT_REQUIRED)
+  mediaScannedAt     DateTime?
+  mediaScanError     String?
+  mediaSha256        String?
 
   /**
    * Borrado suave: el mensaje desaparece del hilo pero sigue en la base
@@ -1182,10 +1267,12 @@ model Message {
   campaignRecipient CampaignRecipient?
   complaints        Complaint[]
 
-  createdAt DateTime @default(now())
-  /** Momento de recepción del webhook; no sustituye la fecha original del mensaje. */
+  createdAt         DateTime  @default(now())
+  /**
+   * Momento de recepción del webhook; no sustituye la fecha original del mensaje.
+   */
   webhookReceivedAt DateTime?
-  updatedAt DateTime @updatedAt
+  updatedAt         DateTime  @updatedAt
 
   @@index([workspaceId])
   @@index([conversationId])
@@ -1309,15 +1396,15 @@ model QuickReply {
   whatsappAccountId String?
   whatsappAccount   WhatsAppAccount? @relation(fields: [whatsappAccountId], references: [id], onDelete: SetNull)
   /// Clave de unicidad para respuestas compartidas o específicas de una WABA.
-  scopeKey String @default("SHARED")
+  scopeKey          String           @default("SHARED")
 
-  title String
+  title           String
   /// TEXT, BUTTONS o LIST. El formato interactivo se valida contra los límites de WhatsApp.
-  type String @default("TEXT")
+  type            String @default("TEXT")
   /**
    * Texto de la respuesta, cifrado en la base como el resto del contenido.
    */
-  body  String
+  body            String
   /// Configuración de botones/lista; se cifra como JSON igual que el cuerpo.
   interactiveData Json?
 
@@ -1464,7 +1551,13 @@ model WebhookEvent {
   workspaceId String?
   workspace   Workspace? @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
 
-  phoneNumberId String?
+  /// WABA que originó esta unidad de trabajo. Se conserva aunque la cuenta se desvincule.
+  businessAccountId String?
+  /// Todos los números observados en esta entrada; `phoneNumberId` conserva el primer valor por compatibilidad.
+  phoneNumberIds    String[] @default([])
+  /// Hash estable por WABA + entry para ignorar reintentos idénticos de Meta.
+  dedupeKey         String?  @unique
+  phoneNumberId     String?
 
   payload Json
 
@@ -1481,6 +1574,40 @@ model WebhookEvent {
   @@index([status, nextAttemptAt])
   @@index([createdAt])
   @@index([workspaceId])
+  @@index([businessAccountId])
+}
+
+/**
+ * Tombstones sin contenido para evitar que Meta reconstruya mensajes purgados al reintentar webhooks.
+ */
+model DeletedMessageReceipt {
+  id          String    @id @default(cuid())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  wamid       String
+  createdAt   DateTime  @default(now())
+
+  @@unique([workspaceId, wamid])
+  @@index([workspaceId, createdAt])
+}
+
+/**
+ * Consentimiento mínimo indexado por hash ciego, conservable al purgar contactos y conversaciones.
+ */
+model ContactConsentLedger {
+  id           String    @id @default(cuid())
+  workspaceId  String
+  workspace    Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  phoneHash    String
+  optInAt      DateTime?
+  optInSource  String?
+  optOutAt     DateTime?
+  optOutSource String?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@unique([workspaceId, phoneHash])
+  @@index([workspaceId, optOutAt])
 }
 
 /**
@@ -1598,9 +1725,9 @@ model RagDocument {
   sourceText       String?
   embeddingModel   String?
   status           RagDocumentStatus @default(PENDING)
-  phoneNumberIds   String[] @default([])
-  isShared         Boolean  @default(false)
-  totalChunks      Int      @default(0)
+  phoneNumberIds   String[]          @default([])
+  isShared         Boolean           @default(false)
+  totalChunks      Int               @default(0)
   errorCode        String?
 
   chunks RagChunk[]
@@ -1612,7 +1739,9 @@ model RagDocument {
   @@index([workspaceId, status])
 }
 
-/** El contenido se cifra; el vector se gestiona con SQL crudo en Prisma 7. */
+/**
+ * El contenido se cifra; el vector se gestiona con SQL crudo en Prisma 7.
+ */
 model RagChunk {
   id         String      @id
   documentId String
@@ -1694,7 +1823,9 @@ model AiSuggestion {
   reason     String?
   model      String
 
-  /** Flow publicado asociado explícitamente al conocimiento usado. */
+  /**
+   * Flow publicado asociado explícitamente al conocimiento usado.
+   */
   whatsappFlowId   String?
   whatsappFlowName String?
   whatsappFlowCta  String?
@@ -1717,66 +1848,72 @@ model AiSuggestion {
   @@index([status])
 }
 
-/** Mensaje de bienvenida por número, con Flow publicado de su propia WABA. */
+/**
+ * Mensaje de bienvenida por número, con Flow publicado de su propia WABA.
+ */
 model AiWelcomeFlow {
-  id String @id @default(cuid())
-  workspaceId String
-  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  whatsappNumberId String @unique
-  whatsappNumber WhatsAppNumber @relation(fields: [whatsappNumberId], references: [id], onDelete: Cascade)
+  id                String          @id @default(cuid())
+  workspaceId       String
+  workspace         Workspace       @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  whatsappNumberId  String          @unique
+  whatsappNumber    WhatsAppNumber  @relation(fields: [whatsappNumberId], references: [id], onDelete: Cascade)
   whatsappAccountId String
-  whatsappAccount WhatsAppAccount @relation(fields: [whatsappAccountId], references: [id], onDelete: Cascade)
-  message String
-  triggerKeywords String[] @default(["hola", "buenas", "buenos días", "buenos dias", "buenas tardes", "buenas noches"])
-  flowId String
-  flowName String
-  flowCta String
-  isActive Boolean @default(false)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  whatsappAccount   WhatsAppAccount @relation(fields: [whatsappAccountId], references: [id], onDelete: Cascade)
+  message           String
+  triggerKeywords   String[]        @default(["hola", "buenas", "buenos días", "buenos dias", "buenas tardes", "buenas noches"])
+  flowId            String
+  flowName          String
+  flowCta           String
+  isActive          Boolean         @default(false)
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
 
   @@index([workspaceId, isActive])
   @@index([whatsappAccountId])
 }
 
-/** Regla explícita de campaña por palabra/frase, número y Flow publicado. */
+/**
+ * Regla explícita de campaña por palabra/frase, número y Flow publicado.
+ */
 model AiKeywordFlow {
-  id String @id @default(cuid())
-  workspaceId String
-  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  whatsappNumberId String
-  whatsappNumber WhatsAppNumber @relation(fields: [whatsappNumberId], references: [id], onDelete: Cascade)
+  id                String          @id @default(cuid())
+  workspaceId       String
+  workspace         Workspace       @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  whatsappNumberId  String
+  whatsappNumber    WhatsAppNumber  @relation(fields: [whatsappNumberId], references: [id], onDelete: Cascade)
   whatsappAccountId String
-  whatsappAccount WhatsAppAccount @relation(fields: [whatsappAccountId], references: [id], onDelete: Cascade)
-  trigger String
+  whatsappAccount   WhatsAppAccount @relation(fields: [whatsappAccountId], references: [id], onDelete: Cascade)
+  trigger           String
   normalizedTrigger String
-  message String
-  flowId String
-  flowName String
-  flowCta String
-  isActive Boolean @default(false)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  message           String
+  flowId            String
+  flowName          String
+  flowCta           String
+  isActive          Boolean         @default(false)
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
 
   @@unique([whatsappNumberId, normalizedTrigger])
   @@index([workspaceId, whatsappNumberId, isActive])
   @@index([whatsappAccountId])
 }
 
-/** Asociación determinista de una respuesta de conocimiento a un Flow y WABA. */
+/**
+ * Asociación determinista de una respuesta de conocimiento a un Flow y WABA.
+ */
 model AiKnowledgeFlow {
-  id String @id @default(cuid())
-  workspaceId String
-  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  knowledgeEntryId String
-  knowledgeEntry KnowledgeEntry @relation(fields: [knowledgeEntryId], references: [id], onDelete: Cascade)
+  id                String          @id @default(cuid())
+  workspaceId       String
+  workspace         Workspace       @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  knowledgeEntryId  String
+  knowledgeEntry    KnowledgeEntry  @relation(fields: [knowledgeEntryId], references: [id], onDelete: Cascade)
   whatsappAccountId String
-  whatsappAccount WhatsAppAccount @relation(fields: [whatsappAccountId], references: [id], onDelete: Cascade)
-  flowId String
-  flowName String
-  flowCta String
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  whatsappAccount   WhatsAppAccount @relation(fields: [whatsappAccountId], references: [id], onDelete: Cascade)
+  flowId            String
+  flowName          String
+  flowCta           String
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
 
   @@unique([knowledgeEntryId, whatsappAccountId])
   @@index([workspaceId, whatsappAccountId])
@@ -1838,7 +1975,6 @@ model AiUsageMonthly {
   @@index([workspaceId, year, month])
 }
 
-
 enum BusinessImportStatus {
   DRAFT
   APPLIED
@@ -1863,19 +1999,25 @@ model BusinessImport {
   createdAt DateTime  @default(now())
   appliedAt DateTime?
 
-  /** "merge" o "replace" cuando se aplicó. */
+  /**
+   * "merge" o "replace" cuando se aplicó.
+   */
   appliedMode String?
 
-  /** IDs que se desactivaron y se pueden reactivar al deshacer. */
+  /**
+   * IDs que se desactivaron y se pueden reactivar al deshacer.
+   */
   replacedKnowledgeIds String[] @default([])
   replacedKnowledge    Json?
   replacedSettings     Json?
   replacedFlowIds      String[] @default([])
   replacedFlows        Json?
 
-  /** IDs creados/actualizados por esta importación. */
-  importedKnowledgeIds String[] @default([])
-  importedFlowIds      String[] @default([])
+  /**
+   * IDs creados/actualizados por esta importación.
+   */
+  importedKnowledgeIds  String[] @default([])
+  importedFlowIds       String[] @default([])
   importedGuidedFlowIds String[] @default([])
 
   undoneAt DateTime?
@@ -1883,7 +2025,6 @@ model BusinessImport {
   @@index([workspaceId, createdAt])
   @@index([workspaceId, status])
 }
-
 
 enum GuidedFlowRunStatus {
   ACTIVE
@@ -1900,24 +2041,32 @@ model GuidedFlow {
   workspaceId String
   workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
 
-  name    String
-  slug    String
-  trigger String
-  steps   Json
-  isActive Boolean @default(true)
-  /** Si true, cada salida del flujo requiere aprobación del operador. */
+  name             String
+  slug             String
+  trigger          String
+  steps            Json
+  isActive         Boolean @default(true)
+  /**
+   * Si true, cada salida del flujo requiere aprobación del operador.
+   */
   requiresApproval Boolean @default(false)
 
-  /** Crear un lead al llegar a un paso end. */
-  leadCapture      Boolean @default(false)
-  leadNameField    String?
-  leadEmailField   String?
+  /**
+   * Crear un lead al llegar a un paso end.
+   */
+  leadCapture       Boolean  @default(false)
+  leadNameField     String?
+  leadEmailField    String?
   leadInterestField String?
-  /** Campos del flujo que se copian a Lead.fields. */
-  leadFields       String[] @default([])
+  /**
+   * Campos del flujo que se copian a Lead.fields.
+   */
+  leadFields        String[] @default([])
 
-  /** Borrador generado por IA, aún no publicado. */
-  isDraft  Boolean @default(false)
+  /**
+   * Borrador generado por IA, aún no publicado.
+   */
+  isDraft      Boolean @default(false)
   draftSummary String?
   draftMissing Json?
 
@@ -1931,18 +2080,20 @@ model GuidedFlow {
 }
 
 model GuidedFlowRun {
-  id             String    @id @default(cuid())
-  workspaceId    String
-  workspace      Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  id          String    @id @default(cuid())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
 
-  flowId         String
-  flow           GuidedFlow @relation(fields: [flowId], references: [id], onDelete: Cascade)
+  flowId String
+  flow   GuidedFlow @relation(fields: [flowId], references: [id], onDelete: Cascade)
 
-  conversationId String    @unique
+  conversationId String       @unique
   conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
 
   currentStepId String
-  /** Paso cuya salida está esperando aprobación del operador. */
+  /**
+   * Paso cuya salida está esperando aprobación del operador.
+   */
   pendingStepId String?
   status        GuidedFlowRunStatus @default(ACTIVE)
   data          Json?
@@ -1953,18 +2104,20 @@ model GuidedFlowRun {
   @@index([workspaceId, status])
 }
 
-/** Suscripción Web Push de un navegador/dispositivo. */
+/**
+ * Suscripción Web Push de un navegador/dispositivo.
+ */
 model PushSubscription {
-  id          String   @id @default(cuid())
+  id          String    @id @default(cuid())
   userId      String
-  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   workspaceId String
   workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  endpoint    String   @unique
+  endpoint    String    @unique
   p256dh      String
   auth        String
   userAgent   String?
-  createdAt   DateTime @default(now())
+  createdAt   DateTime  @default(now())
   lastUsedAt  DateTime?
 
   @@index([userId])

@@ -11,6 +11,7 @@ import { appConfig } from "./config/app.config";
 import { logger } from "./config/logger";
 import { installAsyncErrorHandling } from "./config/async-errors";
 import { csrfProtection } from "./middlewares/csrf.middleware";
+import { checkRequestOrigin } from "./middlewares/origin-check";
 import indexRoutes from "./routes/index.routes";
 import healthRoutes from "./routes/health.routes";
 import demoRoutes from "./routes/demo.routes";
@@ -36,7 +37,11 @@ app.use(
 
 app.use(
     cors({
-        origin: appConfig.appUrl,
+        origin: (origin, callback) => {
+            if (!origin) return callback(null, true);
+            const allowed = checkRequestOrigin(origin, [appConfig.appUrl, ...appConfig.appUrlAliases]).allowed;
+            return callback(null, allowed ? origin : false);
+        },
         credentials: true
     })
 );

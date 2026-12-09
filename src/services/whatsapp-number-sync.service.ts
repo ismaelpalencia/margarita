@@ -2,6 +2,7 @@ import { LogLevel, LogModule } from "@prisma/client";
 
 import { prisma } from "../config/prisma";
 import { hasUsableSubscription } from "../utils/plan-entitlement";
+import { effectiveLimit } from "./plan-catalog";
 import { LogService } from "./log.service";
 
 export type MetaPhoneNumberSnapshot = {
@@ -71,13 +72,16 @@ export class WhatsAppNumberSyncService {
             if (!account) throw new Error("La WABA seleccionada no está disponible o está desactivada.");
 
             const subscription = await tx.workspaceSubscription.findUnique({
-                where: { workspaceId }, select: { maxNumbers: true, status: true, periodEndsAt: true, graceEndsAt: true }
+                where: { workspaceId }, select: { maxNumbers: true, pendingPlan: true, status: true, periodEndsAt: true, trialEndsAt: true, graceEndsAt: true }
             });
-            if (subscription && !hasUsableSubscription(subscription)) {
+            if (subscription && subscription.status !== "PENDING_PAYMENT" && !hasUsableSubscription(subscription)) {
                 throw new Error("La instalación no tiene un plan activo. Contacta al proveedor.");
             }
-            if (subscription && rows.filter((row) => row.status === "CONNECTED").length > subscription.maxNumbers) {
-                throw new WhatsAppNumberPlanLimitError(subscription.maxNumbers);
+            const maxNumbers = subscription
+                ? effectiveLimit(subscription.maxNumbers, subscription.pendingPlan, "maxNumbers")
+                : null;
+            if (maxNumbers !== null && rows.filter((row) => row.status === "CONNECTED").length > maxNumbers) {
+                throw new WhatsAppNumberPlanLimitError(maxNumbers);
             }
 
             const currentNumbers = await tx.whatsAppNumber.findMany({

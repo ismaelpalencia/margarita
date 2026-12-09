@@ -75,3 +75,19 @@ test("si APP_URL no se puede leer, no bloquea", () => {
 
     assert.equal(result.allowed, true);
 });
+
+test("permite un dominio adicional durante la transición de dominio", () => {
+    const result = checkRequestOrigin("https://palencia.margaritaapp.org", [
+        "https://app.margaritaapp.org",
+        "https://palencia.margaritaapp.org"
+    ]);
+    assert.equal(result.allowed, true);
+});
+
+test("el alias no permite un origen fuera de la lista", () => {
+    const result = checkRequestOrigin("https://evil.example", [
+        "https://app.margaritaapp.org",
+        "https://palencia.margaritaapp.org"
+    ]);
+    assert.equal(result.allowed, false);
+});

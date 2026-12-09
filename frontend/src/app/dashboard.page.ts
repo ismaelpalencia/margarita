@@ -14,10 +14,11 @@ interface DashboardResponse {
   };
   unassignedCount: number;
   handoffCount: number;
-  subscription: null | { plan: string; status: string; periodEndsAt: string | null; graceEndsAt: string | null; maxUsers: number; maxNumbers: number; aiRepliesLimit: number; callMinutesLimit: number; callsEnabled: boolean; campaignsEnabled: boolean; advancedReportsEnabled: boolean };
+  subscription: null | { plan: string; status: string; periodEndsAt: string | null; trialEndsAt: string | null; graceEndsAt: string | null; cancelAtPeriodEnd: boolean; billingProvider: string | null; maxUsers: number; maxNumbers: number; aiRepliesLimit: number; templateMessagesLimit: number; campaignRecipientsLimit: number; callMinutesLimit: number; callsEnabled: boolean; campaignsEnabled: boolean; advancedReportsEnabled: boolean; pendingPlan: string | null; pendingPlanEffectiveAt: string | null };
   activeUsers: number;
   activeNumbers: number;
   aiUsage: { replyCount: number; limit: number };
+  planUsage: { templateMessageCount: number; campaignRecipientCount: number };
   callUsage: null | { limitMinutes: number; remainingSeconds: number | null };
 }
 
@@ -53,15 +54,23 @@ interface DashboardResponse {
         <section class="plan-summary" aria-labelledby="plan-summary-title">
           <div class="plan-summary-main">
             <div class="plan-summary-mark" aria-hidden="true">✦</div>
-            <div><p class="plan-eyebrow">TU PLAN ACTUAL</p><h2 id="plan-summary-title">{{ planName(plan.plan) }}</h2><span class="plan-state" [class.plan-state-warning]="planStatus(plan.status, plan.periodEndsAt, plan.graceEndsAt) !== 'Activo'">{{ planStatus(plan.status, plan.periodEndsAt, plan.graceEndsAt) }}</span></div>
+            <div><p class="plan-eyebrow">TU PLAN ACTUAL</p><h2 id="plan-summary-title">{{ planName(plan.plan) }}</h2><span class="plan-state" [class.plan-state-warning]="planStatus(plan.status, plan.periodEndsAt, plan.graceEndsAt, plan.trialEndsAt) !== 'Activo'">{{ planStatus(plan.status, plan.periodEndsAt, plan.graceEndsAt, plan.trialEndsAt) }}</span></div>
           </div>
           <div class="plan-summary-usage">
-            <span><small>Vigencia hasta</small><strong>{{ plan.periodEndsAt ? formatDate(plan.periodEndsAt) : 'Pendiente de activación' }}</strong></span>
+            <span><small>{{ plan.status === 'TRIALING' ? 'Prueba hasta' : 'Vigencia hasta' }}</small><strong>{{ plan.status === 'TRIALING' && plan.trialEndsAt ? formatDate(plan.trialEndsAt) : plan.periodEndsAt ? formatDate(plan.periodEndsAt) : 'Pendiente de activación' }}</strong></span>
             <span><small>Usuarios</small><strong>{{ model.activeUsers }} / {{ plan.maxUsers }}</strong></span>
             <span><small>Números</small><strong>{{ model.activeNumbers }} / {{ plan.maxNumbers }}</strong></span>
             <span><small>Respuestas IA este mes</small><strong>{{ model.aiUsage.replyCount }} / {{ model.aiUsage.limit || 'Sin límite configurado' }}</strong></span>
+            <span><small>Plantillas individuales este mes</small><strong>{{ model.planUsage.templateMessageCount }} / {{ plan.templateMessagesLimit }}</strong></span>
+            @if (plan.campaignsEnabled) { <span><small>Destinatarios de campañas este mes</small><strong>{{ model.planUsage.campaignRecipientCount }} / {{ plan.campaignRecipientsLimit }}</strong></span> }
           </div>
-          @if (planNotice(plan.status, plan.periodEndsAt, plan.graceEndsAt); as notice) {
+          @if (plan.pendingPlan && plan.pendingPlanEffectiveAt) {
+            <div class="plan-renewal-notice" role="status"><strong>Cambio de plan programado</strong><span>{{ plan.pendingPlan }} entra en vigor el {{ formatDate(plan.pendingPlanEffectiveAt) }}.</span></div>
+          }
+          @if (model.user.role === 'ADMIN' && billingReminder(plan); as reminder) {
+            <div class="plan-renewal-notice" role="status"><strong>{{ reminder.title }}</strong><span>{{ reminder.message }}</span>@if (model.user.role === 'ADMIN') { <a href="/panel/admin/system">Administrar plan →</a> }</div>
+          }
+          @if (planNotice(plan.status, plan.periodEndsAt, plan.graceEndsAt, plan.billingProvider); as notice) {
             <div class="plan-renewal-notice" [class.plan-renewal-notice-danger]="notice.kind === 'danger'" role="status">
               <strong>{{ notice.title }}</strong><span>{{ notice.message }}</span>
             </div>
@@ -109,11 +118,12 @@ export class DashboardPage {
     return plan === 'PRO' ? 'Pro' : plan === 'NEGOCIO' ? 'Negocio' : plan === 'AUTOSERVICIO' ? 'Autoservicio' : 'Sin plan asignado';
   }
 
-  protected planStatus(status: string, periodEndsAt: string | null, graceEndsAt: string | null): string {
+  protected planStatus(status: string, periodEndsAt: string | null, graceEndsAt: string | null, trialEndsAt: string | null): string {
     const now = Date.now();
+    if (status === 'TRIALING' && trialEndsAt && new Date(trialEndsAt).getTime() < now) return 'Prueba vencida';
     if (status === 'ACTIVE' && periodEndsAt && new Date(periodEndsAt).getTime() < now) return 'Vigencia vencida';
     if (status === 'GRACE_PERIOD' && (!graceEndsAt || new Date(graceEndsAt).getTime() < now)) return 'Gracia vencida';
-    return status === 'ACTIVE' ? 'Activo' : status === 'GRACE_PERIOD' ? 'En periodo de gracia' : status === 'SUSPENDED' ? 'Suspendido' : status === 'CANCELLED' ? 'Cancelado' : 'Pendiente de pago';
+    return status === 'TRIALING' ? 'Prueba activa' : status === 'ACTIVE' ? 'Activo' : status === 'GRACE_PERIOD' ? 'En periodo de gracia' : status === 'SUSPENDED' ? 'Suspendido' : status === 'CANCELLED' ? 'Cancelado' : 'Pendiente de pago';
   }
 
   protected formatDate(value: string): string {
@@ -126,8 +136,9 @@ export class DashboardPage {
     return (usedSeconds / 60).toLocaleString('es-MX', { maximumFractionDigits: 1 });
   }
 
-  protected planNotice(status: string, periodEndsAt: string | null, graceEndsAt: string | null): { kind: 'warning' | 'danger'; title: string; message: string } | null {
+  protected planNotice(status: string, periodEndsAt: string | null, graceEndsAt: string | null, billingProvider: string | null): { kind: 'warning' | 'danger'; title: string; message: string } | null {
     const now = Date.now();
+    if (billingProvider === 'STRIPE' && status === 'ACTIVE') return null;
     if (status === 'GRACE_PERIOD' && !graceEndsAt) return {
       kind: 'danger', title: 'El periodo de gracia no tiene vigencia',
       message: 'Contacta al proveedor para revisar el estado de tu plan.'
@@ -148,6 +159,18 @@ export class DashboardPage {
         message: 'Solicita la renovación antes del vencimiento para mantener las funciones incluidas.'
       };
     }
+    return null;
+  }
+
+  protected billingReminder(plan: NonNullable<DashboardResponse['subscription']>): { title: string; message: string } | null {
+    if (plan.billingProvider !== 'STRIPE') return null;
+    const end = plan.status === 'TRIALING' ? plan.trialEndsAt : plan.periodEndsAt;
+    if (!end) return null;
+    const days = Math.ceil((new Date(end).getTime() - Date.now()) / 86_400_000);
+    if (days < 0 || days > 6) return null;
+    if (plan.status === 'TRIALING') return { title: 'Tu prueba termina pronto', message: `Finaliza el ${this.formatDate(end)}. Stripe intentará cobrar el plan elegido; puedes cancelar antes desde Administrar plan.` };
+    if (plan.cancelAtPeriodEnd) return { title: 'El plan no se renovará', message: `El envío quedará pausado al terminar la vigencia el ${this.formatDate(end)}; podrás seguir consultando el historial.` };
+    if (plan.status === 'ACTIVE') return { title: 'Próxima renovación', message: `El plan se renueva el ${this.formatDate(end)}. Revisa los datos de pago desde Administrar plan.` };
     return null;
   }
 }

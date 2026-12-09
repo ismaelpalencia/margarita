@@ -10,6 +10,7 @@ import { startBackupJob } from "./backup.job";
 import { startAiSuggestionWorker } from "./ai-suggestion.job";
 import { startHandoffEscalationJob } from "./handoff-escalation.job";
 import { startRagIngestionWorker } from "./rag-ingestion.job";
+import { startPlanChangeJob } from "./plan-change.job";
 
 /**
  * Arranca los procesos de fondo de la aplicación: el worker que
@@ -53,6 +54,7 @@ export async function startBackgroundJobs() {
     const aiSuggestionWorker = startAiSuggestionWorker();
     const ragIngestionWorker = startRagIngestionWorker();
     const handoffEscalationJob = startHandoffEscalationJob();
+    startPlanChangeJob();
 
     return {
         webhookWorker,

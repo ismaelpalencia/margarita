@@ -4,28 +4,64 @@
 <main id="contenido">
     <section class="section section--tight">
         <div class="container">
-            <span class="eyebrow">Puesta en marcha</span>
-            <h1 class="section-title">Checklist de configuración por negocio</h1>
+            <span class="eyebrow">Guía para tu negocio</span>
+            <h1 class="section-title">Qué necesitamos para poner Margarita en marcha</h1>
             <p class="section-lede">
-                Una lista accionable para preparar Meta, equipo, IA, llamadas e infraestructura.
-                La versión del sitio se genera desde la guía operativa mantenida en la documentación del producto.
+                Esta guía resume lo que te pediremos y qué configuraremos juntos.
+                Los pasos técnicos se revisan durante el acompañamiento; no necesitas resolverlos antes de contratar.
             </p>
+            <a class="btn btn--primary btn--lg mt-4" href="/onboarding">Ver cómo es el alta</a>
         </div>
     </section>
 
-    <section class="section section--tight">
+    <section class="section section--muted">
         <div class="container">
-            <nav class="guide-toc" aria-label="Secciones del checklist">
-                <p class="section-kicker">Secciones</p>
-                <ul class="guide-toc__list">
-                    <% setupGuideHeadings.forEach((heading) => { %>
-                    <li><a href="#<%= heading.id %>"><%= heading.text %></a></li>
-                    <% }) %>
-                </ul>
-            </nav>
-            <div class="prose setup-checklist">
-                <%- setupGuideHtml %>
+            <div class="section-head">
+                <p class="section-kicker">De tu lado</p>
+                <h2 class="section-title">Cuatro cosas para comenzar</h2>
             </div>
+            <ul class="checklist grid grid--2">
+                <li>Un contacto administrador que pueda autorizar la conexión con Meta.</li>
+                <li>El número que quieres usar y acceso a ese teléfono durante la verificación.</li>
+                <li>Los nombres y correos de las personas que atenderán.</li>
+                <li>Horarios y respuestas que tu negocio autoriza compartir con sus clientes.</li>
+            </ul>
+            <p class="small mt-3">Nunca envíes contraseñas, PIN ni credenciales de Meta por WhatsApp o correo. Te indicaremos cómo completar la autorización de forma segura.</p>
+        </div>
+    </section>
+
+    <section class="section">
+        <div class="container">
+            <div class="section-head">
+                <p class="section-kicker">De nuestro lado</p>
+                <h2 class="section-title">Nos encargamos de la configuración contigo</h2>
+            </div>
+            <div class="steps">
+                <div class="step"><h3>Preparamos tu espacio</h3><p>Creamos el acceso de tu negocio y dejamos listo el perfil inicial.</p></div>
+                <div class="step"><h3>Conectamos WhatsApp</h3><p>Te guiamos con Meta, verificamos el número y comprobamos la recepción de mensajes.</p></div>
+                <div class="step"><h3>Probamos antes de atender</h3><p>Revisamos el acceso del equipo, una respuesta de prueba y el proceso para dar seguimiento.</p></div>
+            </div>
+        </div>
+    </section>
+
+    <section class="section section--muted">
+        <div class="container">
+            <div class="section-head">
+                <p class="section-kicker">Transparencia</p>
+                <h2 class="section-title">Hay decisiones que dependen de Meta</h2>
+                <p class="section-lede">Meta controla la verificación de la cuenta, la disponibilidad del número, las aprobaciones de plantillas y sus cargos. Si algo requiere una revisión, te explicaremos qué falta y quién debe resolverlo.</p>
+            </div>
+            <p>Las funciones opcionales —como llamadas, campañas, flujos e IA— se preparan solo si tu plan las contempla y tu negocio decide usarlas. No hacen falta para iniciar con la bandeja compartida.</p>
+        </div>
+    </section>
+
+    <section class="cta-band section--dark">
+        <div class="container cta-band__inner">
+            <div>
+                <h2>¿Tienes dudas sobre tu número o tu cuenta?</h2>
+                <p>Lo revisamos contigo antes de cambiar cualquier configuración.</p>
+            </div>
+            <a class="btn btn--primary btn--lg" href="<%= supportWhatsappUrl %>" target="_blank" rel="noopener">Consultar por WhatsApp</a>
         </div>
     </section>
 </main>

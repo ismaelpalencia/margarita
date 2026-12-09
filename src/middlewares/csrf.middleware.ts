@@ -109,7 +109,8 @@ export function csrfProtection(
         return next();
     }
 
-    const verdict = checkRequestOrigin(source, appConfig.appUrl);
+    const allowedOrigins = [appConfig.appUrl, ...appConfig.appUrlAliases];
+    const verdict = checkRequestOrigin(source, allowedOrigins);
 
     if (!verdict.allowed) {
         /**
@@ -119,7 +120,7 @@ export function csrfProtection(
         logger.warn(
             {
                 receivedOrigin: source,
-                expectedUrl: appConfig.appUrl,
+                expectedUrls: allowedOrigins,
                 method: req.method,
                 path: req.originalUrl,
                 reason: verdict.reason
