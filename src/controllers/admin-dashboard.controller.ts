@@ -6,6 +6,7 @@ import { DashboardService } from "../services/dashboard.service";
 import { ConversationService } from "../services/conversation.service";
 import { AiUsageService } from "../services/aiUsage.service";
 import { SendPolicyService } from "../services/send-policy.service";
+import { CallQuotaService } from "../services/call-quota.service";
 
 async function getDashboardData(req: Request) {
     const workspaceId = req.user!.workspaceId;
@@ -60,8 +61,8 @@ async function getDashboardData(req: Request) {
             where: { workspaceId },
             select: {
                 plan: true, status: true, periodEndsAt: true, graceEndsAt: true,
-                maxUsers: true, maxNumbers: true, aiRepliesLimit: true,
-                callsEnabled: true, campaignsEnabled: true
+                maxUsers: true, maxNumbers: true, aiRepliesLimit: true, callMinutesLimit: true,
+                callsEnabled: true, campaignsEnabled: true, advancedReportsEnabled: true
             }
         }),
         prisma.user.count({ where: { workspaceId, isActive: true } }),
@@ -73,7 +74,14 @@ async function getDashboardData(req: Request) {
         })()
     ]);
 
-    return { dashboard, unassignedCount, handoffs, handoffCount, subscription, activeUsers, activeNumbers, aiUsage };
+    const callMinutesRemainingSeconds = subscription?.callsEnabled
+        ? await CallQuotaService.remainingSeconds(workspaceId, subscription.callMinutesLimit)
+        : null;
+    const callUsage = subscription?.callsEnabled
+        ? { limitMinutes: subscription.callMinutesLimit, remainingSeconds: callMinutesRemainingSeconds }
+        : null;
+
+    return { dashboard, unassignedCount, handoffs, handoffCount, subscription, activeUsers, activeNumbers, aiUsage, callUsage };
 }
 
 export class AdminDashboardController {

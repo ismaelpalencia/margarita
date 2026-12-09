@@ -13,6 +13,7 @@ import { logger } from "../config/logger";
 import { decideCallReception } from "../utils/call-reception";
 import { Prisma } from "@prisma/client";
 import { assignedAgentConversationWhere } from "../services/agent-number-access.service";
+import { CallQuotaService } from "../services/call-quota.service";
 
 const activeStatuses = ["RINGING", "CONNECTING", "ACTIVE"];
 const finalStatuses = new Set(["COMPLETED", "MISSED", "REJECTED", "FAILED"]);
@@ -219,7 +220,7 @@ export class CallsController {
 
     private static async getAgentContext(input: { userId: string; workspaceId: string; role: string; conversationId: string }) {
         const user = await prisma.user.findFirst({ where: { id: input.userId, workspaceId: input.workspaceId, isActive: true }, select: { id: true, role: true, status: true, allowedNumberIds: true, workspace: { select: { status: true } } } });
-        const subscription = await prisma.workspaceSubscription.findUnique({ where: { workspaceId: input.workspaceId }, select: { status: true, callsEnabled: true, periodEndsAt: true, graceEndsAt: true } });
+        const subscription = await prisma.workspaceSubscription.findUnique({ where: { workspaceId: input.workspaceId }, select: { status: true, callsEnabled: true, callMinutesLimit: true, periodEndsAt: true, graceEndsAt: true } });
         const conversation = await prisma.conversation.findFirst({
             where: { id: input.conversationId, workspaceId: input.workspaceId },
             include: { contact: true, whatsappNumber: { include: { whatsappAccount: true } } }
@@ -229,13 +230,15 @@ export class CallsController {
         const assigned = conversation?.assignedUserId === user?.id;
         const availableAgent = user?.role === UserRole.AGENT && input.role === UserRole.AGENT && user.status === UserStatus.AVAILABLE;
         const canAccessNumber = Boolean(user && number && (!user.allowedNumberIds.length || user.allowedNumberIds.includes(number.id)));
+        const callMinutesRemainingSeconds = await CallQuotaService.remainingSeconds(input.workspaceId, subscription?.callMinutesLimit || 0);
+        const callQuotaAvailable = callMinutesRemainingSeconds === null || callMinutesRemainingSeconds > 0;
         const canCall = Boolean(
             appConfig.calls.enabled && subscription?.callsEnabled && hasUsableSubscription(subscription) && user && user.workspace.status === "ACTIVE" && (isAdmin || availableAgent) &&
-            conversation && conversation.status === "OPEN" && !conversation.archivedAt && (isAdmin || (conversation.assignedUserId && assigned)) &&
+            callQuotaAvailable && conversation && conversation.status === "OPEN" && !conversation.archivedAt && (isAdmin || (conversation.assignedUserId && assigned)) &&
             conversation.contact.isActive && !conversation.contact.optOutAt && number?.isActive && number.whatsappAccount.isActive &&
             canAccessNumber
         );
-        const reason = !appConfig.calls.enabled ? "Las llamadas están desactivadas." : !subscription?.callsEnabled ? "Las llamadas no están incluidas en el plan de esta instalación." : !hasUsableSubscription(subscription) ? "El plan de esta instalación no está vigente." : !user || (user.role !== UserRole.AGENT && user.role !== UserRole.ADMIN) || input.role !== user.role ? "Tu usuario no tiene permiso para llamar." : !conversation ? "No se encontró la conversación." : !isAdmin && !assigned ? "La conversación no está asignada a tu usuario." : !conversation.contact.isActive || conversation.contact.optOutAt ? "El contacto no está disponible para llamadas." : availableAgent === false && user.role === UserRole.AGENT ? "Cambia tu estado a Disponible para llamar." : !number?.isActive ? "El número de WhatsApp está inactivo." : !number.whatsappAccount.isActive ? "La cuenta de WhatsApp está desactivada." : !canAccessNumber ? "No tienes acceso al número de esta conversación." : !canCall ? "No se puede llamar desde esta conversación." : undefined;
+        const reason = !appConfig.calls.enabled ? "Las llamadas están desactivadas." : !subscription?.callsEnabled ? "Las llamadas no están incluidas en el plan de esta instalación." : !hasUsableSubscription(subscription) ? "El plan de esta instalación no está vigente." : !callQuotaAvailable ? "Se agotó la bolsa mensual de minutos de llamadas." : !user || (user.role !== UserRole.AGENT && user.role !== UserRole.ADMIN) || input.role !== user.role ? "Tu usuario no tiene permiso para llamar." : !conversation ? "No se encontró la conversación." : !isAdmin && !assigned ? "La conversación no está asignada a tu usuario." : !conversation.contact.isActive || conversation.contact.optOutAt ? "El contacto no está disponible para llamadas." : availableAgent === false && user.role === UserRole.AGENT ? "Cambia tu estado a Disponible para llamar." : !number?.isActive ? "El número de WhatsApp está inactivo." : !number.whatsappAccount.isActive ? "La cuenta de WhatsApp está desactivada." : !canAccessNumber ? "No tienes acceso al número de esta conversación." : !canCall ? "No se puede llamar desde esta conversación." : undefined;
         return {
             workspaceId: input.workspaceId, conversationId: input.conversationId,
             contactId: conversation?.contactId || "", phone: conversation?.contact.phone || "",
@@ -243,12 +246,12 @@ export class CallsController {
             businessAccountId: number?.whatsappAccount.businessAccountId || "",
             apiVersion: number?.whatsappAccount.apiVersion || "v23.0",
             metaAccessToken: number?.whatsappAccount.accessToken ? decryptSecret(number.whatsappAccount.accessToken) : "",
-            canCall: Boolean(canCall), reason
+            canCall: Boolean(canCall), reason, callMinutesRemainingSeconds
         };
     }
 
     private static async getIncomingContext(phoneNumberId: string, rawPhone: string, callId?: string) {
-        const number = await prisma.whatsAppNumber.findUnique({ where: { phoneNumberId, whatsappAccount: { isActive: true } }, include: { whatsappAccount: { include: { workspace: { select: { id: true, status: true, businessHoursEnabled: true, businessHours: true, subscription: { select: { status: true, callsEnabled: true, periodEndsAt: true, graceEndsAt: true } } } } } } } });
+        const number = await prisma.whatsAppNumber.findUnique({ where: { phoneNumberId, whatsappAccount: { isActive: true } }, include: { whatsappAccount: { include: { workspace: { select: { id: true, status: true, businessHoursEnabled: true, businessHours: true, subscription: { select: { status: true, callsEnabled: true, callMinutesLimit: true, periodEndsAt: true, graceEndsAt: true } } } } } } } });
         if (!number) return null;
         const phone = normalizePhone(rawPhone);
         const hash = contactPhoneFields(phone).phoneHash;
@@ -270,7 +273,9 @@ export class CallsController {
         const hoursSettings = number.whatsappAccount.workspace.businessHours && typeof number.whatsappAccount.workspace.businessHours === "object" && !Array.isArray(number.whatsappAccount.workspace.businessHours) ? number.whatsappAccount.workspace.businessHours as Record<string, unknown> : {};
         const reception = decideCallReception({ enabled: hoursSettings.callReceptionEnabled !== false, autoRejectOutsideHours: hoursSettings.autoRejectCallsOutsideHours === true, businessHoursEnabled: number.whatsappAccount.workspace.businessHoursEnabled, businessHours: hoursSettings });
         const callEntitled = Boolean(number.whatsappAccount.workspace.subscription?.callsEnabled && hasUsableSubscription(number.whatsappAccount.workspace.subscription));
-        const canCall = Boolean(appConfig.calls.enabled && callEntitled && reception.allowed && number.isActive && number.whatsappAccount.isActive && number.whatsappAccount.workspace.status === "ACTIVE" && contact?.isActive && !contact?.optOutAt && conversation && eligibleRecipientIds.length);
+        const callMinutesRemainingSeconds = await CallQuotaService.remainingSeconds(number.whatsappAccount.workspaceId, number.whatsappAccount.workspace.subscription?.callMinutesLimit || 0);
+        const callQuotaAvailable = callMinutesRemainingSeconds === null || callMinutesRemainingSeconds > 0;
+        const canCall = Boolean(appConfig.calls.enabled && callEntitled && callQuotaAvailable && reception.allowed && number.isActive && number.whatsappAccount.isActive && number.whatsappAccount.workspace.status === "ACTIVE" && contact?.isActive && !contact?.optOutAt && conversation && eligibleRecipientIds.length);
         return {
             workspaceId: number.whatsappAccount.workspaceId,
             conversationId: conversation?.id || "",
@@ -284,7 +289,8 @@ export class CallsController {
             apiVersion: number.whatsappAccount.apiVersion,
             metaAccessToken: decryptSecret(number.whatsappAccount.accessToken),
             canCall,
-            rejectReason: !callEntitled ? "Las llamadas no están incluidas en el plan de esta instalación." : !reception.allowed ? (reception.reason === "manual" ? "La recepción de llamadas está pausada por el equipo." : "El negocio está fuera del horario de atención.") : undefined,
+            rejectReason: !callEntitled ? "Las llamadas no están incluidas en el plan de esta instalación." : !callQuotaAvailable ? "Se agotó la bolsa mensual de minutos de llamadas." : !reception.allowed ? (reception.reason === "manual" ? "La recepción de llamadas está pausada por el equipo." : "El negocio está fuera del horario de atención.") : undefined,
+            callMinutesRemainingSeconds,
             assignedAgentCanCall,
             eligibleRecipientIds,
             callId

@@ -14,10 +14,11 @@ interface DashboardResponse {
   };
   unassignedCount: number;
   handoffCount: number;
-  subscription: null | { plan: string; status: string; periodEndsAt: string | null; graceEndsAt: string | null; maxUsers: number; maxNumbers: number; aiRepliesLimit: number; callsEnabled: boolean; campaignsEnabled: boolean };
+  subscription: null | { plan: string; status: string; periodEndsAt: string | null; graceEndsAt: string | null; maxUsers: number; maxNumbers: number; aiRepliesLimit: number; callMinutesLimit: number; callsEnabled: boolean; campaignsEnabled: boolean; advancedReportsEnabled: boolean };
   activeUsers: number;
   activeNumbers: number;
   aiUsage: { replyCount: number; limit: number };
+  callUsage: null | { limitMinutes: number; remainingSeconds: number | null };
 }
 
 @Component({
@@ -60,7 +61,15 @@ interface DashboardResponse {
             <span><small>Números</small><strong>{{ model.activeNumbers }} / {{ plan.maxNumbers }}</strong></span>
             <span><small>Respuestas IA este mes</small><strong>{{ model.aiUsage.replyCount }} / {{ model.aiUsage.limit || 'Sin límite configurado' }}</strong></span>
           </div>
-          <div class="plan-summary-footer"><div class="plan-features"><span>{{ plan.campaignsEnabled ? 'Campañas incluidas' : 'Sin campañas' }}</span><span>{{ plan.callsEnabled ? 'Llamadas incluidas' : 'Sin llamadas' }}</span></div><a href="/panel/admin/system">Ver detalles del plan <b aria-hidden="true">→</b></a></div>
+          @if (planNotice(plan.status, plan.periodEndsAt, plan.graceEndsAt); as notice) {
+            <div class="plan-renewal-notice" [class.plan-renewal-notice-danger]="notice.kind === 'danger'" role="status">
+              <strong>{{ notice.title }}</strong><span>{{ notice.message }}</span>
+            </div>
+          }
+          <div class="plan-summary-footer"><div class="plan-features"><span>{{ plan.campaignsEnabled ? 'Campañas incluidas' : 'Sin campañas' }}</span><span>{{ plan.callsEnabled ? 'Llamadas incluidas' : 'Sin llamadas' }}</span><span>{{ plan.advancedReportsEnabled ? 'Reportes avanzados' : 'Reportes básicos' }}</span></div><a href="/panel/admin/system">Ver detalles del plan <b aria-hidden="true">→</b></a></div>
+          @if (plan.callsEnabled && model.callUsage; as calls) {
+            <p class="plan-call-usage">Minutos de llamada este mes: {{ callMinutesUsed(calls) }}{{ calls.limitMinutes > 0 ? ' / ' + calls.limitMinutes : ' · bolsa sin límite configurado' }}</p>
+          }
         </section>
       }
 
@@ -109,5 +118,36 @@ export class DashboardPage {
 
   protected formatDate(value: string): string {
     return new Intl.DateTimeFormat('es-MX', { dateStyle: 'medium', timeZone: 'America/Mexico_City' }).format(new Date(value));
+  }
+
+  protected callMinutesUsed(usage: NonNullable<DashboardResponse['callUsage']>): string {
+    if (usage.limitMinutes <= 0 || usage.remainingSeconds === null) return '—';
+    const usedSeconds = Math.max(0, usage.limitMinutes * 60 - usage.remainingSeconds);
+    return (usedSeconds / 60).toLocaleString('es-MX', { maximumFractionDigits: 1 });
+  }
+
+  protected planNotice(status: string, periodEndsAt: string | null, graceEndsAt: string | null): { kind: 'warning' | 'danger'; title: string; message: string } | null {
+    const now = Date.now();
+    if (status === 'GRACE_PERIOD' && !graceEndsAt) return {
+      kind: 'danger', title: 'El periodo de gracia no tiene vigencia',
+      message: 'Contacta al proveedor para revisar el estado de tu plan.'
+    };
+    if (status === 'GRACE_PERIOD' && graceEndsAt) {
+      const remainingDays = Math.ceil((new Date(graceEndsAt).getTime() - now) / 86_400_000);
+      if (remainingDays <= 7) return {
+        kind: remainingDays <= 0 ? 'danger' : 'warning',
+        title: remainingDays <= 0 ? 'El periodo de gracia terminó' : `El periodo de gracia termina en ${remainingDays} ${remainingDays === 1 ? 'día' : 'días'}`,
+        message: 'Solicita la renovación para evitar que se interrumpan las funciones incluidas en el plan.'
+      };
+    }
+    if (status === 'ACTIVE' && periodEndsAt) {
+      const remainingDays = Math.ceil((new Date(periodEndsAt).getTime() - now) / 86_400_000);
+      if (remainingDays <= 7) return {
+        kind: remainingDays <= 0 ? 'danger' : 'warning',
+        title: remainingDays <= 0 ? 'La vigencia del plan terminó' : `El plan vence en ${remainingDays} ${remainingDays === 1 ? 'día' : 'días'}`,
+        message: 'Solicita la renovación antes del vencimiento para mantener las funciones incluidas.'
+      };
+    }
+    return null;
   }
 }

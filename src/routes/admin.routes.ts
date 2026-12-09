@@ -27,6 +27,7 @@ import { activeNumberMiddleware } from "../middlewares/active-number.middleware"
 import { workspaceProfileMiddleware } from "../middlewares/workspace-profile.middleware";
 import { ActiveNumberController } from "../controllers/active-number.controller";
 import { panelRateLimiter } from "../middlewares/panel-rate-limit.middleware";
+import { requirePlanFeature } from "../middlewares/plan-entitlement.middleware";
 
 
 const router = Router();
@@ -49,10 +50,11 @@ router.use("/quick-replies", adminQuickRepliesRoutes);
 /** Respuestas de botón: qué significa cada toque del deudor. */
 router.use("/replies", adminRepliesRoutes);
 /** Métricas de servicio (todos los giros), antes del módulo legado de reportes. */
-router.get("/reports/service", AdminServiceMetricsController.index);
-router.get("/reports/service/ai-usage", AdminServiceMetricsController.aiUsage);
+router.get("/reports/service", requirePlanFeature("advancedReportsEnabled"), AdminServiceMetricsController.index);
+router.get("/reports/service/ai-usage", requirePlanFeature("advancedReportsEnabled"), AdminServiceMetricsController.aiUsage);
 router.get(
     "/reports/service/ai-usage/export",
+    requirePlanFeature("advancedReportsEnabled"),
     AdminServiceMetricsController.exportAiUsage
 );
 router.use("/reports", adminReportsRoutes);

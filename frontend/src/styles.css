@@ -735,6 +735,10 @@ html.dark .ai-automation-guide-grid a,html.margarita-dark-mode .ai-automation-gu
 .page-content app-dashboard-page .plan-summary-footer>a { color:var(--brand-700); font-size:var(--fs12); font-weight:700; text-decoration:none; white-space:nowrap; }
 .page-content app-dashboard-page .plan-summary-footer>a:hover { text-decoration:underline; }
 .page-content app-dashboard-page .plan-summary-footer>a:focus-visible { outline:3px solid var(--accent-amber); outline-offset:3px; border-radius:3px; }
+.page-content app-dashboard-page .plan-renewal-notice { grid-column:1/-1; display:flex; flex-wrap:wrap; align-items:center; gap:4px 10px; margin:0; padding:11px 13px; border:1px solid color-mix(in srgb,var(--accent-amber) 40%,var(--ui-border)); border-radius:var(--radius-md); color:var(--ui-text); background:color-mix(in srgb,var(--accent-amber) 10%,var(--ui-surface)); font-size:var(--fs12); }
+.page-content app-dashboard-page .plan-renewal-notice strong { font-weight:750; }
+.page-content app-dashboard-page .plan-renewal-notice-danger { border-color:color-mix(in srgb,#c65046 45%,var(--ui-border)); background:color-mix(in srgb,#c65046 10%,var(--ui-surface)); }
+.page-content app-dashboard-page .plan-call-usage { grid-column:1/-1; margin:-8px 0 0; color:var(--ui-muted); font-size:var(--fs11); }
 @media(max-width:1050px) { .page-content app-dashboard-page .plan-summary-usage { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 @media(max-width:760px) { .page-content app-dashboard-page .plan-summary { grid-template-columns:1fr; padding:16px; }.page-content app-dashboard-page .plan-summary-footer { align-items:flex-start; flex-direction:column; } }
 html[data-theme="dark"] .page-content app-dashboard-page .plan-state { color:#b8e4c4; background:#173c2b; }

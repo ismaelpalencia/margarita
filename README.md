@@ -132,7 +132,7 @@ Para cambios de servidor ejecuta pruebas unitarias y typecheck; para Angular, bu
 
 El servicio principal se configura para Railway mediante `railway.json`; revisa variables, healthcheck, predeploy de migraciones y volumen persistente antes de cada publicación. `services/calls/` tiene Dockerfile y despliegue independiente. `landing/` se publica por separado como sitio estático; véase [`landing/README.md`](landing/README.md). Este repositorio no implica que un entorno concreto esté desplegado o correctamente configurado.
 
-Cada cliente se instala como proyecto Railway independiente con PostgreSQL y secretos propios; el sistema no es multi-tenant. El panel del negocio muestra plan, vigencia y consumo en modo de solo lectura. Consulta la [configuración por negocio](docs/configuracion-por-negocio.md).
+Cada cliente se instala como proyecto Railway independiente con PostgreSQL y secretos propios; el sistema no es multi-tenant. El panel del negocio muestra plan, vigencia y consumo en modo de solo lectura, avisa cuando el vencimiento está a siete días o menos y enseña el uso de llamadas configurado. Una bolsa mensual positiva se aplica a llamadas; el valor `0` deja el uso sin tope automático. Reportes de servicio y de uso de IA requieren la opción Pro de reportes avanzados. La gracia y suspensión se administran desde la herramienta interna; el panel no procesa pagos. Consulta la [configuración por negocio](docs/configuracion-por-negocio.md).
 
 ## Seguridad
 
