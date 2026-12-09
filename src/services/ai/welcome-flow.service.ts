@@ -4,6 +4,10 @@ import { prisma } from "../../config/prisma";
 import { LogService } from "../log.service";
 import { MessageService } from "../message.service";
 
+export function normalizeWelcomeTrigger(value: string): string {
+    return value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[¡!¿?.,;:]/g, " ").replace(/\s+/g, " ").trim();
+}
+
 /** Envía como máximo una bienvenida por conversación, al primer saludo tras activarla. */
 export class AiWelcomeFlowService {
     static async trySend(params: {
@@ -13,8 +17,7 @@ export class AiWelcomeFlowService {
         inboundMessageId: string;
         text: string;
     }): Promise<boolean> {
-        const normalize = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[¡!¿?.,;:]/g, " ").replace(/\s+/g, " ").trim();
-        const incoming = normalize(params.text);
+        const incoming = normalizeWelcomeTrigger(params.text);
         if (!incoming) return false;
         const priorWelcome = await prisma.message.findFirst({
             where: {
@@ -37,7 +40,7 @@ export class AiWelcomeFlowService {
             }
         });
         if (!config) return false;
-        if (!config.triggerKeywords.some((trigger) => normalize(trigger) === incoming)) return false;
+        if (!config.triggerKeywords.some((trigger) => normalizeWelcomeTrigger(trigger) === incoming)) return false;
 
         try {
             await MessageService.sendAutomaticReply({

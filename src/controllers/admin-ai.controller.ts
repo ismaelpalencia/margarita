@@ -14,6 +14,8 @@ import { AiUsageService } from "../services/aiUsage.service";
 import { KnowledgeService } from "../services/ai/knowledge";
 import { parseKnowledgeButtons } from "../services/ai/knowledge-buttons";
 import { normalizeKeywordTrigger } from "../services/ai/keyword-trigger";
+import { keywordTriggerMatches } from "../services/ai/keyword-trigger";
+import { normalizeWelcomeTrigger } from "../services/ai/welcome-flow.service";
 import { AiSuggestionService } from "../services/ai/suggestion.service";
 import { LogService } from "../services/log.service";
 import { SendPolicyService } from "../services/send-policy.service";
@@ -21,6 +23,7 @@ import { WhatsAppCloudOperationsService } from "../services/whatsapp-cloud-opera
 import { getRequiredParam } from "../utils/request";
 import { InteractiveButton } from "../utils/interactive-message";
 import { startOfMonthIn, startOfTodayIn } from "../utils/date";
+import { matchesOptOutKeyword } from "../utils/opt-out";
 import {
     aiSettingsSchema,
     aiKeywordFlowSchema,
@@ -57,6 +60,43 @@ const EMPTY_STATS = {
 };
 
 export class AdminAiController {
+    static async simulateAutomation(req: Request, res: Response) {
+        const workspaceId = req.user!.workspaceId;
+        const numberId = typeof req.body?.whatsappNumberId === "string" ? req.body.whatsappNumberId : "";
+        const text = typeof req.body?.text === "string" ? req.body.text.trim().slice(0, 500) : "";
+        const isFirstInbound = req.body?.isFirstInbound === true;
+        const isWithinHours = req.body?.isWithinHours !== false;
+        const activeGuidedFlow = req.body?.activeGuidedFlow === true;
+        const welcomeAlreadySent = req.body?.welcomeAlreadySent === true;
+        const interactiveReply = req.body?.interactiveReply === true;
+        const isOptOut = matchesOptOutKeyword(text, appConfig.optOutKeywords);
+        if (!numberId || !text) return res.status(400).json({ error: "Selecciona un número y escribe un mensaje de prueba." });
+        const number = await prisma.whatsAppNumber.findFirst({
+            where: { id: numberId, isActive: true, whatsappAccount: { workspaceId, isActive: true } },
+            select: { id: true, phoneNumber: true, displayName: true, whatsappAccountId: true, whatsappAccount: { select: { displayName: true } } }
+        });
+        if (!number) return res.status(404).json({ error: "El número no pertenece a este negocio o está inactivo." });
+        if (isOptOut) return res.json({ route: "OPT_OUT", label: "Solicitud de baja", detail: "La baja tiene prioridad y detiene las respuestas automáticas." });
+        if (!isWithinHours) return res.json({ route: "OFF_HOURS", label: "Respuesta fuera de horario", detail: "Las reglas de campaña y la bienvenida no se evalúan fuera del horario configurado." });
+        if (activeGuidedFlow) return res.json({ route: "GUIDED_FLOW", label: "Flow guiado en curso", detail: "La conversación continúa el Flow que ya estaba activo." });
+        if (interactiveReply) return res.json({ route: "INTERACTIVE_REPLY", label: "Respuesta a botón o Flow", detail: "Se omiten las reglas por palabra y la bienvenida; continúa el manejo de la respuesta interactiva." });
+
+        if (isFirstInbound) {
+            const rules = await prisma.aiKeywordFlow.findMany({
+                where: { workspaceId, whatsappNumberId: number.id, isActive: true },
+                select: { trigger: true, normalizedTrigger: true, flowName: true, message: true },
+                orderBy: [{ normalizedTrigger: "asc" }]
+            });
+            const matchingRule = rules.filter(rule => keywordTriggerMatches(text, rule.normalizedTrigger))
+                .sort((a, b) => b.normalizedTrigger.length - a.normalizedTrigger.length || a.normalizedTrigger.localeCompare(b.normalizedTrigger, "es"))[0];
+            if (matchingRule) return res.json({ route: "KEYWORD_FLOW", label: `Regla: ${matchingRule.trigger}`, detail: `${matchingRule.message} · Flow: ${matchingRule.flowName}` });
+        }
+        const welcome = await prisma.aiWelcomeFlow.findFirst({ where: { workspaceId, whatsappNumberId: number.id, isActive: true } });
+        const welcomeMatches = !welcomeAlreadySent && welcome?.triggerKeywords.some(trigger => normalizeWelcomeTrigger(trigger) === normalizeWelcomeTrigger(text));
+        if (welcomeMatches && welcome) return res.json({ route: "WELCOME_FLOW", label: "Bienvenida con Flow", detail: `${welcome.message} · Flow: ${welcome.flowName}` });
+        return res.json({ route: "CONTINUE", label: "Sin regla coincidente", detail: isFirstInbound ? "El webhook continúa con conocimiento/Flow asociado, ausencia o IA según la configuración." : "La regla por palabra y la bienvenida se limitan al primer mensaje de entrada (o a un reinicio de prueba)." });
+    }
+
     static async flowOptions(req: Request, res: Response) {
         const whatsappAccountId = typeof req.query.whatsappAccountId === "string" ? req.query.whatsappAccountId : "";
         const account = await prisma.whatsAppAccount.findFirst({

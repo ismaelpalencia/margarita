@@ -199,6 +199,7 @@ export class CampaignService {
                 phone: true,
                 customName: true,
                 profileName: true,
+                optInAt: true,
                 optOutAt: true,
                 pausedAt: true
             }
@@ -208,19 +209,15 @@ export class CampaignService {
             throw new Error("No hay contactos válidos para la campaña.");
         }
 
-        /**
-         * Quien pidió la baja no entra en la campaña. Se excluye aquí, al
-         * crear, para que el conteo de la campaña sea el real y nadie
-         * tenga que acordarse de revisarlo antes de enviar.
-         */
+        /** Solo los contactos con permiso documentado pueden recibir campañas. */
         const reachable = contacts.filter(
-            (contact) => !contact.optOutAt && !contact.pausedAt
+            (contact) => Boolean(contact.optInAt) && !contact.optOutAt && !contact.pausedAt
         );
         const skippedRecipients = contacts.length - reachable.length;
 
         if (reachable.length === 0) {
             throw new Error(
-                "Todos los contactos seleccionados pidieron la baja (STOP). No hay a quién enviar."
+                "Ningún contacto seleccionado tiene consentimiento vigente y no está en pausa o de baja. Registra el consentimiento confirmado antes de crear la campaña."
             );
         }
 
@@ -739,7 +736,7 @@ export class CampaignService {
                         status: CampaignRecipientStatus.SKIPPED,
                         errorCode: "PAUSED",
                         errorMessage:
-                            "El contacto está en pausa (no reconoce la deuda o alguien la detuvo)."
+                            "El contacto está en pausa; un administrador debe reactivarlo antes del envío."
                     }
                 });
 
@@ -758,6 +755,28 @@ export class CampaignService {
                     }
                 });
 
+                continue;
+            }
+
+            if (!recipient.contact?.optInAt) {
+                await prisma.campaignRecipient.update({
+                    where: { id: recipient.id },
+                    data: {
+                        status: CampaignRecipientStatus.SKIPPED,
+                        errorCode: "NO_OPT_IN",
+                        errorMessage: "No se envió: el contacto no tiene consentimiento registrado."
+                    }
+                });
+
+                skippedCount += 1;
+                await LogService.create({
+                    workspaceId,
+                    level: LogLevel.WARN,
+                    module: LogModule.CAMPAIGN,
+                    action: "CAMPAIGN_RECIPIENT_SKIPPED",
+                    message: "No se envió: el contacto no tiene consentimiento registrado.",
+                    payload: { campaignId: campaign.id, recipientId: recipient.id, contactId: recipient.contactId }
+                });
                 continue;
             }
 

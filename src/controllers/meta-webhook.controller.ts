@@ -136,8 +136,18 @@ export class MetaWebhookController {
         }
 
         const payload = req.body as MetaWebhookPayload;
-        void forwardCallingWebhook(payload, { serviceUrl: appConfig.calls.serviceUrl, internalSecret: appConfig.calls.internalSecret })
-            .catch(() => logger.error("No se pudo reenviar un evento de llamadas al servicio dedicado"));
+        try {
+            await forwardCallingWebhook(payload, {
+                serviceUrl: appConfig.calls.serviceUrl,
+                internalSecret: appConfig.calls.internalSecret
+            });
+        } catch (error) {
+            logger.error(
+                { errorName: error instanceof Error ? error.name : "UnknownError" },
+                "No se pudo aceptar un evento de llamadas; Meta debe reintentar el webhook"
+            );
+            return res.sendStatus(503);
+        }
         const margaritaPayload = withoutCallChanges(payload);
         if (!margaritaPayload.entry?.length) return res.sendStatus(200);
 

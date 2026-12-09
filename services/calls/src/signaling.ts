@@ -28,6 +28,7 @@ type CallContext = {
   direction?: string;
   callId?: string;
 };
+type RecoveryCall = Pick<CallContext, "workspaceId" | "conversationId" | "agentId" | "phone" | "phoneNumberId" | "apiVersion" | "metaAccessToken"> & { metaCallId: string; direction: "INBOUND" | "OUTBOUND" };
 type ClientMessage = { event?: string; callId?: string; conversationId?: string; sdp?: string; enabled?: boolean; visible?: boolean };
 
 const state = new CallStateStore();
@@ -39,13 +40,39 @@ const socketTasks = new WeakMap<WebSocket, Promise<void>>();
 const rate = new Map<string, { at: number; count: number }>();
 const webhookTasks = new Map<string, Promise<void>>();
 const quotaTimers = new Map<string, NodeJS.Timeout>();
+const terminationTimers = new Map<string, NodeJS.Timeout>();
 let lastRatePruneAt = 0;
 
 function removeCall(callId: string): void {
   const timer = quotaTimers.get(callId);
   if (timer) clearTimeout(timer);
   quotaTimers.delete(callId);
+  const terminationTimer = terminationTimers.get(callId);
+  if (terminationTimer) clearTimeout(terminationTimer);
+  terminationTimers.delete(callId);
   state.remove(callId);
+}
+
+function scheduleTerminationExpiry(call: CallRecord): void {
+  const existing = terminationTimers.get(call.callId);
+  if (existing) clearTimeout(existing);
+  const timer = setTimeout(() => {
+    terminationTimers.delete(call.callId);
+    const current = state.get(call.callId);
+    if (!current || current.phase !== "terminating") return;
+    current.terminalStatus = "FAILED";
+    const socket = current.peer as WebSocket | undefined;
+    const message = "Meta no confirmó el fin de la llamada. Se liberó la sesión local; verifica el teléfono antes de volver a llamar.";
+    if (socket) {
+      send(socket, "call:ended", { callId: current.callId });
+      send(socket, "call:error", { message });
+    }
+    void notifyMargarita(lifecycleEvent(current, "FAILED", { error: message }))
+      .catch(() => undefined)
+      .finally(() => removeCall(current.callId));
+  }, 30_000);
+  timer.unref();
+  terminationTimers.set(call.callId, timer);
 }
 
 function scheduleQuotaEnd(call: CallRecord, socket: WebSocket): void {
@@ -66,6 +93,7 @@ function scheduleQuotaEnd(call: CallRecord, socket: WebSocket): void {
     }
     current.terminationWasActive = true;
     state.transition(current.callId, "terminating");
+    scheduleTerminationExpiry(current);
     const context = current.context as CallContext;
     void performAction(context, "terminate", current.metaCallId || current.callId).then(() => {
       send(socket, "call:error", { callId: current.callId, message: "La llamada terminó al agotarse la bolsa mensual de minutos." });
@@ -111,6 +139,28 @@ async function callInternal<T>(path: string, body: unknown): Promise<T> {
 
 async function notifyMargarita(event: Record<string, unknown>): Promise<void> {
   await callInternal("/internal/calls/events", safeCallEventPayload(event));
+}
+
+/** SDP vive solo en memoria. Tras un reinicio no se puede reanudar WebRTC: se termina en Meta y se cierra el registro persistente. */
+export async function reconcilePersistentCalls(): Promise<void> {
+  const result = await callInternal<{ calls: RecoveryCall[] }>("/internal/calls/context", { purpose: "reconcile" });
+  for (const call of result.calls || []) {
+    let error = "Call Service reiniciado; la sesión de audio no se puede reanudar.";
+    if (!call.metaCallId.startsWith("mgt_")) {
+      try {
+        await sendMetaCallAction({ apiVersion: call.apiVersion, phoneNumberId: call.phoneNumberId, accessToken: call.metaAccessToken, action: "terminate", callId: call.metaCallId });
+      } catch {
+        error = "Call Service reiniciado; no se pudo confirmar el cierre en Meta. Verifica el teléfono.";
+      }
+    } else {
+      error = "Call Service reiniciado antes de recibir el identificador de Meta; la sesión no se puede reanudar.";
+    }
+    await notifyMargarita({
+      workspaceId: call.workspaceId, conversationId: call.conversationId, agentId: call.agentId,
+      metaCallId: call.metaCallId, localCallId: call.metaCallId, direction: call.direction,
+      status: "FAILED", error
+    });
+  }
 }
 
 function lifecycleEvent(call: CallRecord, status: string, extra: Record<string, unknown> = {}): Record<string, unknown> {
@@ -169,17 +219,37 @@ function hitRateLimit(ip: string): boolean {
   return current.count <= 30;
 }
 
-function sendCallEvent(call: ParsedCall): void {
+function sendCallEvent(call: ParsedCall): Promise<void> {
   const previous = webhookTasks.get(call.id) || Promise.resolve();
-  const task = previous.then(async () => {
-    if (call.event === "connect" && call.direction === "USER_INITIATED" && state.get(call.id)) {
-      console.info("Webhook entrante duplicado ignorado.", { callIdSuffix: call.id.slice(-6) });
+  const task = previous.catch(() => undefined).then(async () => {
+    const existing = call.event === "connect" && call.direction === "USER_INITIATED" ? state.get(call.id) : undefined;
+    if (existing) {
+      console.info("Webhook entrante duplicado recibido; se reintenta sincronizar el estado.", { callIdSuffix: call.id.slice(-6) });
+      if (existing.phase === "incoming") {
+        await notifyMargarita(lifecycleEvent(existing, "RINGING", {
+          recipientUserIds: existing.recipientUserIds || [],
+          pushUserIds: existing.notifiedUserIds || []
+        }));
+      } else if (["ended", "rejected", "failed"].includes(existing.phase)) {
+        const status = existing.terminalStatus || (existing.phase === "failed"
+          ? "FAILED"
+          : existing.direction === "INBOUND" ? "MISSED" : "REJECTED");
+        await notifyMargarita(lifecycleEvent(existing, status));
+      }
       return;
     }
     await handleMetaCall(call);
-  }).catch((error: unknown) => console.warn("No se pudo gestionar un evento entrante de llamadas.", { event: call.event, status: call.status || "unknown", errorName: error instanceof Error ? error.name : "UnknownError" }));
+  }).catch((error: unknown) => {
+    console.warn("No se pudo gestionar un evento entrante de llamadas.", {
+      event: call.event,
+      status: call.status || "unknown",
+      errorName: error instanceof Error ? error.name : "UnknownError"
+    });
+    throw error;
+  });
   webhookTasks.set(call.id, task);
-  void task.finally(() => { if (webhookTasks.get(call.id) === task) webhookTasks.delete(call.id); });
+  void task.finally(() => { if (webhookTasks.get(call.id) === task) webhookTasks.delete(call.id); }).catch(() => undefined);
+  return task;
 }
 
 function scheduleIncomingTimeout(callId: string): void {
@@ -188,9 +258,11 @@ function scheduleIncomingTimeout(callId: string): void {
     if (!call || call.direction !== "INBOUND" || call.phase !== "incoming") return;
     const context = call.context as CallContext;
     state.transition(call.callId, "terminating");
+    scheduleTerminationExpiry(call);
     void performAction(context, "reject", call.metaCallId || call.callId).catch(() => undefined).finally(async () => {
       if (state.get(call.callId)?.phase !== "terminating") return;
       try { state.transition(call.callId, "rejected"); } catch { /* Meta pudo finalizarla primero */ }
+      call.terminalStatus = "MISSED";
       await notifyMargarita(lifecycleEvent(call, "MISSED", { error: "No hubo respuesta en el panel." })).catch(() => undefined);
       removeCall(call.callId);
     });
@@ -198,23 +270,42 @@ function scheduleIncomingTimeout(callId: string): void {
   timeout.unref();
 }
 
-function deliverIncoming(call: CallRecord, socket: WebSocket, notifyClaim = false): boolean {
+async function deliverIncoming(call: CallRecord, socket: WebSocket, notifyClaim = false): Promise<boolean> {
   const claims = socketClaims.get(socket);
   if (!claims) return false;
-  if (call.peer === socket && claims.userId !== call.agentId) return false;
+  const previousContext = call.context as CallContext;
+  let freshContext: CallContext & { eligibleRecipientIds?: string[] };
+  try {
+    const result = await callInternal<{ context?: CallContext & { eligibleRecipientIds?: string[] } }>("/internal/calls/context", {
+      purpose: "incoming", phoneNumberId: previousContext.phoneNumberId,
+      phone: previousContext.phone, callId: call.metaCallId || call.callId
+    });
+    if (!result.context) return false;
+    freshContext = result.context;
+  } catch {
+    return false;
+  }
+  if (
+    !freshContext.canCall ||
+    freshContext.workspaceId !== claims.workspaceId ||
+    freshContext.conversationId !== call.conversationId ||
+    !freshContext.eligibleRecipientIds?.includes(claims.userId)
+  ) return false;
+
   const claimed = call.peer === socket ? call : state.claimIncoming(call.callId, claims.userId, socket);
   if (!claimed) return false;
-  const context = claimed.context as CallContext;
-  send(socket, "call:incoming", { callId: claimed.callId, conversationId: claimed.conversationId, phone: context.phone, contactName: context.contactName || context.phone, numberName: context.numberName || context.phoneNumberId, sdp: claimed.incomingSdp });
+  freshContext.agentId = claims.userId;
+  claimed.context = freshContext;
+  send(socket, "call:incoming", { callId: claimed.callId, conversationId: claimed.conversationId, phone: freshContext.phone, contactName: freshContext.contactName || freshContext.phone, numberName: freshContext.numberName || freshContext.phoneNumberId, sdp: claimed.incomingSdp });
   if (notifyClaim) void notifyMargarita(lifecycleEvent(claimed, "RINGING", { recipientUserIds: claimed.recipientUserIds || [], pushUserIds: [], closePushUserIds: claimed.notifiedUserIds || [] })).catch(() => undefined);
   return true;
 }
 
-function dispatchPendingIncoming(userId: string, socket: WebSocket): void {
+async function dispatchPendingIncoming(userId: string, socket: WebSocket): Promise<void> {
   for (const call of state.pendingIncomingForUser(userId)) {
     const active = state.activeForAgent(userId);
     if (active && active.callId !== call.callId) return;
-    if (deliverIncoming(call, socket, true)) return;
+    if (await deliverIncoming(call, socket, true)) return;
   }
 }
 
@@ -245,16 +336,28 @@ async function handleMetaCall(incoming: ParsedCall): Promise<void> {
       return;
     }
     const primaryRecipient = selected?.userId || recipientIds[0];
-    const pushUserIds = selected
+    let pushUserIds = selected
       ? (socketVisible.get(selected.socket) === false ? [selected.userId] : [])
       : recipientIds;
     const callContext = { ...context, agentId: primaryRecipient };
-    const call: CallRecord = { callId: incoming.id, agentId: primaryRecipient, workspaceId: context.workspaceId, conversationId: context.conversationId, phase: "incoming", direction: "INBOUND", createdAt: Date.now(), peer: selected?.socket, context: callContext, incomingSdp: incoming.sdp, recipientUserIds: recipientIds, notifiedUserIds: pushUserIds };
+    const call: CallRecord = { callId: incoming.id, agentId: primaryRecipient, workspaceId: context.workspaceId, conversationId: context.conversationId, phase: "incoming", direction: "INBOUND", createdAt: Date.now(), context: callContext, incomingSdp: incoming.sdp, recipientUserIds: recipientIds, notifiedUserIds: pushUserIds };
     state.create(call);
     if (selected) {
-      deliverIncoming(call, selected.socket);
-      console.info("Llamada entrante entregada al panel.", { recipientRole: selected.claims?.role, callIdSuffix: call.callId.slice(-6) });
-    } else {
+      const deliveryOrder = [selected, ...candidates.filter((candidate) => candidate.userId !== selected.userId)];
+      for (const candidate of deliveryOrder) {
+        if (!candidate.ready || !recipientIds.includes(candidate.userId)) continue;
+        if (await deliverIncoming(call, candidate.socket)) {
+          console.info("Llamada entrante entregada al panel.", { recipientRole: candidate.role, callIdSuffix: call.callId.slice(-6) });
+          break;
+        }
+      }
+    }
+    if (!call.peer) {
+      pushUserIds = recipientIds.filter((userId) => {
+        const recipient = agentSockets.get(userId);
+        return !recipient || recipient.readyState !== WebSocket.OPEN || socketVisible.get(recipient) === false;
+      });
+      call.notifiedUserIds = pushUserIds;
       console.info("Llamada entrante en espera de que un agente o administrador abra el panel.", { callIdSuffix: call.callId.slice(-6) });
     }
     await notifyMargarita(lifecycleEvent(call, "RINGING", { recipientUserIds: recipientIds, pushUserIds }));
@@ -276,6 +379,7 @@ async function handleMetaCall(incoming: ParsedCall): Promise<void> {
   if (incoming.event === "rejected" || incoming.status === "REJECTED") {
     const rejectionStatus = current.direction === "INBOUND" && current.phase === "terminating" ? "MISSED" : "REJECTED";
     try { state.transition(current.callId, "rejected"); } catch { /* estado terminal */ }
+    current.terminalStatus = rejectionStatus;
     if (socket) send(socket, "call:rejected", { callId: current.callId, message: incoming.error || "El contacto rechazó la llamada." });
     await notifyMargarita(lifecycleEvent(current, rejectionStatus, { error: incoming.error }));
     removeCall(current.callId);
@@ -286,13 +390,7 @@ async function handleMetaCall(incoming: ParsedCall): Promise<void> {
       await performAction(context, "terminate", current.metaCallId);
       current.terminationWasActive = false;
       if (current.phase !== "terminating" && current.phase !== "ended") state.transition(current.callId, "terminating");
-      const timeout = setTimeout(() => {
-        const pending = state.get(current.callId);
-        if (!pending || pending.phase !== "terminating") return;
-        removeCall(current.callId);
-        void notifyMargarita(lifecycleEvent(current, "FAILED", { error: "Meta no confirmó la cancelación de la llamada saliente." })).catch(() => undefined);
-      }, 30_000);
-      timeout.unref();
+      scheduleTerminationExpiry(current);
       console.info("Llamada saliente cancelada al recibir el identificador de Meta.", { callIdSuffix: current.callId.slice(-6) });
     } catch {
       if (socket) send(socket, "call:error", { callId: current.callId, clientEvent: "call:hangup", message: "No se pudo terminar la llamada saliente." });
@@ -303,6 +401,7 @@ async function handleMetaCall(incoming: ParsedCall): Promise<void> {
   if (incoming.event === "terminate" || incoming.status === "COMPLETED") {
     const finalStatus = incoming.error ? "FAILED" : finalCallStatus(current.phase, current.terminationWasActive);
     try { state.transition(current.callId, "ended"); } catch { /* estado terminal */ }
+    current.terminalStatus = finalStatus;
     if (socket && incoming.error) send(socket, "call:error", { callId: current.callId, message: incoming.error });
     else if (socket) send(socket, "call:ended", { callId: current.callId, durationSeconds: incoming.duration ?? null });
     await notifyMargarita(lifecycleEvent(current, finalStatus, { durationSeconds: incoming.duration, error: incoming.error }));
@@ -337,14 +436,21 @@ async function handleClientMessage(socket: WebSocket, message: ClientMessage): P
     if (!conversationId || (claims.conversationId && conversationId !== claims.conversationId) || typeof message.sdp !== "string" || message.sdp.length === 0 || message.sdp.length > 15_000 || state.activeForAgent(claims.userId)) throw new Error("Ya existe una llamada activa o la conversación no coincide.");
     const freshContext = await contextForConversation(claims, conversationId);
     const callId = `mgt_${crypto.randomUUID()}`;
-    const record = { callId, agentId: claims.userId, workspaceId: claims.workspaceId, conversationId, phase: "outgoing" as const, direction: "OUTBOUND" as const, createdAt: Date.now(), peer: socket, context: freshContext };
+    const record: CallRecord = { callId, agentId: claims.userId, workspaceId: claims.workspaceId, conversationId, phase: "outgoing", direction: "OUTBOUND", createdAt: Date.now(), peer: socket, context: freshContext };
     state.create(record);
     send(socket, "call:connecting", { callId, direction: "OUTBOUND" });
+    try {
+      await notifyMargarita(lifecycleEvent(record, "CONNECTING"));
+    } catch {
+      removeCall(callId);
+      throw new Error("No se pudo registrar la llamada antes de iniciarla. Intenta de nuevo.");
+    }
     try {
       await sendMetaCallAction({ apiVersion: freshContext.apiVersion, phoneNumberId: freshContext.phoneNumberId, accessToken: freshContext.metaAccessToken, to: freshContext.phone, action: "connect", sdp: message.sdp, callbackData: callId });
     } catch (error) {
       if (state.get(callId)) {
         try { state.transition(callId, "failed"); } catch { /* Meta ya notificó el estado terminal */ }
+        record.terminalStatus = "FAILED";
         await notifyMargarita(lifecycleEvent(record, "FAILED", { error: "Meta no permitió iniciar la llamada." })).catch(() => undefined);
         removeCall(callId);
       }
@@ -375,6 +481,7 @@ async function handleClientMessage(socket: WebSocket, message: ClientMessage): P
     } catch (error) {
       if (state.get(call.callId)) {
         try { state.transition(call.callId, "failed"); } catch { /* estado terminal */ }
+        call.terminalStatus = "FAILED";
         await performAction(context, "reject", call.callId).catch(() => undefined);
         await notifyMargarita(lifecycleEvent(call, "FAILED", { error: "No se pudo completar la llamada entrante." })).catch(() => undefined);
         removeCall(call.callId);
@@ -391,6 +498,7 @@ async function handleClientMessage(socket: WebSocket, message: ClientMessage): P
   } else if (message.event === "call:reject") {
     await performAction(context, "reject", call.metaCallId || call.callId);
     state.transition(call.callId, "rejected");
+    call.terminalStatus = "REJECTED";
     send(socket, "call:rejected", { callId: call.callId });
     await notifyMargarita(lifecycleEvent(call, "REJECTED"));
     removeCall(call.callId);
@@ -407,6 +515,7 @@ async function handleClientMessage(socket: WebSocket, message: ClientMessage): P
     if (current && current.phase !== "terminating" && current.phase !== "ended") {
       current.terminationWasActive = current.phase === "active";
       state.transition(call.callId, "terminating");
+      scheduleTerminationExpiry(current);
       console.info("Meta aceptó la solicitud de colgado; esperando confirmación de fin.", { direction: call.direction, callIdSuffix: metaCallId.slice(-6) });
     }
   } else if (message.event === "call:mute") {
@@ -425,6 +534,7 @@ async function handleClientMessage(socket: WebSocket, message: ClientMessage): P
         if (!refreshed.context.canCall || refreshed.context.callMinutesRemainingSeconds <= 0) {
           call.terminationWasActive = true;
           state.transition(call.callId, "terminating");
+          scheduleTerminationExpiry(call);
           await performAction(refreshed.context, "terminate", call.metaCallId || call.callId);
           send(socket, "call:error", { callId: call.callId, message: refreshed.context.reason || "La llamada terminó al agotarse la bolsa mensual de minutos." });
           return;
@@ -447,7 +557,7 @@ function closeSocket(socket: WebSocket): void {
       });
       for (const userId of connectedRecipients) {
         const recipient = agentSockets.get(userId);
-        if (recipient) dispatchPendingIncoming(userId, recipient);
+        if (recipient) void dispatchPendingIncoming(userId, recipient);
       }
       const pushUserIds = (call.recipientUserIds || []).filter((userId) => {
         const recipient = agentSockets.get(userId);
@@ -468,6 +578,7 @@ function closeSocket(socket: WebSocket): void {
       if (!current) return;
       if (action === "reject") {
         try { state.transition(call.callId, "rejected"); } catch { /* estado terminal */ }
+        call.terminalStatus = "MISSED";
         await notifyMargarita(lifecycleEvent(call, "MISSED", { error: "El panel se desconectó antes de contestar." }));
         removeCall(call.callId);
         return;
@@ -476,17 +587,12 @@ function closeSocket(socket: WebSocket): void {
         current.terminationWasActive = current.phase === "active";
         state.transition(call.callId, "terminating");
       }
-      const timeout = setTimeout(() => {
-        const pending = state.get(call.callId);
-        if (!pending || pending.phase !== "terminating") return;
-        removeCall(call.callId);
-        void notifyMargarita(lifecycleEvent(call, "FAILED", { error: "Meta no confirmó el fin al perderse la conexión del panel." })).catch(() => undefined);
-      }, 30_000);
-      timeout.unref();
+      scheduleTerminationExpiry(current);
     }).catch(async () => {
       const current = state.get(call.callId);
       if (!current) return;
       try { state.transition(call.callId, "failed"); } catch { /* estado terminal */ }
+      call.terminalStatus = "FAILED";
       await notifyMargarita(lifecycleEvent(call, "FAILED", { error: "No se pudo terminar la llamada al perderse la conexión del panel." })).catch(() => undefined);
       removeCall(call.callId);
     });
@@ -533,7 +639,7 @@ export function attachCallSignaling(server: Server): void {
       }
       agentSockets.set(claims.userId, socket);
       send(socket, "call:ready", { iceServers: [] });
-      dispatchPendingIncoming(claims.userId, socket);
+      void dispatchPendingIncoming(claims.userId, socket);
       socket.on("message", (raw) => {
         try {
           const input = JSON.parse(raw.toString()) as ClientMessage;
@@ -555,7 +661,7 @@ export function attachCallSignaling(server: Server): void {
 
 export async function handleInternalWebhook(payload: unknown): Promise<{ accepted: number }> {
   const calls = parseCallWebhooks(payload);
-  for (const call of calls) sendCallEvent(call);
+  await Promise.all(calls.map((call) => sendCallEvent(call)));
   return { accepted: calls.length };
 }
 

@@ -288,51 +288,45 @@ export class ExcelCampaignService {
             );
         }
 
-        const contacts = [];
+        const contacts: Array<{
+            id: string;
+            phone: string;
+            values: typeof resolvedRows[number]["values"];
+        }> = [];
         let skippedRecipients = 0;
 
         for (const recipient of resolvedRows) {
             const phoneFields = contactPhoneFields(recipient.phone);
 
-            const contact = await prisma.contact.upsert({
+            const contact = await prisma.contact.findUnique({
                 where: {
                     workspaceId_phoneHash: {
                         workspaceId: params.workspaceId,
                         phoneHash: phoneFields.phoneHash
                     }
                 },
-                update: {
-                    customName: recipient.name || undefined,
-                    isActive: true
-                },
-                create: {
-                    workspaceId: params.workspaceId,
-                    ...phoneFields,
-                    customName: recipient.name || null,
-                    isActive: true
-                },
                 select: {
                     id: true,
                     phone: true,
-                    optOutAt: true
+                    isActive: true,
+                    optInAt: true,
+                    optOutAt: true,
+                    pausedAt: true
                 }
             });
 
-            /**
-             * Quien pidió la baja no entra en la campaña: se cuenta como
-             * omitido en lugar de enviarle algo que no quiere recibir.
-             */
-            if (contact.optOutAt) {
+            /** No se crean contactos ni destinatarios a partir de una lista sin permiso documentado. */
+            if (!contact || !contact.isActive || !contact.optInAt || contact.optOutAt || contact.pausedAt) {
                 skippedRecipients += 1;
                 continue;
             }
 
-            contacts.push(contact);
+            contacts.push({ id: contact.id, phone: contact.phone, values: recipient.values });
         }
 
         if (contacts.length === 0) {
             throw new Error(
-                "Todos los contactos del archivo pidieron la baja (STOP). No hay a quién enviar."
+                "Ningún teléfono del archivo corresponde a un contacto activo con consentimiento vigente. Registra el consentimiento confirmado antes de importar la campaña."
             );
         }
 
@@ -350,14 +344,13 @@ export class ExcelCampaignService {
                 duplicateRecipients: parsedExcel.duplicateCount,
                 skippedRecipients,
                 recipients: {
-                    create: contacts.map((contact, index) => ({
+                    create: contacts.map((contact) => ({
                         contactId: contact.id,
                         phone: contact.phone,
                         status: CampaignRecipientStatus.PENDING,
                         variables:
                             requiredVariables > 0
-                                ? (resolvedRows[index]
-                                      .values as Prisma.InputJsonValue)
+                                ? (contact.values as Prisma.InputJsonValue)
                                 : undefined
                     }))
                 }

@@ -1,6 +1,6 @@
 import http from "node:http";
 import { hasInternalSecret } from "./auth";
-import { attachCallSignaling, handleInternalWebhook, turnResponse } from "./signaling";
+import { attachCallSignaling, handleInternalWebhook, reconcilePersistentCalls, turnResponse } from "./signaling";
 import { healthPayload } from "./health";
 
 const port = Number(process.env.PORT) || 4100;
@@ -46,8 +46,19 @@ const server = http.createServer(async (req, res) => {
     try {
       let raw = "";
       for await (const chunk of req) { raw += chunk.toString(); if (raw.length > 1_500_000) throw new Error("Payload demasiado grande."); }
-      const body = await handleInternalWebhook(JSON.parse(raw));
-      res.writeHead(202, { "Content-Type": "application/json" }).end(JSON.stringify(body));
+      let payload: unknown;
+      try {
+        payload = JSON.parse(raw);
+      } catch {
+        res.writeHead(400, { "Content-Type": "application/json" }).end(JSON.stringify({ error: "Webhook de llamada inválido." }));
+        return;
+      }
+      try {
+        const body = await handleInternalWebhook(payload);
+        res.writeHead(202, { "Content-Type": "application/json" }).end(JSON.stringify(body));
+      } catch {
+        res.writeHead(503, { "Content-Type": "application/json" }).end(JSON.stringify({ error: "No se pudo procesar el webhook de llamada." }));
+      }
     } catch {
       res.writeHead(400, { "Content-Type": "application/json" }).end(JSON.stringify({ error: "Webhook de llamada inválido." }));
     }
@@ -58,3 +69,19 @@ const server = http.createServer(async (req, res) => {
 
 attachCallSignaling(server);
 server.listen(port, "0.0.0.0", () => console.info(`Call Service escuchando en ${port}.`));
+// Da margen a que Margarita esté lista durante despliegues coordinados.
+async function retryStartupRecovery(attemptsRemaining: number): Promise<void> {
+  try {
+    await reconcilePersistentCalls();
+  } catch {
+    console.warn("No se pudo completar la recuperación de llamadas al iniciar.");
+    if (attemptsRemaining <= 1) {
+      console.warn("La recuperación automática terminó sin éxito; revisa el enlace interno con Margarita.");
+      return;
+    }
+    const retryTimer = setTimeout(() => { void retryStartupRecovery(attemptsRemaining - 1); }, 15_000);
+    retryTimer.unref();
+  }
+}
+const recoveryTimer = setTimeout(() => { void retryStartupRecovery(5); }, 8_000);
+recoveryTimer.unref();
