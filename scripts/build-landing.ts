@@ -85,6 +85,14 @@ const PAGES: Page[] = [
         active: "onboarding"
     },
     {
+        template: "conectar-whatsapp.ejs",
+        file: "conectar-whatsapp.html",
+        title: "Conectar WhatsApp con Margarita — Guía para tu negocio",
+        description:
+            "Conoce qué prepara tu negocio, qué configura Margarita y cómo conectar tu WABA al webhook compartido sin crear una app propia de Meta.",
+        active: "onboarding"
+    },
+    {
         template: "configuracion-por-negocio.ejs",
         file: "configuracion-por-negocio.html",
         title: "Qué necesitamos para configurar Margarita — Margarita",

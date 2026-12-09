@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="es-MX">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Conectar WhatsApp con Margarita — Guía para tu negocio</title>
+    <meta name="description" content="Conoce qué prepara tu negocio, qué configura Margarita y cómo conectar tu WABA al webhook compartido sin crear una app propia de Meta." />
+    <meta name="robots" content="index, follow" />
+    <link rel="canonical" href="https://margaritaapp.org/conectar-whatsapp" />
+    <meta name="author" content="Margarita" />
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="es_MX" />
+    <meta property="og:site_name" content="Margarita" />
+    <meta property="og:title" content="Conectar WhatsApp con Margarita — Guía para tu negocio" />
+    <meta property="og:description" content="Conoce qué prepara tu negocio, qué configura Margarita y cómo conectar tu WABA al webhook compartido sin crear una app propia de Meta." />
+    <meta property="og:url" content="https://margaritaapp.org/conectar-whatsapp" />
+    <meta property="og:image" content="https://margaritaapp.org/assets/img/margarita-wordmark-512.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Conectar WhatsApp con Margarita — Guía para tu negocio" />
+    <meta name="twitter:description" content="Conoce qué prepara tu negocio, qué configura Margarita y cómo conectar tu WABA al webhook compartido sin crear una app propia de Meta." />
+    <meta name="twitter:image" content="https://margaritaapp.org/assets/img/margarita-wordmark-512.png" />
+    <meta name="theme-color" content="#2B6CB0" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <link rel="icon" href="/favicon.ico" sizes="any" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
+    <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/site.webmanifest" />
+    <link rel="stylesheet" href="/assets/css/tokens.css" />
+    <link rel="stylesheet" href="/assets/css/site.css" />
+
+    <script type="application/ld+json">
+        {"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://margaritaapp.org/#organization","name":"Margarita","url":"https://margaritaapp.org/","logo":"https://margaritaapp.org/assets/img/margarita-icon-512.png","description":"Bandeja compartida para que los equipos organicen y atiendan conversaciones de WhatsApp Business, con automatizaciones opcionales."},{"@type":"WebSite","@id":"https://margaritaapp.org/#website","url":"https://margaritaapp.org/","name":"Margarita","inLanguage":"es-MX","publisher":{"@id":"https://margaritaapp.org/#organization"}},{"@type":"SoftwareApplication","name":"Margarita","applicationCategory":"BusinessApplication","operatingSystem":"Web","description":"Conoce qué prepara tu negocio, qué configura Margarita y cómo conectar tu WABA al webhook compartido sin crear una app propia de Meta.","url":"https://margaritaapp.org/","publisher":{"@id":"https://margaritaapp.org/#organization"},"offers":{"@type":"Offer","price":"499","priceCurrency":"MXN","valueAddedTaxIncluded":false,"url":"https://margaritaapp.org/precios"}}]}
+    </script>
+
+
+        <script>
+            !function(f,b,e,v,n,t,s)
+            {if(f.fbq)return;n=f.fbq=function(){n.callMethod?
+            n.callMethod.apply(n,arguments):n.queue.push(arguments)};
+            if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';
+            n.queue=[];t=b.createElement(e);t.async=!0;
+            t.src=v;s=b.getElementsByTagName(e)[0];
+            s.parentNode.insertBefore(t,s)}(window, document,'script',
+            'https://connect.facebook.net/en_US/fbevents.js');
+            fbq('init', '1602536605246770');
+            fbq('track', 'PageView');
+        </script>
+        <noscript>
+            <img height="1" width="1" style="display:none"
+                 src="https://www.facebook.com/tr?id=1602536605246770&ev=PageView&noscript=1" />
+        </noscript>
+
+</head>
+<body>
+<a class="skip-link" href="#contenido">Saltar al contenido</a>
+
+<header class="site-header">
+    <div class="container site-header__inner">
+        <a class="brand" href="/">
+            <img src="/assets/img/margarita-icon-128.png" alt="Margarita" />
+            <span>
+                Margarita
+                <small>WhatsApp para equipos</small>
+            </span>
+        </a>
+
+        <nav class="nav" aria-label="Navegación principal">
+            <a href="/ia" >Automatización</a>
+            <a href="/novedades" >Novedades</a>
+            <a href="/precios" >Precios</a>
+            <a href="/demo" >Demo</a>
+            <a href="/onboarding" aria-current=&#34;page&#34;>Cómo empezar</a>
+            <a href="/guia" >Guía</a>
+            <a href="/plantillas" >Plantillas</a>
+        </nav>
+
+        <div class="header-actions">
+            <a class="header-login" href="/acceso">Iniciar sesión</a>
+            <a class="btn btn--primary" href="https://wa.me/5215564870481?text=Hola%2C%20quiero%20saber%20si%20Margarita%20puede%20ayudar%20a%20organizar%20los%20mensajes%20de%20WhatsApp%20de%20mi%20negocio." target="_blank" rel="noopener">Agendar demo</a>
+        </div>
+    </div>
+</header>
+
+
+<main id="contenido">
+    <section class="connect-hero">
+        <div class="container connect-hero__grid">
+            <div>
+                <span class="eyebrow">Guía para conectar WhatsApp</span>
+                <h1>Tu negocio conserva su cuenta. Margarita conecta el canal.</h1>
+                <p>Usamos una app central de Margarita y un webhook compartido. No tienes que crear una app en Meta Developers ni entregar la propiedad de tu portafolio o tu WABA.</p>
+                <div class="hero__actions">
+                    <a class="btn btn--primary btn--lg" href="/acceso#access-request-form">Solicitar mi espacio</a>
+                    <a class="btn btn--secondary btn--lg" href="/onboarding">Ver puesta en marcha</a>
+                </div>
+            </div>
+            <aside class="connect-status" aria-label="Estado del proceso">
+                <span class="connect-status__mark" aria-hidden="true">✓</span>
+                <div>
+                    <strong>Alta acompañada</strong>
+                    <p>La conexión actual se prepara contigo desde el panel de tu negocio.</p>
+                </div>
+            </aside>
+        </div>
+    </section>
+
+    <section class="section">
+        <div class="container">
+            <div class="section-head">
+                <p class="section-kicker">Responsabilidades claras</p>
+                <h2 class="section-title">Qué haces tú y qué hacemos nosotros</h2>
+                <p class="section-lede">No necesitas conocer la configuración completa de Meta. Una persona administradora de tu negocio participa en la autorización; Margarita prepara y verifica la plataforma.</p>
+            </div>
+            <div class="connect-parties">
+                <article class="connect-party connect-party--client">
+                    <h3>Tu negocio</h3>
+                    <ul class="checklist">
+                        <li>Conserva la propiedad del portafolio empresarial, la WABA y el número.</li>
+                        <li>Designa a una persona con permisos de administración en Meta.</li>
+                        <li>Participa en la autorización y verifica el número si Meta lo solicita.</li>
+                        <li>Ingresa el token de integración directamente en tu espacio de Margarita; no lo mandes a soporte.</li>
+                    </ul>
+                </article>
+                <article class="connect-party connect-party--margarita">
+                    <h3>Margarita</h3>
+                    <ul class="checklist">
+                        <li>Crea tu workspace y el acceso de la persona administradora.</li>
+                        <li>Mantiene la app central, el webhook HTTPS y la configuración compartida.</li>
+                        <li>Registra la WABA dentro de tu espacio y guarda cifrado el token.</li>
+                        <li>Comprueba la suscripción del webhook, sincroniza los números y hace una prueba contigo.</li>
+                    </ul>
+                </article>
+            </div>
+        </div>
+    </section>
+
+    <section class="section section--muted">
+        <div class="container connect-process">
+            <div class="connect-process__intro">
+                <p class="section-kicker">Cómo ocurre hoy</p>
+                <h2 class="section-title">La conexión es manual y guiada</h2>
+                <p class="section-lede">Embedded Signup todavía no está habilitado. Por eso, el alta de cada negocio la coordinamos antes de activar mensajes.</p>
+            </div>
+            <ol class="connect-steps">
+                <li><span>1</span><div><h3>Preparamos tu espacio</h3><p>Te damos acceso al portal compartido <strong>app.margaritaapp.org</strong> y confirmamos quién administra Meta.</p></div></li>
+                <li><span>2</span><div><h3>Autorizas tu WABA</h3><p>Con la persona administradora, identificamos la cuenta y generamos un token de usuario del sistema con los permisos de WhatsApp necesarios. No hace falta crear una app propia de Developers.</p></div></li>
+                <li><span>3</span><div><h3>Ingresas los datos en tu espacio</h3><p>En <strong>Administración → WhatsApp</strong> capturas el ID de la WABA, el token y el verify token que te indica Margarita. El token no se comparte por mensajes ni correo.</p></div></li>
+                <li><span>4</span><div><h3>Verificamos y probamos</h3><p>Margarita confirma que la app central esté suscrita a la WABA, sincroniza sus números y prueba un mensaje entrante y una respuesta.</p></div></li>
+            </ol>
+        </div>
+    </section>
+
+    <section class="section">
+        <div class="container">
+            <div class="section-head">
+                <p class="section-kicker">Antes de la sesión</p>
+                <h2 class="section-title">Ten a la mano solo esto</h2>
+            </div>
+            <div class="connect-ready">
+                <article><strong>Acceso al portafolio</strong><p>La persona administradora debe poder entrar a Meta Business y ver la cuenta de WhatsApp del negocio.</p></article>
+                <article><strong>El número que usarás</strong><p>Confirma qué número y WABA conectar. Si Meta pide verificación, necesitarás acceso al teléfono.</p></article>
+                <article><strong>Tiempo para probar</strong><p>Reserva unos minutos para revisar juntos que el webhook recibe el mensaje y que la conversación aparece en Margarita.</p></article>
+            </div>
+            <p class="note note--warn connect-security"><strong>Seguridad:</strong> nunca compartas tu contraseña de Meta, códigos de autenticación ni token con soporte. El token se captura directamente en el panel de tu negocio y se guarda cifrado. Si no puedes ingresarlo directamente, pausa el proceso y contacta a Margarita para acordar un método seguro.</p>
+        </div>
+    </section>
+
+    <section class="section section--muted">
+        <div class="container connect-faq-wrap">
+            <div>
+                <p class="section-kicker">Preguntas frecuentes</p>
+                <h2 class="section-title">Lo importante antes de conectar</h2>
+            </div>
+            <div class="faq">
+                <details><summary>¿Tengo que crear una app en Meta Developers?</summary><p>No. Margarita opera una app central para la plataforma. Tu negocio conserva el portafolio y autoriza el acceso a su cuenta de WhatsApp.</p></details>
+                <details><summary>¿Tengo que darnos mi contraseña o transferir mi WABA?</summary><p>No. La WABA sigue siendo tuya. No compartas contraseñas, PIN ni códigos de acceso. El token se introduce en tu espacio de Margarita.</p></details>
+                <details><summary>¿Al guardar el ID y el token ya funciona el webhook?</summary><p>Aún hay que confirmar que Meta tenga suscrita la app central a esa WABA, sincronizar el número y hacer una prueba. Margarita verifica esos pasos contigo.</p></details>
+                <details><summary>¿Por qué no aparece el botón para conectar con Meta?</summary><p>La autorización automática mediante Embedded Signup todavía está pendiente de habilitación y aprobación. Hasta entonces, la conexión se completa de forma manual y acompañada.</p></details>
+            </div>
+        </div>
+    </section>
+
+    <section class="cta-band section--dark">
+        <div class="container cta-band__inner">
+            <div><h2>¿Listo para preparar tu espacio?</h2><p>Primero recibimos tus datos de contacto. Después coordinamos contigo la conexión de Meta.</p></div>
+            <a class="btn btn--primary btn--lg" href="/acceso#access-request-form">Solicitar acceso</a>
+        </div>
+    </section>
+</main>
+
+<footer class="site-footer">
+    <div class="container">
+        <div class="footer-grid">
+            <div class="footer-brand">
+                <a class="brand" href="/">
+                    <img src="/assets/img/margarita-icon-128.png" alt="Margarita" />
+                    <span>Margarita</span>
+                </a>
+                <p>Una bandeja compartida para organizar las conversaciones de WhatsApp y atenderlas en equipo. Automatizaciones disponibles cuando tu operación las necesita.</p>
+            </div>
+
+            <div class="footer-col">
+                <h4>Producto</h4>
+                <a href="/ia">Automatización e IA</a>
+                <a href="/novedades">Novedades Margarita 2.1</a>
+                <a href="/precios">Precios</a>
+                <a href="/demo">Demo</a>
+                <a href="/onboarding">Puesta en marcha</a>
+                <a href="/conectar-whatsapp">Conectar WhatsApp</a>
+            </div>
+
+            <div class="footer-col">
+                <h4>Recursos</h4>
+                <a href="/guia">Guía de uso</a>
+                <a href="/plantillas">Guía de plantillas</a>
+                <a href="/privacidad">Aviso de privacidad</a>
+                <a href="/acceso">Ya tengo acceso</a>
+            </div>
+
+            <div class="footer-col">
+                <h4>Contacto</h4>
+                <a href="mailto:contacto@margaritaapp.org">contacto@margaritaapp.org</a>
+                <a href="https://wa.me/5215564870481?text=Hola%2C%20quiero%20saber%20si%20Margarita%20puede%20ayudar%20a%20organizar%20los%20mensajes%20de%20WhatsApp%20de%20mi%20negocio." target="_blank" rel="noopener">WhatsApp +52 1 55 6487 0481</a>
+                <a href="https://margaritaapp.org">margaritaapp.org</a>
+            </div>
+        </div>
+
+        <div class="footer-bottom">
+            <span>© 2026 Margarita. Todos los derechos reservados.</span>
+            <span>Precios en MXN + IVA. El consumo de WhatsApp lo factura Meta directamente al cliente.</span>
+        </div>
+    </div>
+</footer>
+
+
+    <script>
+        (function () {
+            if (typeof fbq !== "function") {
+                return;
+            }
+
+            var path = window.location.pathname;
+
+            if (path === "/precios" || path === "/demo") {
+                fbq("track", "ViewContent", { content_name: path });
+            }
+
+            document.addEventListener(
+                "click",
+                function (event) {
+                    var target = event.target;
+                    var link = target && target.closest
+                        ? target.closest('a[href*="wa.me"]')
+                        : null;
+
+                    if (link) {
+                        fbq("track", "Contact", { content_name: "whatsapp" });
+                    }
+                },
+                true
+            );
+        })();
+    </script>
+
+</body>
+</html>
