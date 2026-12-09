@@ -213,6 +213,20 @@ interface WhatsAppFlowOption { id: string; name: string; }
                 <button type="submit" [disabled]="!stickerFile() || sendingSticker()"><ui-icon [name]="sendingSticker() ? 'clock' : 'send'"/><span>{{ sendingSticker() ? 'Enviando…' : 'Enviar sticker' }}</span></button>
                 <small>WebP estático · máximo 100 KB</small>
               </form>
+              @if (recentStickers().length) {
+                <section class="sticker-recent-picker" aria-label="Stickers recientes de esta conversación">
+                  <div class="sticker-recent-heading"><strong>Stickers recientes</strong><small>{{ recentStickers().length }} en esta conversación</small></div>
+                  <div class="sticker-recent-grid" role="group" aria-label="Selecciona un sticker reciente">
+                    @for (sticker of recentStickers(); track sticker.id) {
+                      <button type="button" class="sticker-recent-item" [class.is-selected]="selectedStickerId() === sticker.id" (click)="selectedStickerId.set(sticker.id)" [attr.aria-label]="'Seleccionar sticker ' + dateLabel(sticker.createdAt, model.timezone)" [attr.aria-pressed]="selectedStickerId() === sticker.id" [disabled]="sendingSticker()">
+                        <img [src]="mediaFileUrl(sticker)" alt="" loading="lazy">
+                        <small>{{ dateLabel(sticker.createdAt, model.timezone) }}</small>
+                      </button>
+                    }
+                  </div>
+                  @if (selectedRecentSticker(); as sticker) { <div class="sticker-recent-selection"><span>Sticker seleccionado · {{ dateLabel(sticker.createdAt, model.timezone) }}</span><button type="button" (click)="sendRecentSticker(model)" [disabled]="sendingSticker()"><ui-icon [name]="sendingSticker() ? 'clock' : 'send'"/><span>{{ sendingSticker() ? 'Enviando…' : 'Enviar sticker' }}</span></button></div> }
+                </section>
+              }
               @if (stickerError()) { <p class="composer-warning danger" role="alert">{{ stickerError() }}</p> }
               <section class="voice-recorder" aria-label="Nota de voz" aria-live="polite">
                 @if (recording()) {
@@ -271,13 +285,13 @@ interface WhatsAppFlowOption { id: string; name: string; }
 
         <aside class="detail-aside">
           <section class="detail-card"><h2>Datos del contacto</h2><dl><div><dt>Nombre</dt><dd>{{ contactName(model) }}</dd></div><div><dt>Teléfono</dt><dd>{{ model.conversation.contact.phone }}</dd></div><div><dt>Estado</dt><dd>{{ model.conversation.status === 'OPEN' ? 'Abierta' : 'Cerrada' }}</dd></div><div><dt>Origen</dt><dd>{{ model.conversation.source }}</dd></div><div><dt>Agente</dt><dd>{{ model.conversation.assignedUser?.name || 'Sin asignar' }}</dd></div></dl></section>
-          @if (isAdmin) { <section class="detail-card keyword-rules-card"><div class="keyword-rules-heading"><span aria-hidden="true"><ui-icon name="refresh"/></span><div><h2>Probar reglas por palabra</h2><p>Reinicia la elegibilidad de este chat. Confirma el aviso y después envía un mensaje nuevo desde el teléfono del cliente. La bienvenida no cambia.</p></div></div>@if (advanced(); as tools) { @if (tools.success === 'keyword_rules_reset') { <p class="keyword-rules-result" role="status">Prueba reiniciada. Ya puedes enviar el mensaje de prueba.</p> } @if (tools.error === 'keyword_rules_reset') { <p class="keyword-rules-result is-error" role="alert">No se pudo reiniciar la prueba. Vuelve a intentarlo.</p> } }<form [action]="keywordRulesResetUrl(model)" method="post" (submit)="confirmResetKeywordRules($event)"><button type="submit" class="keyword-rules-button"><ui-icon name="refresh"/><span>Reiniciar prueba de reglas</span></button></form></section> }
           <details class="detail-card media-library"><summary><span>Archivos</span><small>{{ mediaMessages().length }}</small></summary><div class="media-library-grid">@if (mediaMessages().length === 0) { <p class="no-tags">Sin archivos en esta conversación.</p> }@for (item of mediaMessages(); track item.id) { @if (item.type === 'IMAGE' || item.type === 'STICKER') { <button type="button" class="media-library-item media-library-image" (click)="openMediaPreview(item)" [attr.aria-label]="'Abrir ' + mediaLabel(item.type)"><img [src]="mediaFileUrl(item)" [alt]="mediaLabel(item.type)" loading="lazy"></button> } @else { <a class="media-library-item media-library-file" [href]="mediaFileUrl(item)" target="_blank" rel="noopener"><span>{{ mediaLabel(item.type) }}</span><small>{{ item.body || 'Abrir archivo' }}</small></a> } }</div></details>
           <section class="detail-card contact-block-card"><h2>Bloqueo en WhatsApp</h2>@if (model.conversation.whatsappBlockedAt) { <p class="blocked-contact-status" role="status">Contacto bloqueado en WhatsApp. El equipo no recibirá sus mensajes.</p><button type="button" class="unblock-contact-button" (click)="setContactBlocked(model, false)">Desbloquear contacto</button> } @else { <p>Impide que este número envíe mensajes a tu cuenta de WhatsApp Business. Es distinto de la baja interna.</p><button type="button" class="block-contact-button" (click)="setContactBlocked(model, true)">Bloquear contacto</button> }</section>
           @if (isAdmin && advanced(); as tools) { <section class="detail-card"><h2>Asignación</h2><form [action]="assignUrl(model)" method="post" class="advanced-form"><select name="agentId"><option value="">Sin asignar</option>@for (agent of tools.agents || []; track agent.id) { <option [value]="agent.id" [selected]="model.conversation.assignedUser?.name === agent.name">{{ agent.name }} · {{ agent.status }}</option> }</select><button type="submit">Guardar asignación</button></form></section> }
           <details class="detail-actions">
             <summary>Más acciones</summary>
             <div class="detail-action-list">
+          @if (isAdmin) { <section class="detail-card keyword-rules-card"><div class="keyword-rules-heading"><span aria-hidden="true"><ui-icon name="refresh"/></span><div><h2>Probar reglas por palabra</h2><p>Reinicia la elegibilidad de este chat. Confirma el aviso y después envía un mensaje nuevo desde el teléfono del cliente. La bienvenida no cambia.</p></div></div>@if (advanced(); as tools) { @if (tools.success === 'keyword_rules_reset') { <p class="keyword-rules-result" role="status">Prueba reiniciada. Ya puedes enviar el mensaje de prueba.</p> } @if (tools.error === 'keyword_rules_reset') { <p class="keyword-rules-result is-error" role="alert">No se pudo reiniciar la prueba. Vuelve a intentarlo.</p> } }<form [action]="keywordRulesResetUrl(model)" method="post" (submit)="confirmResetKeywordRules($event)"><button type="submit" class="keyword-rules-button"><ui-icon name="refresh"/><span>Reiniciar prueba de reglas</span></button></form></section> }
           <section class="detail-card"><h2>Nota interna</h2><p class="internal-copy">Solo la ve el equipo; no se envía al cliente.</p><form [action]="localMessageUrl(model)" method="post" class="note-form"><textarea name="body" required maxlength="4000" rows="3" placeholder="Agrega una nota para el equipo"></textarea><button type="submit">Guardar nota</button></form></section>
           <section class="detail-card"><h2>Etiquetas</h2>@if (model.conversation.contact.tags.length === 0) { <p class="no-tags">Sin etiquetas</p> }<div class="tag-list">@for (tag of model.conversation.contact.tags; track tag.id) { <span [style.backgroundColor]="tag.color || '#34836a'">{{ tag.name }}</span> }</div>@if (isAdmin) { <a class="tag-edit-link" [href]="'/panel/admin/contacts/' + model.conversation.contact.id">Editar etiquetas</a> }</section>
           @if (model.conversation.aiHandoffAt || model.conversation.aiPausedAt) { <section class="detail-card ai-note"><h2>Atención de IA</h2>@if (model.conversation.aiHandoffAt) { <p>La IA pidió atención humana.</p>@if (model.conversation.aiHandoffReason) { <small>{{ model.conversation.aiHandoffReason }}</small> } }@if (model.conversation.aiPausedAt) { <p>La IA está pausada en esta conversación.</p> }</section> }
@@ -350,6 +364,12 @@ export class AgentConversationPage implements OnDestroy {
   protected readonly draft = signal('');
   protected readonly emojiTrayOpen = signal(false);
   protected readonly stickerFile = signal<File | null>(null);
+  protected readonly selectedStickerId = signal('');
+  protected readonly recentStickers = computed(() => (this.data()?.conversation.messages || [])
+    .filter((message) => message.type === 'STICKER' && Boolean(message.mediaId) && !message.deletedAt && ['CLEAN', 'NOT_REQUIRED'].includes(message.mediaScanStatus || ''))
+    .slice(-30)
+    .reverse());
+  protected readonly selectedRecentSticker = computed(() => this.recentStickers().find((message) => message.id === this.selectedStickerId()) || null);
   protected readonly sendingSticker = signal(false);
   protected readonly stickerError = signal('');
   protected readonly emojiChoices = ['😊', '👋', '👍', '❤️', '🙏', '✨', '🎉', '📍', '✅', '🤝', '😍', '🙌', '☀️', '🌿', '💬', '💚', '😉', '😄', '🤗', '👌', '📦', '🛍️', '🚚', '💡', '⭐', '😃', '🥳', '💐', '☕', '📅'];
@@ -607,15 +627,36 @@ export class AgentConversationPage implements OnDestroy {
     event.preventDefault();
     const file = this.stickerFile();
     if (!file) return;
+    await this.uploadStickerFile(file, model);
+  }
+  protected async sendRecentSticker(model: AgentConversationDetail): Promise<void> {
+    const sticker = this.selectedRecentSticker();
+    if (!sticker || this.sendingSticker()) return;
+    this.sendingSticker.set(true);
+    this.stickerError.set('');
+    try {
+      const response = await fetch(this.mediaFileUrl(sticker), { credentials: 'same-origin' });
+      if (!response.ok) throw new Error('No se pudo cargar el sticker reciente. Elige el archivo original para enviarlo.');
+      const blob = await response.blob();
+      const file = new File([blob], `sticker-${sticker.id}.webp`, { type: 'image/webp' });
+      await this.uploadStickerFile(file, model, true);
+    } catch (reason) {
+      this.stickerError.set(reason instanceof Error ? reason.message : 'No se pudo preparar el sticker reciente.');
+      this.sendingSticker.set(false);
+    }
+  }
+  private async uploadStickerFile(file: File, model: AgentConversationDetail, alreadySending = false): Promise<void> {
     if (file.size > 100 * 1024) {
       this.stickerError.set('El sticker estático debe pesar 100 KB o menos.');
+      if (alreadySending) this.sendingSticker.set(false);
       return;
     }
     if (file.type !== 'image/webp' && !file.name.toLowerCase().endsWith('.webp')) {
       this.stickerError.set('Selecciona un sticker WebP estático.');
+      if (alreadySending) this.sendingSticker.set(false);
       return;
     }
-    this.sendingSticker.set(true);
+    if (!alreadySending) this.sendingSticker.set(true);
     this.stickerError.set('');
     const formData = new FormData();
     formData.append('file', file);
@@ -626,6 +667,7 @@ export class AgentConversationPage implements OnDestroy {
         throw new Error(finalUrl.searchParams.get('detail') || 'No se pudo enviar el sticker.');
       }
       this.stickerFile.set(null);
+      this.selectedStickerId.set('');
       const input = this.stickerInput?.nativeElement;
       if (input) input.value = '';
       this.operationNotice.set('Sticker enviado.');
