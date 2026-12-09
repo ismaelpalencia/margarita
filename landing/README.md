@@ -77,15 +77,16 @@ No hay `_headers`, `_redirects`, `wrangler.toml` ni `functions/`: el sitio es
 HTML/CSS/JS plano. Cloudflare Pages resuelve las URLs limpias (`/ia` →
 `ia.html`) automáticamente.
 
-## Reparto de dominios
+## Dominios
 
 | Dirección | Qué sirve |
 | --- | --- |
 | `margaritaapp.org` | Este sitio (oferta, guías, privacidad) |
-| `cliente.margaritaapp.org` | La instalación de cada empresa; su raíz manda al inicio de sesión |
+| `app.margaritaapp.org` | Portal compartido del panel; cada usuario entra al espacio de su negocio |
 
-El formulario de acceso no vive aquí: el botón «Iniciar sesión» lleva a
-`acceso.html`, que explica de dónde se entra en cada instalación.
+El botón «Iniciar sesión» lleva a `acceso.html`, que enlaza al portal único
+`https://app.margaritaapp.org/auth/login`. El alta pública todavía no está habilitada;
+por ahora el equipo provisiona el workspace y la cuenta administradora.
 
 
 ## Pixel de Meta y WhatsApp
