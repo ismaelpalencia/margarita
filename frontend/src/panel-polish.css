@@ -1,5 +1,37 @@
 /* Pulido transversal de tareas operativas. Se limita a las páginas Angular identificadas. */
 
+/* Acciones pequeñas: misma tinta, foco y respuesta táctil en todo el panel. */
+.theme-toggle,.pwa-action,.logout-form button,.topbar-logout button { font-family:var(--font-sans); font-size:var(--fs12); transition:color var(--motion-base) var(--motion-ease),background-color var(--motion-base) var(--motion-ease),border-color var(--motion-base) var(--motion-ease),transform var(--motion-fast) var(--motion-ease),box-shadow var(--motion-base) var(--motion-ease); }
+.theme-toggle:active,.pwa-action:active,.logout-form button:active,.topbar-logout button:active { transform:translateY(1px); }
+.page-content app-agent-conversation-page .composer-actions > summary { display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:42px; padding:8px 12px; border:1px solid var(--ui-border); border-radius:10px; color:var(--ui-text-secondary); background:var(--ui-raised); font-size:var(--fs13); font-weight:650; list-style:none; cursor:pointer; transition:border-color var(--motion-base) var(--motion-ease),background-color var(--motion-base) var(--motion-ease),color var(--motion-base) var(--motion-ease); }
+.page-content app-agent-conversation-page .composer-actions > summary::-webkit-details-marker { display:none; }
+.page-content app-agent-conversation-page .composer-actions > summary::after { width:8px; height:8px; flex:0 0 8px; border-right:1.5px solid currentColor; border-bottom:1.5px solid currentColor; content:""; transform:rotate(45deg) translateY(-2px); transition:transform var(--motion-fast) var(--motion-ease); }
+.page-content app-agent-conversation-page .composer-actions[open] > summary { border-color:color-mix(in srgb,var(--brand-800) 35%,var(--ui-border)); color:var(--brand-900); background:color-mix(in srgb,var(--brand-800) 7%,var(--ui-surface)); }
+.page-content app-agent-conversation-page .composer-actions[open] > summary::after { transform:rotate(225deg) translate(-2px,-1px); }
+.page-content app-agent-conversation-page .quick-replies button { border-color:color-mix(in srgb,var(--brand-800) 20%,var(--ui-border)); color:var(--brand-900); background:color-mix(in srgb,var(--brand-800) 5%,var(--ui-surface)); font-family:var(--font-sans); font-weight:550; transition:border-color var(--motion-base) var(--motion-ease),background-color var(--motion-base) var(--motion-ease),transform var(--motion-fast) var(--motion-ease),box-shadow var(--motion-base) var(--motion-ease); }
+.page-content app-agent-conversation-page .quick-replies button:hover { border-color:color-mix(in srgb,var(--brand-800) 48%,var(--ui-border)); background:color-mix(in srgb,var(--brand-800) 11%,var(--ui-surface)); box-shadow:var(--shadow-soft); transform:translateY(-1px); }
+.page-content app-agent-conversation-page .quick-replies button:active { transform:translateY(1px); }
+.page-content app-agent-conversation-page .emoji-toggle { width:36px; height:36px; border-color:var(--ui-border); color:var(--brand-900); background:var(--ui-surface); box-shadow:var(--shadow-soft); transition:transform var(--motion-fast) var(--motion-ease),border-color var(--motion-base) var(--motion-ease),background-color var(--motion-base) var(--motion-ease); }
+.page-content app-agent-conversation-page .emoji-toggle:hover { border-color:var(--accent-amber); background:var(--ui-raised); transform:translateY(-1px); }
+.page-content app-agent-conversation-page .emoji-tray { border-color:var(--ui-border); background:var(--ui-surface); box-shadow:var(--shadow-card); }
+.page-content app-agent-conversation-page .emoji-tray button { border:1px solid transparent; transition:background-color var(--motion-fast) var(--motion-ease),transform var(--motion-fast) var(--motion-ease); }
+.page-content app-agent-conversation-page .emoji-tray button:hover { transform:scale(1.06); }
+.page-content app-agent-conversation-page :is(.sticker-file-button,.sticker-send-form>button) { min-height:40px; border-radius:9px; font-family:var(--font-sans); font-size:var(--fs12); }
+.page-content app-agent-conversation-page .sticker-file-button { border-color:var(--ui-border); color:var(--ui-text-secondary); background:var(--ui-raised); transition:border-color var(--motion-base) var(--motion-ease),background-color var(--motion-base) var(--motion-ease),transform var(--motion-fast) var(--motion-ease); }
+.page-content app-agent-conversation-page .sticker-file-button:hover { border-color:color-mix(in srgb,var(--brand-800) 45%,var(--ui-border)); background:var(--ui-surface); transform:translateY(-1px); }
+.page-content app-agent-conversation-page .sticker-send-form>button { padding-inline:13px; background:var(--brand-800); box-shadow:var(--shadow-soft); transition:background-color var(--motion-base) var(--motion-ease),transform var(--motion-fast) var(--motion-ease),box-shadow var(--motion-base) var(--motion-ease); }
+.page-content app-agent-conversation-page .sticker-send-form>button:hover:not(:disabled) { background:var(--brand-900); box-shadow:var(--shadow-card); transform:translateY(-1px); }
+.page-content app-agent-conversation-page .sticker-send-form>button:active:not(:disabled) { transform:translateY(1px); }
+.page-content app-agent-conversation-page .media-delete { min-height:30px; padding:4px 8px; border:1px solid color-mix(in srgb,var(--color-danger) 25%,var(--ui-border)); border-radius:7px; color:var(--color-danger); background:color-mix(in srgb,var(--color-danger) 6%,var(--ui-surface)); font-family:var(--font-sans); font-size:var(--fs11); text-decoration:none; transition:background-color var(--motion-base) var(--motion-ease),border-color var(--motion-base) var(--motion-ease),transform var(--motion-fast) var(--motion-ease); }
+.page-content app-agent-conversation-page .media-delete:hover { border-color:color-mix(in srgb,var(--color-danger) 48%,var(--ui-border)); background:color-mix(in srgb,var(--color-danger) 11%,var(--ui-surface)); transform:translateY(-1px); }
+.page-content app-agent-conversation-page .media-delete:active { transform:translateY(1px); }
+html[data-theme="dark"] .page-content app-agent-conversation-page .composer-actions[open] > summary { color:#c8f0d5; }
+html[data-theme="dark"] .page-content app-agent-conversation-page .quick-replies button { color:#d8ebdc; }
+html[data-theme="dark"] .page-content app-agent-conversation-page .emoji-toggle { color:#d8ebdc; }
+.page-content :is(app-admin-inbox-page,app-agent-inbox-page) .row-actions :is(button,a) { border:1px solid var(--ui-border); border-radius:8px; color:var(--ui-text-secondary); background:var(--ui-surface); font-family:var(--font-sans); font-size:var(--fs11); font-weight:600; text-decoration:none; transition:border-color var(--motion-base) var(--motion-ease),background-color var(--motion-base) var(--motion-ease),transform var(--motion-fast) var(--motion-ease); }
+.page-content :is(app-admin-inbox-page,app-agent-inbox-page) .row-actions :is(button,a):hover { border-color:color-mix(in srgb,var(--brand-800) 42%,var(--ui-border)); background:var(--ui-raised); transform:translateY(-1px); }
+.page-content :is(app-admin-inbox-page,app-agent-inbox-page) .row-actions :is(button,a):active { transform:translateY(1px); }
+
 /* Conversación: historial y compositor ocupan el espacio de trabajo. */
 .page-content app-agent-conversation-page .conversation-layout { grid-template-columns: minmax(0,1fr) minmax(250px,290px); gap: 18px; }
 .page-content app-agent-conversation-page .chat-card { height: clamp(520px,calc(100dvh - 250px),900px); min-height: min(520px,calc(100dvh - 230px)); }
@@ -133,4 +165,6 @@
 }
 @media(prefers-reduced-motion:reduce) {
   .page-content app-admin-leads-page .leads-disclosure { transition: none; }
+  .page-content app-agent-conversation-page :is(.composer-actions > summary,.composer-actions > summary::after,.quick-replies button,.emoji-toggle,.emoji-tray button,.sticker-file-button,.sticker-send-form>button,.media-delete),.theme-toggle,.pwa-action,.logout-form button,.topbar-logout button { transition:none; }
+  .page-content app-agent-conversation-page :is(.quick-replies button:hover,.quick-replies button:active,.emoji-tray button:hover,.sticker-file-button:hover,.sticker-send-form>button:hover,.sticker-send-form>button:active,.media-delete:hover,.media-delete:active),.page-content :is(app-admin-inbox-page,app-agent-inbox-page) .row-actions :is(button,a):is(:hover,:active),.theme-toggle:active,.pwa-action:active,.logout-form button:active,.topbar-logout button:active { transform:none; }
 }
