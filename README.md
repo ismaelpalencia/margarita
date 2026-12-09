@@ -39,7 +39,7 @@ La presentación pública de Margarita 2.1 y la página [`/novedades`](https://m
 - Llamadas entrantes y salientes de WhatsApp cuando se configura el Call Service, Meta Calling y Cloudflare TURN. El audio viaja por WebRTC/SRTP entre navegador y Meta; TURN solo retransmite cuando hace falta.
 - Analítica Meta agregada de mensajes enviados/entregados por WABA, junto con costos y llamadas. Se consulta manualmente y muestra fallos de cada fuente por separado; no sustituye estados individuales ni facturación.
 - El panel de llamadas se muestra en las conversaciones de administradores y agentes: aviso entrante, controles de audio/colgado y ventana minimizable durante la llamada.
-- El administrador del negocio ve plan, fecha de vigencia y consumo en Estado del sistema; el control comercial queda fuera del panel del cliente.
+- El administrador del negocio ve plan, vigencia y uso desde Resumen, con el detalle en Estado del sistema; el control comercial queda fuera del panel del cliente.
 
 Las llamadas requieren que la PWA esté abierta, el agente disponible y la conversación accesible. No hay grabación ni transcripción.
 

@@ -4,6 +4,8 @@ import { ConversationStatus } from "@prisma/client";
 import { prisma } from "../config/prisma";
 import { DashboardService } from "../services/dashboard.service";
 import { ConversationService } from "../services/conversation.service";
+import { AiUsageService } from "../services/aiUsage.service";
+import { SendPolicyService } from "../services/send-policy.service";
 
 async function getDashboardData(req: Request) {
     const workspaceId = req.user!.workspaceId;
@@ -53,7 +55,25 @@ async function getDashboardData(req: Request) {
         })
     ]);
 
-    return { dashboard, unassignedCount, handoffs, handoffCount };
+    const [subscription, activeUsers, activeNumbers, aiUsage] = await Promise.all([
+        prisma.workspaceSubscription.findUnique({
+            where: { workspaceId },
+            select: {
+                plan: true, status: true, periodEndsAt: true, graceEndsAt: true,
+                maxUsers: true, maxNumbers: true, aiRepliesLimit: true,
+                callsEnabled: true, campaignsEnabled: true
+            }
+        }),
+        prisma.user.count({ where: { workspaceId, isActive: true } }),
+        prisma.whatsAppNumber.count({ where: { whatsappAccount: { workspaceId }, isActive: true } }),
+        (async () => {
+            const timezone = await SendPolicyService.timezoneFor(workspaceId);
+            const usage = await AiUsageService.getCurrentMonthUsage(workspaceId, timezone);
+            return { replyCount: usage.replyCount, limit: usage.limit };
+        })()
+    ]);
+
+    return { dashboard, unassignedCount, handoffs, handoffCount, subscription, activeUsers, activeNumbers, aiUsage };
 }
 
 export class AdminDashboardController {

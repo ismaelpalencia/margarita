@@ -14,6 +14,10 @@ interface DashboardResponse {
   };
   unassignedCount: number;
   handoffCount: number;
+  subscription: null | { plan: string; status: string; periodEndsAt: string | null; graceEndsAt: string | null; maxUsers: number; maxNumbers: number; aiRepliesLimit: number; callsEnabled: boolean; campaignsEnabled: boolean };
+  activeUsers: number;
+  activeNumbers: number;
+  aiUsage: { replyCount: number; limit: number };
 }
 
 @Component({
@@ -43,6 +47,22 @@ interface DashboardResponse {
         <article class="metric-card"><div class="metric-heading"><span>En atención</span><span class="metric-icon blue">◎</span></div><strong>{{ model.dashboard.stats.inProgressConversations }}</strong><small>Con respuesta en curso</small></article>
         <article class="metric-card"><div class="metric-heading"><span>Entregadas por IA</span><span class="metric-icon violet">✳</span></div><strong>{{ model.handoffCount }}</strong><small>Requieren atención humana</small></article>
       </section>
+
+      @if (model.subscription; as plan) {
+        <section class="plan-summary" aria-labelledby="plan-summary-title">
+          <div class="plan-summary-main">
+            <div class="plan-summary-mark" aria-hidden="true">✦</div>
+            <div><p class="plan-eyebrow">TU PLAN ACTUAL</p><h2 id="plan-summary-title">{{ planName(plan.plan) }}</h2><span class="plan-state" [class.plan-state-warning]="planStatus(plan.status, plan.periodEndsAt, plan.graceEndsAt) !== 'Activo'">{{ planStatus(plan.status, plan.periodEndsAt, plan.graceEndsAt) }}</span></div>
+          </div>
+          <div class="plan-summary-usage">
+            <span><small>Vigencia hasta</small><strong>{{ plan.periodEndsAt ? formatDate(plan.periodEndsAt) : 'Pendiente de activación' }}</strong></span>
+            <span><small>Usuarios</small><strong>{{ model.activeUsers }} / {{ plan.maxUsers }}</strong></span>
+            <span><small>Números</small><strong>{{ model.activeNumbers }} / {{ plan.maxNumbers }}</strong></span>
+            <span><small>Respuestas IA este mes</small><strong>{{ model.aiUsage.replyCount }} / {{ model.aiUsage.limit || 'Sin límite configurado' }}</strong></span>
+          </div>
+          <div class="plan-summary-footer"><div class="plan-features"><span>{{ plan.campaignsEnabled ? 'Campañas incluidas' : 'Sin campañas' }}</span><span>{{ plan.callsEnabled ? 'Llamadas incluidas' : 'Sin llamadas' }}</span></div><a href="/panel/admin/system">Ver detalles del plan <b aria-hidden="true">→</b></a></div>
+        </section>
+      }
 
       <section class="lower-grid">
         <article class="panel-card"><div class="panel-heading"><div><h2>Equipo de atención</h2><p>Disponibilidad actual de los agentes</p></div><a href="/panel/admin/users">Ver equipo <b>→</b></a></div>
@@ -74,5 +94,20 @@ export class DashboardPage {
 
   protected firstName(name: string): string {
     return name.trim().split(/\s+/)[0] || 'bienvenida';
+  }
+
+  protected planName(plan: string): string {
+    return plan === 'PRO' ? 'Pro' : plan === 'NEGOCIO' ? 'Negocio' : plan === 'AUTOSERVICIO' ? 'Autoservicio' : 'Sin plan asignado';
+  }
+
+  protected planStatus(status: string, periodEndsAt: string | null, graceEndsAt: string | null): string {
+    const now = Date.now();
+    if (status === 'ACTIVE' && periodEndsAt && new Date(periodEndsAt).getTime() < now) return 'Vigencia vencida';
+    if (status === 'GRACE_PERIOD' && (!graceEndsAt || new Date(graceEndsAt).getTime() < now)) return 'Gracia vencida';
+    return status === 'ACTIVE' ? 'Activo' : status === 'GRACE_PERIOD' ? 'En periodo de gracia' : status === 'SUSPENDED' ? 'Suspendido' : status === 'CANCELLED' ? 'Cancelado' : 'Pendiente de pago';
+  }
+
+  protected formatDate(value: string): string {
+    return new Intl.DateTimeFormat('es-MX', { dateStyle: 'medium', timeZone: 'America/Mexico_City' }).format(new Date(value));
   }
 }
