@@ -40,6 +40,7 @@ La landing presenta “Margarita 2.1” como etapa de evolución del producto y 
 - Bandeja de administración/agente, conversación, asignación, toma/cierre, notas internas y eventos en vivo.
 - Contactos, etiquetas, bajas, consentimiento declarado, bloqueo y acciones masivas.
 - Mensajes de texto y multimedia, plantillas aprobadas por Meta, botones/listas cuando corresponden, respuestas rápidas y campañas controladas.
+- Diagnóstico de Coexistence por teléfono y persistencia de nuevos mensajes enviados desde WhatsApp Business App mediante `smb_message_echoes`. Esto no habilita por sí mismo Coexistence: el número debe completar Embedded Signup de Meta y el webhook debe tener suscritos los campos requeridos. La importación de historial y sincronización inicial de contactos todavía no están implementadas.
 - Los adjuntos multimedia recibidos por WhatsApp y los adjuntos multimedia que manda el equipo se analizan con ClamAV antes de mostrarse en el panel o enviarse a Meta. Si el escáner falta o no responde, el archivo se bloquea y el mensaje permanece; la operación de texto sigue disponible.
 - El compositor inserta emojis en el mensaje, permite enviar stickers estáticos WebP y reutilizar los stickers recientes de la conversación; los recibidos se guardan y se muestran en la conversación y galería de medios.
 - La administración puede desactivar una WABA, pero aún no tiene una acción de desvinculación lógica ni de borrado físico. No se debe borrar manualmente la fila: los números se relacionan con conversaciones, campañas y otros datos históricos.

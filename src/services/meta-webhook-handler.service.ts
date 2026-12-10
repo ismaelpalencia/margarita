@@ -123,6 +123,14 @@ export class MetaWebhookHandlerService {
                     continue;
                 }
 
+                if (change.field === "smb_message_echoes") {
+                    await this.handleBusinessAppMessageEchoes(
+                        entry.id,
+                        (change.value || {}) as MetaWebhookValue
+                    );
+                    continue;
+                }
+
                 if (change.field !== "messages") {
                     continue;
                 }
@@ -217,6 +225,102 @@ export class MetaWebhookHandlerService {
                     });
                 }
             }
+        }
+    }
+
+    /** Guarda como salientes los mensajes enviados desde WhatsApp Business App.
+     * No los trata como entrantes: no dispara IA, flows, bienvenida ni respuestas automáticas.
+     */
+    private static async handleBusinessAppMessageEchoes(
+        businessAccountId: string | undefined,
+        value: MetaWebhookValue
+    ) {
+        const phoneNumberId = value.metadata?.phone_number_id;
+        if (!phoneNumberId) return;
+
+        const number = await WhatsAppNumberService.getByPhoneNumberId(phoneNumberId);
+        if (!number || (businessAccountId && number.whatsappAccount.businessAccountId !== businessAccountId)) return;
+        const workspaceId = number.whatsappAccount.workspaceId;
+        const cleanupCutoff = (await prisma.workspace.findUnique({
+            where: { id: workspaceId },
+            select: { webhookIgnoreMessagesBefore: true }
+        }))?.webhookIgnoreMessagesBefore ?? null;
+
+        for (const echo of value.message_echoes || []) {
+            if (!echo.id || !echo.to) continue;
+            if (cleanupCutoff && echo.timestamp) {
+                const echoDate = new Date(Number(echo.timestamp) * 1000);
+                if (!Number.isNaN(echoDate.getTime()) && echoDate < cleanupCutoff) continue;
+            }
+            const existing = await prisma.message.findUnique({ where: { wamid: echo.id }, select: { id: true } });
+            if (existing) continue;
+
+            const normalizedPhone = normalizePhone(echo.to);
+            const phoneFields = contactPhoneFields(normalizedPhone);
+            const consent = await prisma.contactConsentLedger.findUnique({
+                where: { workspaceId_phoneHash: { workspaceId, phoneHash: phoneFields.phoneHash } },
+                select: { optInAt: true, optInSource: true, optOutAt: true, optOutSource: true }
+            });
+            const contact = await prisma.contact.upsert({
+                where: { workspaceId_phoneHash: { workspaceId, phoneHash: phoneFields.phoneHash } },
+                update: { lastSeenAt: new Date(), isActive: true },
+                create: {
+                    workspaceId,
+                    ...phoneFields,
+                    lastSeenAt: new Date(),
+                    isActive: true,
+                    optInAt: consent?.optInAt || null,
+                    optInSource: consent?.optInSource || null,
+                    optOutAt: consent?.optOutAt || null,
+                    optOutSource: consent?.optOutSource || null
+                }
+            });
+            const conversation = await this.getOrCreateConversationForIncomingMessage({
+                workspaceId,
+                whatsappNumberId: number.id,
+                contactId: contact.id
+            });
+            const parsed = this.parseIncomingMessage(echo);
+            const messageDate = echo.timestamp ? new Date(Number(echo.timestamp) * 1000) : new Date();
+            const savedMessage = await prisma.message.create({
+                data: {
+                    workspaceId,
+                    conversationId: conversation.id,
+                    direction: MessageDirection.OUT,
+                    type: parsed.type,
+                    status: MessageStatus.SENT,
+                    source: MessageSource.WEBHOOK,
+                    wamid: echo.id,
+                    body: parsed.body,
+                    mediaId: parsed.mediaId,
+                    mimeType: parsed.mimeType,
+                    mediaScanStatus: parsed.mediaId ? MediaScanStatus.PENDING : MediaScanStatus.NOT_REQUIRED,
+                    metaPayload: toPrismaJson(echo),
+                    webhookReceivedAt: new Date(),
+                    createdAt: Number.isNaN(messageDate.getTime()) ? new Date() : messageDate
+                }
+            });
+            await prisma.conversation.update({
+                where: { id: conversation.id },
+                data: { lastMessageAt: savedMessage.createdAt }
+            });
+            emitToWorkspaceAndUsers(workspaceId, [conversation.assignedUserId], "conversation:message", {
+                conversationId: conversation.id,
+                assignedUserId: conversation.assignedUserId,
+                whatsappNumberId: number.id,
+                contact: { id: contact.id, name: contact.customName || contact.profileName || contact.phone, phone: contact.phone },
+                message: {
+                    id: savedMessage.id,
+                    wamid: savedMessage.wamid,
+                    direction: savedMessage.direction,
+                    type: savedMessage.type,
+                    status: savedMessage.status,
+                    source: savedMessage.source,
+                    body: savedMessage.body,
+                    createdAt: savedMessage.createdAt.toISOString()
+                }
+            });
+            if (parsed.type === MessageType.IMAGE || parsed.type === MessageType.STICKER) void prefetchMedia(savedMessage);
         }
     }
 

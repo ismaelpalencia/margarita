@@ -46,6 +46,8 @@ export type MetaWebhookValue = {
     };
     contacts?: MetaWebhookContact[];
     messages?: MetaWebhookMessage[];
+    /** Mensajes escritos desde la app de WhatsApp Business en Coexistence. */
+    message_echoes?: MetaWebhookMessage[];
     statuses?: MetaWebhookStatus[];
 };
 
@@ -58,6 +60,7 @@ export type MetaWebhookContact = {
 
 export type MetaWebhookMessage = {
     from?: string;
+    to?: string;
     id?: string;
     timestamp?: string;
     type?: string;

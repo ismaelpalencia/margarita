@@ -70,7 +70,7 @@ async function graph<T>(numberId: string, workspaceId: string, method: "GET" | "
         method,
         url: `${appConfig.graphBaseUrl}/${credentials.apiVersion}/${path}`,
         headers: { Authorization: `Bearer ${credentials.accessToken}` },
-        ...(method === "GET" ? { params: { fields: "id,display_phone_number,verified_name,quality_rating,status,name_status,platform_type,throughput" } } : { data }),
+        ...(method === "GET" ? { params: { fields: "id,display_phone_number,verified_name,quality_rating,status,name_status,platform_type,is_on_biz_app,throughput" } } : { data }),
         timeout: 15000
     });
     return response.data;
@@ -87,7 +87,7 @@ export class WhatsAppCloudOperationsService {
         for (let page = 0; page < 100; page++) {
             const response = await axios.get(`${appConfig.graphBaseUrl}/${account.apiVersion}/${account.businessAccountId}/phone_numbers`, {
                 params: {
-                    fields: "id,display_phone_number,verified_name,quality_rating,status",
+                    fields: "id,display_phone_number,verified_name,quality_rating,status,platform_type,is_on_biz_app",
                     limit: 100,
                     ...(after ? { after } : {})
                 },
@@ -348,7 +348,7 @@ export class WhatsAppCloudOperationsService {
         const details = await graph<Record<string, unknown>>(numberId, workspaceId, "GET", WhatsAppNumberService.credentialsFor(number).phoneNumberId);
         const c = WhatsAppNumberService.credentialsFor(number);
         const listing = await axios.get(`${appConfig.graphBaseUrl}/${c.apiVersion}/${c.businessAccountId}/phone_numbers`, {
-            params: { fields: "id,display_phone_number,verified_name,quality_rating,status,name_status,platform_type,throughput", access_token: c.accessToken }, timeout: 15000
+            params: { fields: "id,display_phone_number,verified_name,quality_rating,status,name_status,platform_type,is_on_biz_app,throughput", access_token: c.accessToken }, timeout: 15000
         });
         return { number: details, numbers: listing.data?.data || [] };
     }

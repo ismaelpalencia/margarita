@@ -59,9 +59,11 @@ implica otra revisión de Meta.
 Se registra el número que enviará y recibirá. Meta lo verifica por SMS o
 llamada. Al terminar se obtiene el **Phone Number ID**.
 
-**Ojo:** el número **no** debe estar en uso en la app normal de WhatsApp
-(ordinaria ni Business). Si ya está, primero hay que eliminarlo de esa app y se
-pierde ese historial. El nombre visible debe cumplir las reglas de Meta.
+**Ojo:** para la conexión estándar de Cloud API, el número no debe estar activo
+en la app de WhatsApp. Si necesitas conservar WhatsApp Business App en ese
+mismo número, no lo desconectes: requiere el alta especial de Coexistence por
+Embedded Signup de Meta. No se activa con solo copiar el WABA ID, agregar el
+Phone Number ID o suscribir `messages`.
 
 ### 5. Token permanente
 En el portafolio comercial, crear un **usuario de sistema** con permisos de
@@ -76,6 +78,26 @@ En la app de Meta → WhatsApp → Configuración:
 - **URL:** `https://TU-DOMINIO/webhooks/meta/whatsapp`
 - **Verify token:** el que se haya definido (idéntico en Meta y en Margarita)
 - Después, **suscribir el campo `messages`**.
+
+#### Si necesitas conservar WhatsApp Business App (Coexistence)
+
+Coexistence no está habilitado por el alta manual de credenciales. Meta debe
+completar el flujo Embedded Signup configurado específicamente para
+`whatsapp_business_app_onboarding`; la disponibilidad depende de la elegibilidad
+y configuración de la app de Meta. No elimines el número de WhatsApp Business
+ni lo vuelvas a registrar antes de confirmar la ruta con Meta.
+
+Al terminar, verifica el objeto de **Phone Number** (su `id` es el Phone Number
+ID, no el WABA ID). La respuesta esperada para compartir el número entre la app
+y Cloud API es `is_on_biz_app: true` y `platform_type: CLOUD_API`. Un valor
+`ON_PREMISE` no confirma Coexistence. En Margarita puedes consultar estos
+campos desde Admin → WhatsApp → Números → Consultar salud del número.
+
+Además de `messages`, suscribe en la app los campos `smb_message_echoes`,
+`history`, `smb_app_state_sync` y `account_update`. Margarita guarda los nuevos
+mensajes enviados desde WhatsApp Business App cuando llegan por
+`smb_message_echoes`, como mensajes salientes. El historial previo y la
+sincronización inicial de contactos no se importan todavía.
 
 **Ojo:** si el verify token no coincide, la verificación falla. Si el App Secret
 no es el correcto, la entrega se rechaza con 401 y el panel parece "sin

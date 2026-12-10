@@ -24,7 +24,7 @@ Usa `alcance-produccion.md` para el estado funcional, `precios.md` para oferta c
 | [`dolores-y-posts.md`](dolores-y-posts.md) | Mensajes y publicaciones comerciales | comercial | Clasificación 2026-11-25 |
 | [`dominios.md`](dominios.md) | Dominios y enrutamiento del producto | operativo | Clasificación 2026-11-25; verificar DNS actual por entorno |
 | [`facturacion.md`](facturacion.md) | Cobro, facturación y registro de pagos | operativo | 2026-11-25, alineado con precios; contrato gobierna términos |
-| [`guia-meta.md`](guia-meta.md) | Requisitos y pasos de Meta/WhatsApp | operativo | 2026-11-25, precio de implementación actualizado |
+| [`guia-meta.md`](guia-meta.md) | Requisitos y pasos de Meta/WhatsApp, incluido diagnóstico de Coexistence | operativo | 2026-12-09, estado Embedded Signup y webhooks Coexistence aclarados |
 | [`guia-automatizaciones.md`](guia-automatizaciones.md) | Cómo elegir entre IA, flujos locales y WhatsApp Flows de Meta | vigente | 2026-12-06, incluye reglas de campaña por palabra/frase y prioridad de ejecución |
 | [`simulacion-ia-bienvenida-flow.md`](simulacion-ia-bienvenida-flow.md) | Simulación y decisión de implementación para bienvenida, personalidad y respuesta IA + Flow | operativo | 2026-12-06, simulación estática y revisión de logs de producción; prueba manual real pendiente |
 | [`guia-plantillas.md`](guia-plantillas.md) | Guía operativa de plantillas | vigente | Clasificación 2026-11-25 |

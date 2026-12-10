@@ -11,6 +11,8 @@ export type MetaPhoneNumberSnapshot = {
     verified_name?: string | null;
     quality_rating?: string | null;
     status?: string | null;
+    platform_type?: string | null;
+    is_on_biz_app?: boolean | null;
 };
 
 export type WhatsAppNumberSyncResult = {
