@@ -192,12 +192,14 @@ export class AdminWhatsAppPage {
   }
   protected value(data: Record<string, unknown> | undefined, field: string): string {
     const value = data?.[field];
+    if (typeof value === 'boolean') return value ? 'Sí' : 'No';
     if (typeof value === 'string' || typeof value === 'number') return String(value);
     if (value && typeof value === 'object') return JSON.stringify(value);
     return 'sin dato';
   }
   protected metaValue(data: Record<string, unknown>, field: string): string {
     const value = data[field];
+    if (typeof value === 'boolean') return value ? 'Sí' : 'No';
     if (typeof value === 'string' || typeof value === 'number') return String(value);
     if (value && typeof value === 'object') return JSON.stringify(value);
     return 'sin dato';
