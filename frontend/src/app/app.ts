@@ -59,6 +59,7 @@ export class App {
   protected readonly isAgent = window.location.pathname.startsWith('/panel/agent');
   protected readonly isPublic = window.location.pathname === '/panel/login';
   protected readonly mobileMenuOpen = signal(false);
+  protected readonly accountNotificationsRoute = signal(window.location.pathname.endsWith('/account/notifications'));
   protected readonly pendingNumberId = signal('');
   protected readonly numberSwitching = signal(false);
   protected readonly numberSwitchError = signal('');
@@ -91,10 +92,10 @@ export class App {
   protected readonly liveToast = signal<LiveToast | null>(null);
   protected readonly darkMode = signal(this.readDarkMode());
   private readonly installPrompt = signal<InstallPromptEvent | null>(null);
-  private readonly installed = signal(false);
+  protected readonly installed = signal(false);
   private readonly isIos = typeof navigator !== 'undefined' && (/iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
   private readonly isMobile = this.isIos || (typeof navigator !== 'undefined' && /android/i.test(navigator.userAgent));
-  private readonly isStandalone = typeof window !== 'undefined' && (window.matchMedia?.('(display-mode: standalone)').matches || (navigator as Navigator & { standalone?: boolean }).standalone === true);
+  protected readonly isStandalone = typeof window !== 'undefined' && (window.matchMedia?.('(display-mode: standalone)').matches || (navigator as Navigator & { standalone?: boolean }).standalone === true);
   private socket: ReturnType<NonNullable<Window['io']>> | null = null;
   private latestBadges: { dashboardUnread: number; unassigned: number; unreadByNumber: Record<string, number>; unassignedByNumber: Record<string, number> } | null = null;
   private soundNotifications = false;
@@ -110,7 +111,9 @@ export class App {
     this.router.events
       .pipe(filter((event) => event instanceof NavigationEnd))
       .subscribe(() => {
-        this.pageName.set(this.resolvePageName(this.router.url.split(/[?#]/)[0]));
+        const path = this.router.url.split(/[?#]/)[0];
+        this.pageName.set(this.resolvePageName(path));
+        this.accountNotificationsRoute.set(path.endsWith('/account/notifications'));
         this.mobileMenuOpen.set(false);
       });
     if (typeof window !== 'undefined') {

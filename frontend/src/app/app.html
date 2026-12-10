@@ -67,11 +67,6 @@
 
     </ng-template>
     <nav id="panel-navigation" aria-label="Navegación principal"><ng-container [ngTemplateOutlet]="panelNavigation"/></nav>
-    <div class="sidebar-pwa">
-      @if (showInstall()) { <button class="pwa-action" type="button" (click)="installApp()">Instalar app</button> }
-      @if (pushSupported) { <button class="pwa-action" type="button" (click)="enablePush()">{{ pushSubscribed() ? 'Avisos activos' : 'Activar avisos' }}</button> }
-      @if (pushSubscribed()) { <button class="pwa-action secondary" type="button" (click)="testPush()">Probar aviso</button> }
-    </div>
     <div class="sidebar-bottom"><span class="online-dot"></span><span>Conexión segura</span><form action="/auth/logout" method="post" class="logout-form"><button type="submit">Salir</button></form></div>
   </aside>
   <main class="main-area">
@@ -83,7 +78,22 @@
     </div></header>
     @if (pwaMessage()) { <p class="pwa-message" role="status">{{ pwaMessage() }}</p> }
     @if (shellError()) { <p class="shell-error" role="alert">{{ shellError() }}</p> }
-    <section class="page-content"><router-outlet /></section>
+    <section class="page-content">
+      <router-outlet />
+      @if (accountNotificationsRoute()) {
+        <section class="device-settings-card ui-card" aria-labelledby="device-settings-title">
+          <div><p class="device-settings-eyebrow">ESTE DISPOSITIVO</p><h2 id="device-settings-title">Instalación y avisos</h2><p>Instala Margarita en tu pantalla de inicio y administra los avisos de este dispositivo.</p></div>
+          <div class="device-settings-actions">
+            @if (showInstall()) { <button class="ui-btn ui-btn-secondary pwa-action" type="button" (click)="installApp()">Instalar Margarita</button> }
+            @if (isStandalone || installed()) { <span class="device-settings-status">Margarita está instalada aquí</span> }
+            @if (pushSupported) {
+              @if (pushSubscribed()) { <span class="device-settings-status">Avisos activados en este dispositivo</span><button class="ui-btn ui-btn-secondary pwa-action" type="button" (click)="testPush()">Probar aviso</button> }
+              @else { <button class="ui-btn ui-btn-primary pwa-action" type="button" (click)="enablePush()">Activar avisos</button> }
+            } @else { <span class="device-settings-muted">Este navegador no admite avisos push.</span> }
+          </div>
+        </section>
+      }
+    </section>
     @if (shell(); as data) {
       <footer class="app-build">
         @if (data.version) { <span>Versión {{ data.version }}@if (data.commit) { <span>· {{ data.commit }}</span> }</span> }
