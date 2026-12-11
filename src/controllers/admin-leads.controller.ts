@@ -6,10 +6,36 @@ import { LeadService } from "../services/lead.service";
 import { LeadAcquisitionMetricsService } from "../services/lead-acquisition-metrics.service";
 import { getRequiredParam } from "../utils/request";
 import { LEAD_CSV_COLUMNS, LeadCsvColumn } from "../utils/lead-csv";
+import { LeadCaptureService } from "../services/lead-capture.service";
+import { z } from "zod";
+import { appConfig } from "../config/app.config";
 
 const STATUSES = [LeadStatus.NUEVO, LeadStatus.CONTACTADO, LeadStatus.CONVERTIDO, LeadStatus.DESCARTADO] as const;
 
 export class AdminLeadsController {
+    static async capturePageData(req: Request, res: Response) {
+        return res.json(await LeadCaptureService.adminData(req.user!.workspaceId));
+    }
+
+    static async saveCapturePage(req: Request, res: Response) {
+        const schema = z.object({
+            whatsappNumberId: z.string().trim().min(1).max(128),
+            title: z.string().trim().min(3).max(100),
+            description: z.string().trim().min(10).max(300),
+            services: z.array(z.string().trim().min(2).max(80)).min(1).max(12),
+            isActive: z.boolean()
+        });
+        const parsed = schema.safeParse(req.body);
+        if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message || "Revisa los datos de la página." });
+        try {
+            const page = await LeadCaptureService.savePage({ workspaceId: req.user!.workspaceId, ...parsed.data });
+            const url = new URL(`/solicitar/${encodeURIComponent(page.slug)}`, appConfig.appUrl).toString();
+            return res.json({ page, url });
+        } catch (error) {
+            return res.status(400).json({ error: error instanceof Error ? error.message : "No se pudo guardar la página." });
+        }
+    }
+
     static async index(req: Request, res: Response) {
         const requestedStatus = typeof req.query.status === "string" ? req.query.status : "ALL";
         const status = requestedStatus === "ALL" || (STATUSES as readonly string[]).includes(requestedStatus) ? requestedStatus : "ALL";

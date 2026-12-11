@@ -4,6 +4,7 @@ import { prisma } from "../../config/prisma";
 import { LogService } from "../log.service";
 import { MessageService } from "../message.service";
 import { keywordTriggerMatches } from "./keyword-trigger";
+import { LeadCaptureService } from "../lead-capture.service";
 
 /** Ejecuta una sola regla en el primer mensaje entrante del hilo o desde su último reinicio de prueba. */
 export class AiKeywordFlowService {
@@ -82,10 +83,17 @@ export class AiKeywordFlowService {
         }
 
         try {
+            const captureUrl = matchingRule.leadCapturePageId
+                ? await LeadCaptureService.createLink({ workspaceId: params.workspaceId, pageId: matchingRule.leadCapturePageId, conversationId: params.conversationId, inboundMessageId: params.inboundMessageId })
+                : null;
+            const replyBody = captureUrl
+                ? `${matchingRule.message}\n\nCompleta tu solicitud aquí: ${captureUrl}`
+                : matchingRule.message;
+            if (replyBody.length > 1024) throw new Error("El texto y el enlace de solicitud superan el límite de WhatsApp. Acorta el mensaje de la regla.");
             await MessageService.sendAutomaticReply({
                 workspaceId: params.workspaceId,
                 conversationId: params.conversationId,
-                body: matchingRule.message,
+                body: replyBody,
                 welcomeInboundMessageId: params.inboundMessageId,
                 aiModel: null,
                 flow: { id: matchingRule.flowId, name: matchingRule.flowName, cta: matchingRule.flowCta }

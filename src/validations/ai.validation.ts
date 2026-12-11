@@ -64,6 +64,7 @@ export const aiKeywordFlowSchema = z.object({
     message: z.string().trim().min(2).max(1024),
     flowId: z.string().trim().min(1).max(128),
     flowCta: z.string().trim().min(1).max(20),
+    leadCapturePageId: z.string().trim().max(128).optional().default(""),
     enabled: z.boolean().default(false)
 });
 

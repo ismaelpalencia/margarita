@@ -23,6 +23,7 @@ export const routes: Routes = [
   { path: 'panel/admin/service-metrics/ai-usage', loadComponent: () => import('./admin-service-metrics.page').then((page) => page.AdminServiceMetricsPage) },
   { path: 'panel/admin/logs', loadComponent: () => import('./admin-logs.page').then((page) => page.AdminLogsPage) },
   { path: 'panel/admin/logs/webhooks', loadComponent: () => import('./admin-logs.page').then((page) => page.AdminLogsPage) },
+  { path: 'panel/admin/leads/capture-page', loadComponent: () => import('./admin-lead-capture.page').then((page) => page.AdminLeadCapturePage) },
   { path: 'panel/admin/leads', loadComponent: () => import('./admin-leads.page').then((page) => page.AdminLeadsPage) },
   { path: 'panel/admin/ai', pathMatch: 'full', loadComponent: () => import('./admin-ai.page').then((page) => page.AdminAiPage) },
   { path: 'panel/admin/ai/knowledge', pathMatch: 'full', loadComponent: () => import('./admin-ai.page').then((page) => page.AdminAiPage) },

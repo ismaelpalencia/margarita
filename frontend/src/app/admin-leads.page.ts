@@ -1,4 +1,5 @@
 import { Component, inject, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { ConfirmDialogService } from './ui/confirm-dialog.service';
 
 interface LeadRow { id: string; contactId: string | null; conversationId: string | null; name: string | null; phone: string | null; email: string | null; interest: string | null; notes: string | null; fields: Record<string, unknown> | null; source: string; status: string; webhookSentAt: string | null; webhookFailedAt: string | null; webhookAttempts: number; createdAt: string }
@@ -20,12 +21,12 @@ const defaultLeadColumnVisibility: LeadColumnVisibility = {
 };
 
 @Component({
-  selector: 'app-admin-leads-page', standalone: true,
+  selector: 'app-admin-leads-page', standalone: true, imports: [RouterLink],
   template: `
     @if (loading()) { <p class="leads-loading">Cargando leads…</p> }
     @else if (error()) { <p class="leads-notice error" role="alert">{{ error() }}</p> }
     @else if (data(); as model) {
-      <header class="leads-heading"><div><p>OPERACIÓN</p><h1>Leads</h1><span>Contactos capturados con nombre y teléfono; correo, interés y datos del flujo son opcionales. Los datos sensibles se guardan cifrados.</span><small class="leads-number-scope">{{ model.scope === 'unassigned' ? 'Leads históricos sin número asignado' : model.activeNumber ? 'Número activo: ' + (model.activeNumber.displayName || model.activeNumber.phoneNumber) : 'Vista general: no hay número configurado' }}</small></div><div class="leads-header-actions">
+      <header class="leads-heading"><div><p>OPERACIÓN</p><h1>Leads</h1><span>Contactos capturados con nombre y teléfono; correo, interés y datos del flujo son opcionales. Los datos sensibles se guardan cifrados.</span><small class="leads-number-scope">{{ model.scope === 'unassigned' ? 'Leads históricos sin número asignado' : model.activeNumber ? 'Número activo: ' + (model.activeNumber.displayName || model.activeNumber.phoneNumber) : 'Vista general: no hay número configurado' }}</small></div><div class="leads-header-actions"><a class="capture-page-link" routerLink="/panel/admin/leads/capture-page">Configurar formulario</a>
         <details><summary>Columnas</summary><form class="lead-columns-form" aria-label="Columnas visibles"><b>Columnas de la tabla</b>@for (column of leadColumns; track column.key) { <label class="lead-column-option"><input type="checkbox" [checked]="leadColumnVisible(column.key)" (change)="toggleLeadColumn(column.key, $event)"> {{ column.label }}</label> }<small>Acciones siempre visible.</small></form></details>
         <details><summary>Exportar CSV</summary><form [action]="exportAction(model)" method="get"><b>Columnas</b><div class="csv-options">@for (column of model.csvColumns; track column) { <label><input type="checkbox" name="columns" [value]="column" [checked]="column !== 'id'"> {{ csvLabel(column) }}</label> }</div><label class="csv-fields"><input type="checkbox" name="fields" value="1"> Incluir campos capturados por el flujo (dato_*)</label><button>Descargar CSV</button></form></details>
         <details><summary class="delete-all-summary">{{ model.scope === 'unassigned' ? 'Borrar sin número' : model.activeNumber ? 'Borrar de este número' : 'Borrar todos' }}</summary><form action="/admin/leads/delete-all" method="post" (submit)="confirmDeleteAll($event)"><input type="hidden" name="scope" [value]="model.scope"><b>{{ model.scope === 'unassigned' ? 'Borrar leads sin número asignado' : model.activeNumber ? 'Borrar todos los leads de este número' : 'Borrar todos los leads del workspace' }}</b><p>Se conservan contactos y conversaciones. Las filas ya escritas en Google Sheets no se borran.</p><label>Escribe BORRAR para confirmar<input name="confirm" required autocomplete="off"></label><button>{{ model.scope === 'unassigned' ? 'Borrar leads sin número' : model.activeNumber ? 'Borrar leads de este número' : 'Borrar todos los leads' }}</button></form></details>

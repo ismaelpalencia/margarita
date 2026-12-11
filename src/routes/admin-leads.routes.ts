@@ -4,6 +4,8 @@ import { AdminLeadsController } from "../controllers/admin-leads.controller";
 
 const router = Router();
 
+router.get("/capture-page", AdminLeadsController.capturePageData);
+router.post("/capture-page", AdminLeadsController.saveCapturePage);
 router.get("/", AdminLeadsController.index);
 router.get("/export", AdminLeadsController.exportCsv);
 router.post("/settings", AdminLeadsController.saveSettings);

@@ -463,6 +463,8 @@ model Workspace {
   aiWelcomeFlows         AiWelcomeFlow[]
   aiKeywordFlows         AiKeywordFlow[]
   aiKnowledgeFlows       AiKnowledgeFlow[]
+  leadCapturePages       LeadCapturePage[]
+  leadCaptureLinks       LeadCaptureLink[]
   knowledgeEntries       KnowledgeEntry[]
   ragDocuments           RagDocument[]
   businessImports        BusinessImport[]
@@ -906,8 +908,9 @@ model WhatsAppNumber {
    */
   guidedFlowsEnabled Boolean @default(true)
 
-  aiWelcomeFlow  AiWelcomeFlow?
-  aiKeywordFlows AiKeywordFlow[]
+  aiWelcomeFlow   AiWelcomeFlow?
+  aiKeywordFlows  AiKeywordFlow[]
+  leadCapturePage LeadCapturePage?
 
   /**
    * Mes ("2026-11") en el que ya se avisó que el número pasó el umbral del
@@ -1164,12 +1167,13 @@ model Conversation {
   /**
    * Decisiones de IA de este hilo (borradores y envíos automáticos).
    */
-  aiSuggestions AiSuggestion[]
-  aiJobs        AiSuggestionJob[]
-  leads         Lead[]
-  feedback      ConversationFeedback?
-  guidedFlowRun GuidedFlowRun?
-  calls         Call[]
+  aiSuggestions    AiSuggestion[]
+  aiJobs           AiSuggestionJob[]
+  leadCaptureLinks LeadCaptureLink[]
+  leads            Lead[]
+  feedback         ConversationFeedback?
+  guidedFlowRun    GuidedFlowRun?
+  calls            Call[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -1873,29 +1877,75 @@ model AiWelcomeFlow {
 }
 
 /**
+ * Página pública para solicitar una cita, ligada a un número de WhatsApp.
+ */
+model LeadCapturePage {
+  id               String            @id @default(cuid())
+  workspaceId      String
+  workspace        Workspace         @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  whatsappNumberId String            @unique
+  whatsappNumber   WhatsAppNumber    @relation(fields: [whatsappNumberId], references: [id], onDelete: Cascade)
+  slug             String            @unique
+  title            String
+  description      String
+  services         Json
+  isActive         Boolean           @default(false)
+  links            LeadCaptureLink[]
+  keywordFlows     AiKeywordFlow[]
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+
+  @@index([workspaceId, isActive])
+}
+
+/**
+ * Token opaco, de un solo envío y con caducidad; no almacena datos del cliente.
+ */
+model LeadCaptureLink {
+  id               String          @id @default(cuid())
+  workspaceId      String
+  workspace        Workspace       @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  pageId           String
+  page             LeadCapturePage @relation(fields: [pageId], references: [id], onDelete: Cascade)
+  conversationId   String
+  conversation     Conversation    @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  inboundMessageId String          @unique
+  tokenHash        String          @unique
+  expiresAt        DateTime
+  submittedAt      DateTime?
+  leadId           String?
+  createdAt        DateTime        @default(now())
+
+  @@index([workspaceId, expiresAt])
+}
+
+/**
  * Regla explícita de campaña por palabra/frase, número y Flow publicado.
  */
 model AiKeywordFlow {
-  id                String          @id @default(cuid())
+  id                String           @id @default(cuid())
   workspaceId       String
-  workspace         Workspace       @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  workspace         Workspace        @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   whatsappNumberId  String
-  whatsappNumber    WhatsAppNumber  @relation(fields: [whatsappNumberId], references: [id], onDelete: Cascade)
+  whatsappNumber    WhatsAppNumber   @relation(fields: [whatsappNumberId], references: [id], onDelete: Cascade)
   whatsappAccountId String
-  whatsappAccount   WhatsAppAccount @relation(fields: [whatsappAccountId], references: [id], onDelete: Cascade)
+  whatsappAccount   WhatsAppAccount  @relation(fields: [whatsappAccountId], references: [id], onDelete: Cascade)
   trigger           String
   normalizedTrigger String
   message           String
   flowId            String
   flowName          String
   flowCta           String
-  isActive          Boolean         @default(false)
-  createdAt         DateTime        @default(now())
-  updatedAt         DateTime        @updatedAt
+  leadCapturePageId String?
+  leadCapturePage   LeadCapturePage? @relation(fields: [leadCapturePageId], references: [id], onDelete: SetNull)
+  isActive          Boolean          @default(false)
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
 
   @@unique([whatsappNumberId, normalizedTrigger])
   @@index([workspaceId, whatsappNumberId, isActive])
   @@index([whatsappAccountId])
+  @@index([leadCapturePageId])
 }
 
 /**

@@ -20,6 +20,8 @@ import callsRoutes from "./calls.routes";
 import internalCallsRoutes from "./internal-calls.routes";
 import internalOpsRoutes from "./internal-ops.routes";
 import { StripeWebhookController } from "../controllers/stripe-webhook.controller";
+import { LeadCaptureController } from "../controllers/lead-capture.controller";
+import rateLimit from "express-rate-limit";
 
 
 const router = Router();
@@ -47,6 +49,9 @@ router.get("/panel/agent", authMiddleware, requireRole(UserRole.AGENT), angularP
 router.get("/panel/agent/*", authMiddleware, requireRole(UserRole.AGENT), angularPanel);
 
 router.get("/", HomeController.index);
+const publicLeadCaptureLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 40, standardHeaders: true, legacyHeaders: false });
+router.get("/solicitar/:slug", publicLeadCaptureLimiter, LeadCaptureController.show);
+router.post("/solicitar/:slug", publicLeadCaptureLimiter, LeadCaptureController.submit);
 /** Oferta de IA con control humano: la puerta que pide el mercado de soporte. */
 router.get("/ia", HomeController.ai);
 

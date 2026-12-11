@@ -168,7 +168,7 @@ export class AdminAiController {
             }),
             prisma.aiKeywordFlow.findMany({
                 where: { workspaceId },
-                include: { whatsappNumber: { select: { displayName: true, phoneNumber: true } }, whatsappAccount: { select: { displayName: true } } },
+                include: { whatsappNumber: { select: { displayName: true, phoneNumber: true } }, whatsappAccount: { select: { displayName: true } }, leadCapturePage: { select: { id: true, title: true, slug: true, isActive: true } } },
                 orderBy: [{ isActive: "desc" }, { updatedAt: "desc" }]
             })
         ]);
@@ -179,7 +179,7 @@ export class AdminAiController {
         const workspaceId = req.user!.workspaceId;
         const parsed = aiKeywordFlowSchema.safeParse(req.body);
         if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message || "Revisa los datos de la regla." });
-        const { id, whatsappNumberId: numberId, trigger, message, flowId, flowCta: cta, enabled } = parsed.data;
+        const { id, whatsappNumberId: numberId, trigger, message, flowId, flowCta: cta, enabled, leadCapturePageId } = parsed.data;
         const normalizedTrigger = normalizeKeywordTrigger(trigger);
         if (!normalizedTrigger) return res.status(400).json({ error: "La palabra o frase debe incluir letras o números." });
         const [number, existing] = await Promise.all([
@@ -191,6 +191,16 @@ export class AdminAiController {
         ]);
         if (!number) return res.status(404).json({ error: "El número no pertenece a este negocio o está inactivo." });
         if (id && !existing) return res.status(404).json({ error: "La regla ya no existe." });
+
+        const capturePage = leadCapturePageId
+            ? await prisma.leadCapturePage.findFirst({ where: { id: leadCapturePageId, workspaceId, whatsappNumberId: number.id }, select: { id: true, slug: true, isActive: true } })
+            : null;
+        if (leadCapturePageId && !capturePage) return res.status(400).json({ error: "La página de solicitud debe pertenecer al número seleccionado." });
+        if (capturePage && !capturePage.isActive) return res.status(400).json({ error: "Publica la página de solicitud antes de asociarla a una regla." });
+        if (capturePage) {
+            const sampleLink = new URL(`/solicitar/${encodeURIComponent(capturePage.slug)}?t=${"x".repeat(43)}`, appConfig.appUrl).toString();
+            if (message.length + "\n\nCompleta tu solicitud aquí: ".length + sampleLink.length > 1024) return res.status(400).json({ error: "Acorta el mensaje para que quepa junto con el enlace del formulario dentro del límite de WhatsApp." });
+        }
 
         const duplicate = await prisma.aiKeywordFlow.findFirst({
             where: { workspaceId, whatsappNumberId: number.id, normalizedTrigger, ...(id ? { id: { not: id } } : {}) },
@@ -211,6 +221,7 @@ export class AdminAiController {
                 flowId: flow.id,
                 flowName: flow.name,
                 flowCta: cta,
+                leadCapturePageId: capturePage?.id ?? null,
                 isActive: enabled
             };
             const rule = id
