@@ -220,6 +220,7 @@ html[data-theme="dark"] .page-content :is(app-agent-inbox-page, app-admin-inbox-
 .page-content app-agent-conversation-page .conversation-media-viewer>footer button { min-width:36px; height:34px; border:1px solid var(--ui-border); border-radius:8px; color:var(--ui-text); background:var(--ui-raised); font:inherit; font-size:var(--fs18); cursor:pointer; }
 .page-content app-agent-conversation-page .conversation-media-viewer>footer button:disabled { opacity:.45; cursor:not-allowed; }
 .page-content app-agent-conversation-page .conversation-media-viewer>footer .media-zoom-value { min-width:60px; font-size:var(--fs11); }
+.page-content app-agent-conversation-page .media-touch-hint { display:none; }
 .page-content app-agent-conversation-page .conversation-media-viewer>footer a { margin-left:8px; color:var(--brand-700); font-size:var(--fs11); font-weight:650; }
 @keyframes media-viewer-in { from { opacity:0; transform:scale(.985); } to { opacity:1; transform:scale(1); } }
 @keyframes media-backdrop-in { from { opacity:0; } to { opacity:1; } }
@@ -244,11 +245,14 @@ html[data-theme="dark"] .page-content :where(button[type="submit"]:not([class]))
   .page-content app-agent-conversation-page .conversation-media-viewer { width:100vw; height:100dvh; border:0; border-radius:0; }
   .page-content app-agent-conversation-page .conversation-media-viewer>header { padding-top:max(8px,env(safe-area-inset-top)); }
   .page-content app-agent-conversation-page .conversation-media-viewer>footer { padding-bottom:max(10px,env(safe-area-inset-bottom)); }
+  .page-content app-agent-conversation-page .conversation-media-stage { place-items:start center; overflow-x:hidden; overflow-y:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; }
+  .page-content app-agent-conversation-page .conversation-media-stage>img { width:auto; height:auto; max-width:100%; max-height:none; margin:0 auto; touch-action:pan-y; transform-origin:top center; cursor:default; }
 }
 @media(max-width:540px) {
   .page-content app-agent-conversation-page .conversation-media-viewer>header { min-height:44px; padding:5px 9px; }
   .page-content app-agent-conversation-page .conversation-media-viewer>header { padding-top:max(8px,env(safe-area-inset-top)); }
-  .page-content app-agent-conversation-page .conversation-media-viewer>footer { min-height:54px; }
+  .page-content app-agent-conversation-page .conversation-media-viewer>footer { min-height:68px; flex-wrap:wrap; }
+  .page-content app-agent-conversation-page .media-touch-hint { display:block; flex-basis:100%; color:var(--ui-muted); font-size:var(--fs10); text-align:center; }
 }
 
 .bulk-toolbar .bulk-tag-mode, .bulk-toolbar .bulk-tag-select { min-height: 34px; max-width: 190px; padding: 0 8px; border: 1px solid #d5e0d8; border-radius: 7px; color: #40564c; background: #fff; font: inherit; font-size:var(--fs10); }

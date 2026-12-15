@@ -272,7 +272,7 @@ Esta entrega documenta la simulación y una única propuesta coherente. **No mod
 ### Cambios aplicados a partir de esta simulación
 
 - El visor ahora se abre como `<dialog>` modal; ya no comparte la columna del chat. En tablet/móvil usa el viewport dinámico completo y safe-area; el chat conserva su ancho y altura. El diálogo ofrece cerrar, anterior/siguiente, zoom, descarga y apertura adicional de documentos.
-- Se añadió navegación por deslizamiento entre imágenes en móvil cuando el zoom está al 100%; con zoom activo se reserva el gesto para mover la imagen.
+- En móvil, el área del visor permite desplazamiento vertical para recorrer imágenes largas; pellizco y controles siguen ampliando, y el deslizamiento horizontal cambia de imagen. En escritorio se conserva el arrastre de la imagen ampliada.
 - La cabecera del chat muestra nombre y teléfono de la línea de WhatsApp por separado.
 - Las bandejas de admin y agente ahora ofrecen limpiar filtros desde el formulario y desde el estado sin resultados. Cambiar el filtro de ventana limpia la selección anterior para impedir operar en conversaciones que quedaron ocultas.
 - La selección masiva comunica que las acciones usan la línea activa; el envío de plantilla identifica idioma y número de destinatarios, explica el alcance WABA y usa el diálogo compartido para confirmar.

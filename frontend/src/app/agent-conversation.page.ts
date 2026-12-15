@@ -334,6 +334,7 @@ interface WhatsAppFlowOption { id: string; name: string; }
           </div>
           <footer>
             @if (preview.type === 'IMAGE' || preview.type === 'STICKER') { <button type="button" (click)="zoomOut()" [disabled]="mediaZoom() <= 1" aria-label="Alejar imagen" title="Alejar imagen · −">−</button><button type="button" class="media-zoom-value" (click)="resetZoom()" title="Restablecer zoom · 0">{{ zoomPercent() }}%</button><button type="button" (click)="zoomIn()" [disabled]="mediaZoom() >= 4" aria-label="Acercar imagen" title="Acercar imagen · +">+</button> }
+            @if (preview.type === 'IMAGE' || preview.type === 'STICKER') { <small class="media-touch-hint">Desliza arriba o abajo para recorrer · pellizca o usa +/− para ampliar</small> }
             @if (preview.type === 'DOCUMENT') { <a [href]="preview.url" target="_blank" rel="noopener">Abrir en otra pestaña</a> }
             <a [href]="preview.url + '?download=1'" download>Descargar archivo</a>
           </footer>
@@ -1016,7 +1017,7 @@ export class AgentConversationPage implements OnDestroy {
       this.mediaMoved = true;
       return;
     }
-    if (this.mediaZoom() <= 1) return;
+    if (this.mediaZoom() <= 1 || window.matchMedia('(max-width: 850px)').matches) return;
     const dx = event.clientX - this.mediaStart.x;
     const dy = event.clientY - this.mediaStart.y;
     if (Math.abs(dx) > 3 || Math.abs(dy) > 3) this.mediaMoved = true;
