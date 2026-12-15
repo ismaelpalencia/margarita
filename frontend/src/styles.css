@@ -762,8 +762,6 @@ html[data-theme="dark"] .page-content app-dashboard-page .plan-state-warning { c
 
 /* Compacto como un compositor de mensajería: el menú flotante no reduce el hilo. */
 app-agent-conversation-page .composer { position: relative; z-index: 2; flex: 0 0 auto; padding: 10px 14px 12px; }
-/* El menú del compositor flota sobre el chat y no debe quedar recortado por su contenedor. */
-.page-content app-agent-conversation-page .chat-card > .composer { overflow: visible; }
 app-agent-conversation-page .composer-tools:empty { display: none; }
 app-agent-conversation-page .composer-note { margin: 0 0 8px; color: var(--ui-muted); font-size: var(--fs10); }
 app-agent-conversation-page .composer-actions { position: absolute; z-index: 8; bottom: 16px; left: 16px; }
@@ -793,7 +791,7 @@ app-agent-conversation-page .composer-files-heading { display: flex; justify-con
 app-agent-conversation-page .composer-files-heading span { color: var(--ui-muted); }
 app-agent-conversation-page .composer-files-grid { display: grid; grid-template-columns: repeat(auto-fill,minmax(64px,1fr)); gap: 6px; }
 app-agent-conversation-page .composer-files-grid .media-library-item { min-height: 60px; }
-app-agent-conversation-page .composer-send { align-items: end; gap: 12px; padding-left: 72px; }
+app-agent-conversation-page .composer-send { align-items: end; gap: 12px; padding-left: 58px; }
 app-agent-conversation-page .composer-send .message-compose-field { position: relative; min-width: 0; flex: 1; }
 app-agent-conversation-page .composer-send textarea { display: block; width: 100%; min-height: 44px; max-height: 120px; resize: vertical; border-radius: 22px; padding: 10px 14px; }
 app-agent-conversation-page .composer-send > .emoji-toggle { display: grid; width: 38px; height: 38px; flex: 0 0 38px; place-items: center; padding: 0; border: 1px solid var(--ui-border); border-radius: 50%; color: var(--ui-text-secondary); background: var(--ui-surface); font-size: 21px; line-height: 1; cursor: pointer; transition: color 150ms ease-out, background 150ms ease-out, transform 150ms ease-out; }
@@ -815,7 +813,7 @@ html.dark app-agent-conversation-page .composer-send > .emoji-toggle { color: va
   app-agent-conversation-page .composer-action-nav { max-height: 188px; overflow-y: auto; border-right: 0; border-bottom: 1px solid var(--ui-border); }
   app-agent-conversation-page .composer-action-nav button { width: 100%; flex: 0 0 auto; }
   app-agent-conversation-page .composer-action-content { max-height: min(48vh, 400px); padding: 12px; }
-  app-agent-conversation-page .composer-send { gap: 12px; padding-left: 68px; }
+  app-agent-conversation-page .composer-send { gap: 12px; padding-left: 54px; }
   app-agent-conversation-page .composer-send > button[type=submit] { width: 40px; padding: 0; }
   app-agent-conversation-page .composer-send > button[type=submit] span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; }
 }
