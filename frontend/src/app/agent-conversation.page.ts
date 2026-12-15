@@ -205,56 +205,55 @@ interface WhatsAppFlowOption { id: string; name: string; }
             </div>
             @if (model.conversation.status === 'OPEN' && !model.conversation.contact.optOutAt) {
               <details #composerActions class="composer-actions" (keydown.escape)="closeComposerActions($event, composerActions)">
-                <summary aria-label="Abrir opciones para enviar" title="Más opciones"><ui-icon name="plus"/><span>Más opciones</span></summary>
+                <summary aria-label="Abrir opciones del chat" title="Opciones del chat"><ui-icon name="plus"/><span>Opciones del chat</span></summary>
                 <div class="composer-action-list">
-                @if (model.hasOpenWindow) {
-              <form [action]="mediaUrl(model)" method="post" enctype="multipart/form-data" class="upload-form">
-                <input type="file" name="file" required aria-label="Archivo para enviar">
-                <input type="text" name="caption" maxlength="1024" placeholder="Texto opcional">
-                <button type="submit">Adjuntar</button>
-              </form>
-              <form class="sticker-send-form" (submit)="sendSticker($event, model)">
-                <label class="sticker-file-button"><ui-icon name="image"/><span>Elegir sticker</span><input #stickerInput type="file" accept="image/webp,.webp" aria-label="Elegir sticker WebP" (change)="selectSticker($event)"></label>
-                @if (stickerFile(); as file) { <span class="sticker-file-name" [title]="file.name">{{ file.name }} · {{ stickerSize(file) }}</span> }
-                <button type="submit" [disabled]="!stickerFile() || sendingSticker()"><ui-icon [name]="sendingSticker() ? 'clock' : 'send'"/><span>{{ sendingSticker() ? 'Enviando…' : 'Enviar sticker' }}</span></button>
-                <small>WebP estático · máximo 100 KB</small>
-              </form>
-              @if (stickerError()) { <p class="composer-warning danger" role="alert">{{ stickerError() }}</p> }
-              <section class="voice-recorder" aria-label="Nota de voz" aria-live="polite">
-                @if (recording()) {
-                  <div class="voice-recording-state"><span class="recording-indicator"><i></i></span><div><strong>Grabando nota de voz</strong><small>{{ formatRecordingTime(recordingSeconds()) }} · Máximo 3:00</small></div><button type="button" class="voice-stop" (click)="stopVoiceRecording()"><ui-icon name="check"/><span>Listo</span></button></div>
-                } @else if (voicePreviewUrl()) {
-                  <div class="voice-preview-state"><div class="voice-preview-heading"><span class="voice-audio-icon"><ui-icon name="audio"/></span><div><strong>Vista previa</strong><small>{{ formatRecordingTime(recordingSeconds()) }} · Solo se enviará cuando pulses enviar</small></div></div><audio controls [src]="voicePreviewUrl()" aria-label="Escuchar nota de voz antes de enviarla"></audio><div class="voice-preview-actions"><button type="button" class="voice-discard" [disabled]="sendingVoice()" (click)="discardVoiceRecording()">Descartar</button><button type="button" class="voice-send" [disabled]="sendingVoice()" (click)="sendVoiceNote(model)"><ui-icon [name]="sendingVoice() ? 'clock' : 'send'"/><span>{{ sendingVoice() ? 'Enviando…' : 'Enviar audio' }}</span></button></div></div>
-                } @else {
-                  <div class="voice-idle-state"><div><span class="voice-audio-icon"><ui-icon name="audio"/></span><span><strong>Nota de voz</strong><small>Graba hasta 3 minutos</small></span></div><button type="button" class="voice-start" (click)="startVoiceRecording()"><ui-icon name="plus"/><span>Grabar</span></button></div>
-                }
-                @if (voiceError()) { <small role="alert">{{ voiceError() }}</small> }
-              </section>
-                }
-            <section class="composer-action-group" aria-label="Plantillas y mensajes interactivos">
-            @if (advanced(); as tools) { @if (tools.templates.length > 0 && model.conversation.status === 'OPEN' && !model.conversation.contact.optOutAt) {
-              <form [action]="templateUrl(model)" method="post" class="send-form advanced-form"><strong>Enviar plantilla aprobada</strong><select name="templateId" required [value]="selectedTemplateId()" (change)="selectTemplate($event)"><option value="">Selecciona una plantilla</option>@for (template of tools.templates; track template.id) { <option [value]="template.id">{{ template.name }} · {{ template.language }}</option> }</select>
-                @if (selectedTemplate(); as template) {
-                  @if (templateShape(template).body > 3) { <p class="template-variable-warning" role="alert">Esta plantilla pide más variables en el cuerpo de las que Margarita permite enviar desde aquí. No se puede enviar desde el panel.</p> }
-                  @if (templateShape(template).body > 0 || templateShape(template).header || templateShape(template).button) {
-                    <fieldset class="template-variable-fields" [disabled]="templateShape(template).body > 3"><legend>Completa los datos que pide la plantilla</legend>
-                      @for (index of templateBodyIndexes(template); track index) { <label>Variable {{ index + 1 }} · cuerpo<input [name]="'variable' + (index + 1)" required [attr.aria-label]="'Variable ' + (index + 1) + ' del cuerpo'" [placeholder]="'Valor para {{' + (index + 1) + '}}'"></label> }
-                      @if (templateShape(template).header) { <label>Variable del encabezado<input name="headerVariable" required placeholder="Texto del encabezado"></label> }
-                      @if (templateShape(template).button) { <label>Variable del botón con enlace<input name="buttonVariable" required placeholder="Valor del enlace"></label> }
-                    </fieldset>
-                  } @else { <p class="template-no-variables">Esta plantilla no necesita variables de texto.</p> }
-                }
-                <button type="submit" [disabled]="!!selectedTemplate() && templateShape(selectedTemplate()!).body > 3">Enviar plantilla</button></form>
-            } }
-            @if (advanced(); as tools) { @if (model.hasOpenWindow && model.conversation.status === 'OPEN' && !model.conversation.contact.optOutAt) {
-              <details class="detail-card interactive-tools"><summary>Mensajes interactivos</summary><form [action]="interactiveUrl(model)" method="post" class="advanced-form"><strong>Enviar botones rápidos</strong><textarea name="body" required maxlength="1024" placeholder="Texto del mensaje"></textarea><input name="footer" maxlength="60" placeholder="Pie (opcional)"><input name="button1" maxlength="20" placeholder="Botón 1"><input name="button2" maxlength="20" placeholder="Botón 2 (opcional)"><input name="button3" maxlength="20" placeholder="Botón 3 (opcional)"><button type="submit">Enviar botones</button></form>
-                @if (tools.interactiveListsEnabled) { <form [action]="interactiveListUrl(model)" method="post" class="advanced-form"><strong>Enviar lista de opciones</strong><textarea name="body" required maxlength="1024" placeholder="Texto del mensaje"></textarea><input name="footer" maxlength="60" placeholder="Pie (opcional)"><input name="buttonLabel" required maxlength="20" placeholder="Botón que abre la lista"><input name="sectionTitle" maxlength="24" placeholder="Título de sección">@for (index of listRows; track index) { <input name="rowTitle" maxlength="24" [placeholder]="'Opción ' + (index + 1)"><input name="rowDescription" maxlength="72" placeholder="Descripción (opcional)"> }<button type="submit">Enviar lista</button></form> }
-                <section class="whatsapp-flow-tool"><button type="button" class="flow-toggle" (click)="toggleWhatsAppFlows(model)">{{ flowComposerOpen() ? 'Cerrar WhatsApp Flows' : 'Enviar WhatsApp Flow' }}</button>
-                  @if (flowComposerOpen()) { @if (flowNotice()) { <p class="flow-notice" role="alert">{{ flowNotice() }}</p> } @if (flowListLoading()) { <p role="status">Buscando Flows publicados…</p> } @else if (whatsappFlows().length) { <form class="advanced-form" (submit)="sendWhatsAppFlow($event, model)"><strong>Formulario interactivo de Meta</strong><select required [value]="selectedWhatsAppFlowId()" (change)="selectWhatsAppFlow($event)"><option value="">Selecciona un Flow publicado</option>@for (flow of whatsappFlows(); track flow.id) { <option [value]="flow.id">{{ flow.name }}</option> }</select><textarea required maxlength="1024" name="body" placeholder="Texto que verá el cliente"></textarea><input required maxlength="30" name="cta" value="Continuar" aria-label="Texto del botón del Flow"><input maxlength="60" name="footer" placeholder="Pie opcional"><button type="submit" [disabled]="sendingWhatsAppFlow()">{{ sendingWhatsAppFlow() ? 'Enviando…' : 'Enviar Flow' }}</button></form> } @else if (!flowNotice()) { <p>No hay WhatsApp Flows publicados y compatibles con el chat para esta cuenta.</p> } }
-                </section>
-              </details>
-            } }
-            </section>
+                  <nav class="composer-action-nav" aria-label="Opciones del chat">
+                    <button type="button" [class.is-active]="composerAction() === 'details'" [attr.aria-pressed]="composerAction() === 'details'" (click)="composerAction.set('details')"><ui-icon name="users"/><span>Contacto y archivos</span></button>
+                    @if (model.hasOpenWindow) {
+                      <button type="button" [class.is-active]="composerAction() === 'media'" [attr.aria-pressed]="composerAction() === 'media'" (click)="composerAction.set('media')"><ui-icon name="file"/><span>Adjuntar archivo</span></button>
+                      <button type="button" [class.is-active]="composerAction() === 'sticker'" [attr.aria-pressed]="composerAction() === 'sticker'" (click)="composerAction.set('sticker')"><ui-icon name="image"/><span>Enviar sticker</span></button>
+                      <button type="button" [class.is-active]="composerAction() === 'voice'" [attr.aria-pressed]="composerAction() === 'voice'" (click)="composerAction.set('voice')"><ui-icon name="audio"/><span>Nota de voz</span></button>
+                    }
+                    @if (advanced()?.templates?.length) { <button type="button" [class.is-active]="composerAction() === 'template'" [attr.aria-pressed]="composerAction() === 'template'" (click)="composerAction.set('template')"><ui-icon name="template"/><span>Plantillas</span></button> }
+                    @if (model.hasOpenWindow && advanced()) {
+                      <button type="button" [class.is-active]="composerAction() === 'buttons'" [attr.aria-pressed]="composerAction() === 'buttons'" (click)="composerAction.set('buttons')"><ui-icon name="check"/><span>Botones</span></button>
+                      @if (advanced()?.interactiveListsEnabled) { <button type="button" [class.is-active]="composerAction() === 'list'" [attr.aria-pressed]="composerAction() === 'list'" (click)="composerAction.set('list')"><ui-icon name="chevron"/><span>Lista de opciones</span></button> }
+                      <button type="button" [class.is-active]="composerAction() === 'flow'" [attr.aria-pressed]="composerAction() === 'flow'" (click)="composerAction.set('flow')"><ui-icon name="template"/><span>WhatsApp Flow</span></button>
+                    }
+                    <button type="button" class="composer-open-sidebar" (click)="showConversationDetails(composerActions, contactAside)"><ui-icon name="users"/><span>Panel completo</span></button>
+                  </nav>
+                  <div class="composer-action-content" aria-live="polite">
+                    @if (composerAction() === 'details') {
+                      <h3>Datos del contacto</h3>
+                      <dl class="composer-contact-data"><div><dt>Nombre</dt><dd>{{ contactName(model) }}</dd></div><div><dt>Teléfono</dt><dd>{{ model.conversation.contact.phone }}</dd></div><div><dt>Estado</dt><dd>{{ model.conversation.status === 'OPEN' ? 'Abierta' : 'Cerrada' }}</dd></div><div><dt>Origen</dt><dd>{{ model.conversation.source }}</dd></div><div><dt>Agente</dt><dd>{{ model.conversation.assignedUser?.name || 'Sin asignar' }}</dd></div></dl>
+                      <div class="composer-contact-tags"><strong>Etiquetas</strong>@if (model.conversation.contact.tags.length) { <div class="tag-list">@for (tag of model.conversation.contact.tags; track tag.id) { <span [style.backgroundColor]="tag.color || '#34836a'">{{ tag.name }}</span> }</div> } @else { <small>Sin etiquetas</small> }</div>
+                      <h3 class="composer-files-heading">Archivos de la conversación <span>{{ mediaMessages().length }}</span></h3>
+                      @if (mediaMessages().length === 0) { <p class="composer-action-hint">Todavía no hay archivos en esta conversación.</p> } @else { <div class="composer-files-grid">@for (item of mediaMessages(); track item.id) { @if (item.type === 'IMAGE' || item.type === 'STICKER') { <button type="button" class="media-library-item media-library-image" (click)="openMediaPreview(item)" [attr.aria-label]="'Abrir ' + mediaLabel(item.type)"><img [src]="mediaFileUrl(item)" [alt]="mediaLabel(item.type)" loading="lazy"></button> } @else { <a class="media-library-item media-library-file" [href]="mediaFileUrl(item)" target="_blank" rel="noopener"><span>{{ mediaLabel(item.type) }}</span><small>{{ item.body || 'Abrir archivo' }}</small></a> } }</div> }
+                    }
+                    @if (composerAction() === 'media' && model.hasOpenWindow) {
+                      <h3>Adjuntar archivo</h3><p class="composer-action-hint">Envía una imagen, video o documento al cliente.</p>
+                      <form [action]="mediaUrl(model)" method="post" enctype="multipart/form-data" class="upload-form"><input type="file" name="file" required aria-label="Archivo para enviar"><input type="text" name="caption" maxlength="1024" placeholder="Texto opcional"><button type="submit">Adjuntar</button></form>
+                    }
+                    @if (composerAction() === 'sticker' && model.hasOpenWindow) {
+                      <h3>Enviar sticker</h3><form class="sticker-send-form" (submit)="sendSticker($event, model)"><label class="sticker-file-button"><ui-icon name="image"/><span>Elegir sticker</span><input #stickerInput type="file" accept="image/webp,.webp" aria-label="Elegir sticker WebP" (change)="selectSticker($event)"></label>@if (stickerFile(); as file) { <span class="sticker-file-name" [title]="file.name">{{ file.name }} · {{ stickerSize(file) }}</span> }<button type="submit" [disabled]="!stickerFile() || sendingSticker()"><ui-icon [name]="sendingSticker() ? 'clock' : 'send'"/><span>{{ sendingSticker() ? 'Enviando…' : 'Enviar sticker' }}</span></button><small>WebP estático · máximo 100 KB</small></form>@if (stickerError()) { <p class="composer-warning danger" role="alert">{{ stickerError() }}</p> }
+                    }
+                    @if (composerAction() === 'voice' && model.hasOpenWindow) {
+                      <h3>Nota de voz</h3><section class="voice-recorder" aria-label="Nota de voz" aria-live="polite">@if (recording()) { <div class="voice-recording-state"><span class="recording-indicator"><i></i></span><div><strong>Grabando nota de voz</strong><small>{{ formatRecordingTime(recordingSeconds()) }} · Máximo 3:00</small></div><button type="button" class="voice-stop" (click)="stopVoiceRecording()"><ui-icon name="check"/><span>Listo</span></button></div> } @else if (voicePreviewUrl()) { <div class="voice-preview-state"><div class="voice-preview-heading"><span class="voice-audio-icon"><ui-icon name="audio"/></span><div><strong>Vista previa</strong><small>{{ formatRecordingTime(recordingSeconds()) }} · Solo se enviará cuando pulses enviar</small></div></div><audio controls [src]="voicePreviewUrl()" aria-label="Escuchar nota de voz antes de enviarla"></audio><div class="voice-preview-actions"><button type="button" class="voice-discard" [disabled]="sendingVoice()" (click)="discardVoiceRecording()">Descartar</button><button type="button" class="voice-send" [disabled]="sendingVoice()" (click)="sendVoiceNote(model)"><ui-icon [name]="sendingVoice() ? 'clock' : 'send'"/><span>{{ sendingVoice() ? 'Enviando…' : 'Enviar audio' }}</span></button></div></div> } @else { <div class="voice-idle-state"><div><span class="voice-audio-icon"><ui-icon name="audio"/></span><span><strong>Nota de voz</strong><small>Graba hasta 3 minutos</small></span></div><button type="button" class="voice-start" (click)="startVoiceRecording()"><ui-icon name="audio"/><span>Grabar</span></button></div> } @if (voiceError()) { <small role="alert">{{ voiceError() }}</small> }</section>
+                    }
+                    @if (composerAction() === 'template') {
+                      <h3>Enviar plantilla aprobada</h3>
+                      @if (advanced(); as tools) { @if (tools.templates.length) { <form [action]="templateUrl(model)" method="post" class="advanced-form"><select name="templateId" required [value]="selectedTemplateId()" (change)="selectTemplate($event)"><option value="">Selecciona una plantilla</option>@for (template of tools.templates; track template.id) { <option [value]="template.id">{{ template.name }} · {{ template.language }}</option> }</select>@if (selectedTemplate(); as template) { @if (templateShape(template).body > 3) { <p class="template-variable-warning" role="alert">Esta plantilla pide más variables en el cuerpo de las que Margarita permite enviar desde aquí. No se puede enviar desde el panel.</p> } @if (templateShape(template).body > 0 || templateShape(template).header || templateShape(template).button) { <fieldset class="template-variable-fields" [disabled]="templateShape(template).body > 3"><legend>Completa los datos que pide la plantilla</legend>@for (index of templateBodyIndexes(template); track index) { <label>Variable {{ index + 1 }} · cuerpo<input [name]="'variable' + (index + 1)" required [attr.aria-label]="'Variable ' + (index + 1) + ' del cuerpo'" [placeholder]="'Valor para {{' + (index + 1) + '}}'"></label> } @if (templateShape(template).header) { <label>Variable del encabezado<input name="headerVariable" required placeholder="Texto del encabezado"></label> } @if (templateShape(template).button) { <label>Variable del botón con enlace<input name="buttonVariable" required placeholder="Valor del enlace"></label> }</fieldset> } @else { <p class="template-no-variables">Esta plantilla no necesita variables de texto.</p> } }<button type="submit" [disabled]="!!selectedTemplate() && templateShape(selectedTemplate()!).body > 3">Enviar plantilla</button></form> } @else { <p class="composer-action-hint">No hay plantillas aprobadas para este número.</p> } }
+                    }
+                    @if (composerAction() === 'buttons' && model.hasOpenWindow) {
+                      <h3>Enviar mensaje con botones</h3><form [action]="interactiveUrl(model)" method="post" class="advanced-form"><textarea name="body" required maxlength="1024" placeholder="Texto del mensaje"></textarea><input name="footer" maxlength="60" placeholder="Pie (opcional)"><input name="button1" maxlength="20" placeholder="Botón 1"><input name="button2" maxlength="20" placeholder="Botón 2 (opcional)"><input name="button3" maxlength="20" placeholder="Botón 3 (opcional)"><button type="submit">Enviar botones</button></form>
+                    }
+                    @if (composerAction() === 'list' && model.hasOpenWindow) {
+                      <h3>Enviar lista de opciones</h3>@if (advanced()?.interactiveListsEnabled) { <form [action]="interactiveListUrl(model)" method="post" class="advanced-form"><textarea name="body" required maxlength="1024" placeholder="Texto del mensaje"></textarea><input name="footer" maxlength="60" placeholder="Pie (opcional)"><input name="buttonLabel" required maxlength="20" placeholder="Botón que abre la lista"><input name="sectionTitle" maxlength="24" placeholder="Título de sección">@for (index of listRows; track index) { <input name="rowTitle" maxlength="24" [placeholder]="'Opción ' + (index + 1)"><input name="rowDescription" maxlength="72" placeholder="Descripción (opcional)"> }<button type="submit">Enviar lista</button></form> } @else { <p class="composer-action-hint">Las listas interactivas no están habilitadas para este número.</p> }
+                    }
+                    @if (composerAction() === 'flow' && model.hasOpenWindow) {
+                      <h3>Enviar WhatsApp Flow</h3><section class="whatsapp-flow-tool"><button type="button" class="flow-toggle" (click)="toggleWhatsAppFlows(model)">{{ flowComposerOpen() ? 'Cerrar selector de Flows' : 'Buscar Flows publicados' }}</button>@if (flowComposerOpen()) { @if (flowNotice()) { <p class="flow-notice" role="alert">{{ flowNotice() }}</p> } @if (flowListLoading()) { <p role="status">Buscando Flows publicados…</p> } @else if (whatsappFlows().length) { <form class="advanced-form" (submit)="sendWhatsAppFlow($event, model)"><strong>Formulario interactivo de Meta</strong><select required [value]="selectedWhatsAppFlowId()" (change)="selectWhatsAppFlow($event)"><option value="">Selecciona un Flow publicado</option>@for (flow of whatsappFlows(); track flow.id) { <option [value]="flow.id">{{ flow.name }}</option> }</select><textarea required maxlength="1024" name="body" placeholder="Texto que verá el cliente"></textarea><input required maxlength="30" name="cta" value="Continuar" aria-label="Texto del botón del Flow"><input maxlength="60" name="footer" placeholder="Pie opcional"><button type="submit" [disabled]="sendingWhatsAppFlow()">{{ sendingWhatsAppFlow() ? 'Enviando…' : 'Enviar Flow' }}</button></form> } @else if (!flowNotice()) { <p>No hay WhatsApp Flows publicados y compatibles con el chat para esta cuenta.</p> } }</section>
+                    }
+                  </div>
                 </div>
               </details>
             }
@@ -271,7 +270,7 @@ interface WhatsAppFlowOption { id: string; name: string; }
           </div>
         </section>
 
-        <aside class="detail-aside">
+        <aside #contactAside class="detail-aside">
           <section class="detail-card"><h2>Datos del contacto</h2><dl><div><dt>Nombre</dt><dd>{{ contactName(model) }}</dd></div><div><dt>Teléfono</dt><dd>{{ model.conversation.contact.phone }}</dd></div><div><dt>Estado</dt><dd>{{ model.conversation.status === 'OPEN' ? 'Abierta' : 'Cerrada' }}</dd></div><div><dt>Origen</dt><dd>{{ model.conversation.source }}</dd></div><div><dt>Agente</dt><dd>{{ model.conversation.assignedUser?.name || 'Sin asignar' }}</dd></div></dl></section>
           <details class="detail-card media-library"><summary><span>Archivos</span><small>{{ mediaMessages().length }}</small></summary><div class="media-library-grid">@if (mediaMessages().length === 0) { <p class="no-tags">Sin archivos en esta conversación.</p> }@for (item of mediaMessages(); track item.id) { @if (item.type === 'IMAGE' || item.type === 'STICKER') { <button type="button" class="media-library-item media-library-image" (click)="openMediaPreview(item)" [attr.aria-label]="'Abrir ' + mediaLabel(item.type)"><img [src]="mediaFileUrl(item)" [alt]="mediaLabel(item.type)" loading="lazy"></button> } @else { <a class="media-library-item media-library-file" [href]="mediaFileUrl(item)" target="_blank" rel="noopener"><span>{{ mediaLabel(item.type) }}</span><small>{{ item.body || 'Abrir archivo' }}</small></a> } }</div></details>
           <section class="detail-card contact-block-card"><h2>Bloqueo en WhatsApp</h2>@if (model.conversation.whatsappBlockedAt) { <p class="blocked-contact-status" role="status">Contacto bloqueado en WhatsApp. El equipo no recibirá sus mensajes.</p><button type="button" class="unblock-contact-button" (click)="setContactBlocked(model, false)">Desbloquear contacto</button> } @else { <p>Impide que este número envíe mensajes a tu cuenta de WhatsApp Business. Es distinto de la baja interna.</p><button type="button" class="block-contact-button" (click)="setContactBlocked(model, true)">Bloquear contacto</button> }</section>
@@ -351,6 +350,7 @@ export class AgentConversationPage implements OnDestroy {
   protected readonly loading = signal(true);
   protected readonly draft = signal('');
   protected readonly emojiTrayOpen = signal(false);
+  protected readonly composerAction = signal<'details' | 'media' | 'sticker' | 'voice' | 'template' | 'buttons' | 'list' | 'flow'>('details');
   protected readonly stickerFile = signal<File | null>(null);
   protected readonly selectedStickerId = signal('');
   protected readonly recentStickers = computed(() => (this.data()?.conversation.messages || [])
@@ -594,6 +594,11 @@ export class AgentConversationPage implements OnDestroy {
     event.preventDefault();
     details.open = false;
     details.querySelector<HTMLElement>('summary')?.focus();
+  }
+  protected showConversationDetails(menu: HTMLDetailsElement, aside: HTMLElement): void {
+    menu.open = false;
+    const behavior: ScrollBehavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+    aside.scrollIntoView({ behavior, block: 'start' });
   }
   protected insertEmoji(emoji: string): void {
     const textarea = this.messageInput?.nativeElement;
