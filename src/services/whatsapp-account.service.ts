@@ -53,7 +53,7 @@ export class WhatsAppAccountService {
                 workspaceId,
                 displayName: input.displayName,
                 businessAccountId: input.businessAccountId,
-                apiVersion: input.apiVersion || "v23.0",
+                apiVersion: input.apiVersion || "v24.0",
                 accessToken: encryptSecret(input.accessToken),
                 verifyToken: encryptSecret(input.verifyToken)
             }

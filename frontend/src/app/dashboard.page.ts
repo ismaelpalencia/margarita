@@ -59,7 +59,7 @@ interface DashboardResponse {
           <div class="plan-summary-usage">
             <span><small>{{ plan.status === 'TRIALING' ? 'Prueba hasta' : 'Vigencia hasta' }}</small><strong>{{ plan.status === 'TRIALING' && plan.trialEndsAt ? formatDate(plan.trialEndsAt) : plan.periodEndsAt ? formatDate(plan.periodEndsAt) : 'Pendiente de activación' }}</strong></span>
             <span><small>Usuarios</small><strong>{{ model.activeUsers }} / {{ plan.maxUsers }}</strong></span>
-            <span><small>Números</small><strong>{{ model.activeNumbers }} / {{ plan.maxNumbers }}</strong></span>
+            <span><small>Números</small><strong>{{ model.activeNumbers }} / {{ (plan.plan === 'PRO' && !plan.pendingPlan) ? 'Sin límite' : plan.maxNumbers }}</strong></span>
             <span><small>Respuestas IA este mes</small><strong>{{ model.aiUsage.replyCount }} / {{ model.aiUsage.limit || 'Sin límite configurado' }}</strong></span>
             <span><small>Plantillas individuales este mes</small><strong>{{ model.planUsage.templateMessageCount }} / {{ plan.templateMessagesLimit }}</strong></span>
             @if (plan.campaignsEnabled) { <span><small>Destinatarios de campañas este mes</small><strong>{{ model.planUsage.campaignRecipientCount }} / {{ plan.campaignRecipientsLimit }}</strong></span> }

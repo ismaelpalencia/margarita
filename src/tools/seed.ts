@@ -88,7 +88,7 @@ export async function runSeed() {
     ).trim();
     const metaVerifyToken = String(process.env.META_VERIFY_TOKEN).trim();
     const metaPhoneNumber = String(process.env.META_PHONE_NUMBER).trim();
-    const metaApiVersion = optionalText(process.env.META_API_VERSION) || "v23.0";
+    const metaApiVersion = optionalText(process.env.META_API_VERSION) || "v24.0";
 
     /**
      * El seed usa el mismo cifrado que la aplicación: si no, los datos

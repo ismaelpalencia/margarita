@@ -3,6 +3,7 @@ import axios from "axios";
 import { LogLevel, LogModule } from "@prisma/client";
 
 import { appConfig } from "../config/app.config";
+import { logger } from "../config/logger";
 import { WhatsAppAccountService } from "../services/whatsapp-account.service";
 import { NumberUsageService } from "../services/number-usage.service";
 import { SendPolicyService } from "../services/send-policy.service";
@@ -12,7 +13,7 @@ import { WhatsAppCloudOperationsService } from "../services/whatsapp-cloud-opera
 import { LogService } from "../services/log.service";
 import { monthKeyIn, startOfMonthIn } from "../utils/date";
 import { getRequiredParam } from "../utils/request";
-import { describeMetaError } from "../utils/meta-error";
+import { describeMetaError, extractMetaError } from "../utils/meta-error";
 import { updateWhatsAppCredentialsSchema } from "../validations/whatsapp-account.validation";
 import { createWhatsAppAccountSchema } from "../validations/whatsapp-account.validation";
 import {
@@ -200,8 +201,24 @@ export class AdminWhatsAppController {
             });
 
             return res.redirect(AdminWhatsAppController.panelUrl(req, "success", "number_created"));
-        } catch {
-            return res.redirect(AdminWhatsAppController.panelUrl(req, "error", "number_create"));
+        } catch (error) {
+            const message = error instanceof Error ? error.message.toLowerCase() : "";
+            const errorCode = message.includes("plan vigente") || message.includes("números activos")
+                ? "number_plan_limit"
+                : message.includes("phone number id ya está registrado") || (typeof error === "object" && error !== null && "code" in error && error.code === "P2002")
+                    ? "number_duplicate"
+                    : message.includes("no tiene un plan activo")
+                        ? "subscription_inactive"
+                        : message.includes("cuenta de whatsapp activa")
+                            ? "account_inactive"
+                            : "number_create";
+            logger.error({
+                workspaceId: req.user!.workspaceId,
+                whatsappAccountId: parsed.data.whatsappAccountId,
+                errorCode,
+                errorName: error instanceof Error ? error.name : "UnknownError"
+            }, "No se pudo agregar el número de WhatsApp");
+            return res.redirect(AdminWhatsAppController.panelUrl(req, "error", errorCode));
         }
     }
 
@@ -218,6 +235,17 @@ export class AdminWhatsAppController {
             const metaError = axios.isAxiosError(error) && error.response?.data
                 ? describeMetaError({ data: error.response.data, status: error.response.status })
                 : null;
+            const parsedMetaError = axios.isAxiosError(error) && error.response?.data
+                ? extractMetaError(error.response.data)
+                : null;
+            logger.error({
+                workspaceId,
+                whatsappAccountId,
+                httpStatus: axios.isAxiosError(error) ? error.response?.status : undefined,
+                metaErrorCode: parsedMetaError?.code,
+                metaErrorSubcode: parsedMetaError?.subcode,
+                errorName: error instanceof Error ? error.name : "UnknownError"
+            }, "Falló la sincronización de números con Meta");
             return res.status(502).json({ error: metaError || (error instanceof Error ? error.message : "No se pudieron sincronizar los números con Meta.") });
         }
     }

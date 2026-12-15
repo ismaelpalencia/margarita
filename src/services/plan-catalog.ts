@@ -22,6 +22,10 @@ export type PlanEntitlements = {
     ragEnabled: boolean;
 };
 
+// Prisma Int is a signed 32-bit integer. Use its maximum value to represent
+// an uncapped number allowance in persisted entitlements.
+export const UNLIMITED_NUMBER_ALLOWANCE = 2_147_483_647;
+
 export const PLAN_ENTITLEMENTS: Record<ProductPlan, PlanEntitlements> = {
     [ProductPlan.AUTOSERVICIO]: {
         maxUsers: 2,
@@ -51,7 +55,7 @@ export const PLAN_ENTITLEMENTS: Record<ProductPlan, PlanEntitlements> = {
     },
     [ProductPlan.PRO]: {
         maxUsers: 16,
-        maxNumbers: 5,
+        maxNumbers: UNLIMITED_NUMBER_ALLOWANCE,
         aiRepliesLimit: 8_000,
         aiBudgetLimitMxnCents: 49_000,
         templateMessagesLimit: 5_000,
@@ -95,4 +99,17 @@ export function effectiveLimit(
 ): number {
     if (!pendingPlan) return currentLimit;
     return Math.min(currentLimit, PLAN_ENTITLEMENTS[pendingPlan][key]);
+}
+
+/** Resolves a workspace's number allowance from its active plan and any
+ * scheduled downgrade, including legacy PRO subscriptions still stored as 5.
+ */
+export function effectiveNumberLimit(
+    plan: ProductPlan,
+    pendingPlan: ProductPlan | null | undefined
+): number {
+    const currentLimit = PLAN_ENTITLEMENTS[plan].maxNumbers;
+    return pendingPlan
+        ? Math.min(currentLimit, PLAN_ENTITLEMENTS[pendingPlan].maxNumbers)
+        : currentLimit;
 }

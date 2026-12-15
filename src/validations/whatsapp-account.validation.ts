@@ -18,7 +18,7 @@ export const updateWhatsAppCredentialsSchema = z.object({
     apiVersion: z
         .string()
         .trim()
-        .regex(/^v\d+\.\d+$/, "Usa el formato v23.0.")
+        .regex(/^v\d+\.\d+$/, "Usa el formato v24.0.")
         .optional()
         .transform((value) => (value && value.length > 0 ? value : undefined)),
     accessToken: optionalText(2000),
@@ -43,7 +43,7 @@ export const createWhatsAppAccountSchema = z.object({
     apiVersion: z
         .string()
         .trim()
-        .regex(/^v\d+\.\d+$/, "Usa el formato v23.0.")
+        .regex(/^v\d+\.\d+$/, "Usa el formato v24.0.")
         .optional()
         .transform((value) => (value && value.length > 0 ? value : undefined)),
     accessToken: z
