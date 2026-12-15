@@ -321,11 +321,11 @@ interface WhatsAppFlowOption { id: string; name: string; }
         </aside>
       </div>
       @if (mediaPreview(); as preview) {
-        <section class="conversation-media-viewer" role="dialog" aria-modal="false" [attr.aria-label]="'Vista previa de ' + preview.label">
+        <section class="conversation-media-viewer" role="region" tabindex="-1" [attr.aria-keyshortcuts]="preview.type === 'IMAGE' || preview.type === 'STICKER' ? 'Escape ArrowLeft ArrowRight + - 0' : 'Escape'" [attr.aria-label]="preview.type === 'IMAGE' || preview.type === 'STICKER' ? 'Vista previa de ' + preview.label + '. Usa las flechas izquierda y derecha para cambiar de imagen, más y menos para ajustar el zoom, y Escape para volver al chat.' : 'Vista previa de ' + preview.label + '. Usa Escape para volver al chat.'">
           <header><div><strong>{{ preview.label }}</strong><small>{{ mediaPreviewPosition() }}</small></div><button type="button" (click)="closeMediaPreview()" aria-label="Cerrar vista previa">×</button></header>
           <div class="conversation-media-stage">
             @if (preview.type === 'IMAGE' || preview.type === 'STICKER') {
-              @if (previewImages().length > 1) { <button type="button" class="media-nav media-prev" (click)="previousMedia()" aria-label="Imagen anterior">‹</button><button type="button" class="media-nav media-next" (click)="nextMedia()" aria-label="Imagen siguiente">›</button> }
+              @if (previewImages().length > 1) { <button type="button" class="media-nav media-prev" (click)="previousMedia()" aria-label="Imagen anterior" title="Imagen anterior · ←">‹</button><button type="button" class="media-nav media-next" (click)="nextMedia()" aria-label="Imagen siguiente" title="Imagen siguiente · →">›</button> }
               <img [src]="preview.url" [alt]="preview.label" [style.transform]="'translate(' + mediaX() + 'px, ' + mediaY() + 'px) scale(' + mediaZoom() + ')'" (wheel)="onMediaWheel($event)" (dblclick)="onMediaDoubleClick()" (pointerdown)="onMediaPointerDown($event)" (pointermove)="onMediaPointerMove($event)" (pointerup)="onMediaPointerUp($event)" (pointercancel)="onMediaPointerUp($event)">
             } @else if (preview.type === 'VIDEO') { <video controls preload="metadata" [src]="preview.url">Tu navegador no puede reproducir este video.</video> }
             @else if (preview.type === 'AUDIO') { <audio controls preload="none" [src]="preview.url">Tu navegador no puede reproducir este audio.</audio> }
@@ -333,7 +333,7 @@ interface WhatsAppFlowOption { id: string; name: string; }
             @else { <p>Este tipo de archivo no tiene vista previa integrada.</p> }
           </div>
           <footer>
-            @if (preview.type === 'IMAGE' || preview.type === 'STICKER') { <button type="button" (click)="zoomOut()" [disabled]="mediaZoom() <= 1" aria-label="Alejar imagen">−</button><button type="button" class="media-zoom-value" (click)="resetZoom()">{{ zoomPercent() }}%</button><button type="button" (click)="zoomIn()" [disabled]="mediaZoom() >= 4" aria-label="Acercar imagen">+</button> }
+            @if (preview.type === 'IMAGE' || preview.type === 'STICKER') { <button type="button" (click)="zoomOut()" [disabled]="mediaZoom() <= 1" aria-label="Alejar imagen" title="Alejar imagen · −">−</button><button type="button" class="media-zoom-value" (click)="resetZoom()" title="Restablecer zoom · 0">{{ zoomPercent() }}%</button><button type="button" (click)="zoomIn()" [disabled]="mediaZoom() >= 4" aria-label="Acercar imagen" title="Acercar imagen · +">+</button> }
             <a [href]="preview.url + '?download=1'" download>Descargar archivo</a>
           </footer>
         </section>
@@ -395,6 +395,7 @@ export class AgentConversationPage implements OnDestroy {
   private pinchStartDistance = 0;
   private pinchStartZoom = 1;
   private mediaMoved = false;
+  private mediaPreviewOpener: HTMLElement | null = null;
   protected readonly listRows = Array.from({ length: 10 }, (_, index) => index);
   protected readonly reactionChoices = ['👍', '❤️', '😂', '😮', '😢', '🙏', ''];
   @ViewChild('thread') private thread?: ElementRef<HTMLDivElement>;
@@ -912,6 +913,11 @@ export class AgentConversationPage implements OnDestroy {
     return this.mediaMessages().filter((message) => message.type === 'IMAGE' || message.type === 'STICKER');
   }
   protected openMediaPreview(message: ConversationMessage): void {
+    if (!this.mediaPreview()) {
+      this.mediaPreviewOpener = document.activeElement instanceof HTMLElement && document.activeElement !== document.body
+        ? document.activeElement
+        : null;
+    }
     const images = this.previewImages();
     const index = images.findIndex(({ id }) => id === message.id);
     this.resetZoom();
@@ -942,6 +948,9 @@ export class AgentConversationPage implements OnDestroy {
     this.resetZoom();
     this.mediaPointers.clear();
     this.mediaDragging.set(false);
+    const opener = this.mediaPreviewOpener;
+    this.mediaPreviewOpener = null;
+    queueMicrotask(() => opener?.isConnected && opener.focus());
   }
   protected zoomPercent(): number { return Math.round(this.mediaZoom() * 100); }
   protected zoomIn(): void { this.setMediaZoom(this.mediaZoom() * 1.25); }
@@ -1003,10 +1012,26 @@ export class AgentConversationPage implements OnDestroy {
     if (points.length < 2) return 0;
     return Math.hypot(points[0].x - points[1].x, points[0].y - points[1].y);
   }
-  @HostListener('document:keydown.escape')
-  protected onEscape(): void {
-    if (this.mediaPreview()) this.closeMediaPreview();
-    else if (this.conversationExpanded()) this.toggleConversationExpanded();
+  @HostListener('document:keydown', ['$event'])
+  protected onKeyboardShortcut(event: KeyboardEvent): void {
+    if (event.key === 'Escape') {
+      if (this.mediaPreview()) {
+        event.preventDefault();
+        this.closeMediaPreview();
+      } else if (this.conversationExpanded()) {
+        this.toggleConversationExpanded();
+      }
+      return;
+    }
+    const preview = this.mediaPreview();
+    if (!preview || (preview.type !== 'IMAGE' && preview.type !== 'STICKER') || event.altKey || event.ctrlKey || event.metaKey || (event.shiftKey && !['+'].includes(event.key))) return;
+    const target = event.target;
+    if (target instanceof HTMLElement && (target.isContentEditable || target.closest('input, textarea, select, [contenteditable="true"]'))) return;
+    if (event.key === 'ArrowLeft') { event.preventDefault(); this.previousMedia(); }
+    else if (event.key === 'ArrowRight') { event.preventDefault(); this.nextMedia(); }
+    else if (event.key === '+' || event.key === '=') { event.preventDefault(); this.zoomIn(); }
+    else if (event.key === '-') { event.preventDefault(); this.zoomOut(); }
+    else if (event.key === '0') { event.preventDefault(); this.resetZoom(); }
   }
   protected templateUrl(model: AgentConversationDetail): string { return `${this.routeBase()}/${model.conversation.id}/messages/template`; }
   protected selectTemplate(event: Event): void {

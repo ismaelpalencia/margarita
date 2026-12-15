@@ -1,4 +1,4 @@
-import { Component, OnDestroy, inject, signal } from '@angular/core';
+import { Component, HostListener, OnDestroy, inject, signal } from '@angular/core';
 import { ConfirmDialogService } from './ui/confirm-dialog.service';
 import { EmptyStateComponent } from './ui/empty-state.component';
 import { ToastService } from './ui/toast.service';
@@ -48,9 +48,19 @@ interface PreviewData { timezone: string; hasOpenWindow: boolean; conversation: 
     } @else if (error()) {
       <section class="inbox-error" role="alert"><b>!</b><div><h1>No pudimos cargar la bandeja</h1><p>{{ error() }}</p><a href="/panel/login">Iniciar sesión</a></div></section>
     } @else {
-      <header class="inbox-intro"><div><p class="inbox-eyebrow">ATENCIÓN AL CLIENTE</p><h1>Conversaciones</h1><p>Supervisa la atención y encuentra cada conversación de tu equipo.</p></div><a class="refresh-button" href="/panel/admin/conversations" aria-label="Actualizar bandeja">↻</a></header>
+      <header class="inbox-intro"><div><p class="inbox-eyebrow">ATENCIÓN AL CLIENTE</p><h1>Conversaciones</h1><p>Supervisa la atención y encuentra cada conversación de tu equipo.</p></div><div class="inbox-heading-actions"><button type="button" class="ui-btn ui-btn-secondary inbox-shortcut-help" (click)="openShortcutHelp()" aria-haspopup="dialog" aria-label="Ver atajos de teclado">Atajos <kbd>?</kbd></button><a class="refresh-button" href="/panel/admin/conversations" aria-label="Actualizar bandeja">↻</a></div></header>
+      @if (shortcutHelp()) {
+        <div class="keyboard-shortcuts-backdrop" (click)="closeShortcutHelp()">
+          <section class="keyboard-shortcuts-card" role="dialog" aria-modal="true" aria-labelledby="inbox-shortcuts-title" (click)="$event.stopPropagation()">
+            <header><h2 id="inbox-shortcuts-title">Atajos de teclado</h2><button type="button" class="ui-btn ui-btn-ghost" (click)="closeShortcutHelp()" aria-label="Cerrar ayuda de atajos">Cerrar</button></header>
+            <p><kbd>/</kbd><span>Enfocar la búsqueda de conversaciones</span></p>
+            <p><kbd>?</kbd><span>Abrir esta ayuda</span></p>
+            <small>Los atajos se pausan mientras escribes en un campo.</small>
+          </section>
+        </div>
+      }
       <form class="filters" (submit)="$event.preventDefault(); loadConversations()">
-        <label class="search-field"><span aria-hidden="true">⌕</span><input type="search" placeholder="Buscar por nombre o teléfono" [value]="search()" (input)="setSearch($event)" aria-label="Buscar conversaciones"></label>
+        <label class="search-field"><span aria-hidden="true">⌕</span><input type="search" placeholder="Buscar por nombre o teléfono · /" [value]="search()" (input)="setSearch($event)" aria-label="Buscar conversaciones" aria-keyshortcuts="/"></label>
         <select [value]="status()" (change)="setStatus($event)" aria-label="Filtrar por estado"><option value="">Todos los estados</option><option value="OPEN">Abiertas</option><option value="CLOSED">Cerradas</option></select>
         <select [value]="assigned()" (change)="setAssigned($event)" aria-label="Filtrar por asignación"><option value="">Cualquier agente</option><option value="unassigned">Sin asignar</option><option value="mine">Asignadas a mí</option></select>
         <select [value]="tagId()" (change)="setTagId($event)" aria-label="Filtrar por etiqueta"><option value="">Todas las etiquetas</option>@for (tag of tags(); track tag.id) { <option [value]="tag.id">{{ tag.name }}</option> }</select>
@@ -135,6 +145,7 @@ export class AdminInboxPage implements OnDestroy {
   protected readonly loading = signal(true);
   protected readonly error = signal('');
   protected readonly search = signal('');
+  protected readonly shortcutHelp = signal(false);
   protected readonly status = signal('');
   protected readonly windowFilter = signal<'all' | 'open' | 'closed'>('all');
   protected readonly windowNow = signal(Date.now());
@@ -200,6 +211,55 @@ export class AdminInboxPage implements OnDestroy {
     this.socket?.disconnect();
   }
 
+  @HostListener('document:keydown', ['$event'])
+  protected onInboxShortcut(event: KeyboardEvent): void {
+    if (event.key === 'Escape' && this.shortcutHelp()) {
+      event.preventDefault();
+      this.closeShortcutHelp();
+      return;
+    }
+    if (this.shortcutHelp()) {
+      if (event.key === 'Tab') {
+        const close = document.querySelector<HTMLButtonElement>('.keyboard-shortcuts-card button');
+        if (close) { event.preventDefault(); close.focus(); }
+      }
+      return;
+    }
+    if (event.key === 'Escape' && this.previewConversation()) {
+      event.preventDefault();
+      this.closePreview();
+      return;
+    }
+    if (event.altKey || event.ctrlKey || event.metaKey || (event.shiftKey && !['?', '/', '+'].includes(event.key))) return;
+    const target = event.target;
+    if (target instanceof HTMLElement && (target.isContentEditable || target.closest('input, textarea, select, [contenteditable="true"]'))) return;
+    if (this.previewConversation()) return;
+    if (event.key === '?') {
+      event.preventDefault();
+      this.openShortcutHelp();
+    } else if (event.key === '/') {
+      const search = document.querySelector<HTMLInputElement>('app-admin-inbox-page input[type="search"]');
+      if (search) { event.preventDefault(); search.focus(); search.select(); }
+    }
+  }
+
+  private shortcutHelpOpener: HTMLElement | null = null;
+  private previewOpener: HTMLElement | null = null;
+
+  protected openShortcutHelp(): void {
+    if (this.shortcutHelp()) return;
+    this.shortcutHelpOpener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    this.shortcutHelp.set(true);
+    queueMicrotask(() => document.querySelector<HTMLButtonElement>('.keyboard-shortcuts-card button')?.focus());
+  }
+
+  protected closeShortcutHelp(): void {
+    this.shortcutHelp.set(false);
+    const opener = this.shortcutHelpOpener;
+    this.shortcutHelpOpener = null;
+    queueMicrotask(() => opener?.isConnected && opener.focus());
+  }
+
   protected setSearch(event: Event): void { this.search.set((event.target as HTMLInputElement).value); }
   protected setStatus(event: Event): void { this.status.set((event.target as HTMLSelectElement).value); }
   protected setWindowFilter(event: Event): void { this.windowFilter.set((event.target as HTMLSelectElement).value as 'all' | 'open' | 'closed'); }
@@ -236,6 +296,7 @@ export class AdminInboxPage implements OnDestroy {
     }
   }
   protected async openPreview(conversation: AdminInboxConversation): Promise<void> {
+    this.previewOpener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     lockPreviewScroll();
     this.previewConversation.set(conversation);
     this.previewData.set(null);
@@ -251,7 +312,15 @@ export class AdminInboxPage implements OnDestroy {
       this.previewLoading.set(false);
     }
   }
-  protected closePreview(): void { this.previewConversation.set(null); this.previewData.set(null); this.previewError.set(''); unlockPreviewScroll(); }
+  protected closePreview(): void {
+    this.previewConversation.set(null);
+    this.previewData.set(null);
+    this.previewError.set('');
+    unlockPreviewScroll();
+    const opener = this.previewOpener;
+    this.previewOpener = null;
+    queueMicrotask(() => opener?.isConnected && opener.focus());
+  }
   protected openPreviewTagEditor(conversation: AdminInboxConversation, event: Event): void { this.openTagEditor(conversation, event); }
   protected togglePreviewSelection(conversation: AdminInboxConversation): void {
     const wasEmpty = this.selectedIds().size === 0;

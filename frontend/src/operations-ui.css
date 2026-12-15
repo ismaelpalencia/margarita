@@ -1,4 +1,18 @@
 /* Bandejas compartidas de agentes y administradores. */
+.page-content :is(app-agent-inbox-page, app-admin-inbox-page) .inbox-heading-actions { display:flex; align-items:center; gap:8px; }
+.page-content :is(app-agent-inbox-page, app-admin-inbox-page) .inbox-shortcut-help { min-height:36px; padding:6px 10px; font-size:var(--fs11); }
+.page-content :is(app-agent-inbox-page, app-admin-inbox-page) .inbox-shortcut-help kbd { display:inline-grid; min-width:18px; min-height:18px; place-items:center; border:1px solid var(--ui-border); border-radius:5px; background:var(--ui-raised); font:inherit; font-size:var(--fs10); }
+.keyboard-shortcuts-backdrop { position:fixed; z-index:1200; inset:0; display:grid; place-items:center; padding:18px; background:#12231dcc; animation:ui-fade-in 160ms ease-out; }
+.keyboard-shortcuts-card { width:min(420px,100%); padding:20px; border:1px solid var(--ui-border); border-radius:var(--radius-lg); color:var(--ui-text); background:var(--ui-surface); box-shadow:var(--shadow-soft); animation:ui-dialog-in 180ms ease-out; }
+.keyboard-shortcuts-card header { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:12px; }
+.keyboard-shortcuts-card h2 { margin:0; font-family:var(--font-serif, Georgia,serif); font-size:var(--fs20); }
+.keyboard-shortcuts-card p { display:grid; grid-template-columns:42px 1fr; align-items:center; gap:10px; margin:8px 0; font-size:var(--fs13); }
+.keyboard-shortcuts-card kbd { display:grid; min-height:32px; place-items:center; border:1px solid var(--ui-border); border-radius:7px; background:var(--ui-raised); font:inherit; font-weight:700; }
+.keyboard-shortcuts-card small { display:block; margin-top:14px; color:var(--ui-muted); font-size:var(--fs11); }
+html[data-theme="dark"] .page-content :is(app-agent-inbox-page, app-admin-inbox-page) .inbox-shortcut-help kbd { color:var(--ui-text); }
+@keyframes ui-fade-in { from { opacity:0; } to { opacity:1; } }
+@keyframes ui-dialog-in { from { opacity:0; transform:translateY(4px) scale(.985); } to { opacity:1; transform:translateY(0) scale(1); } }
+@media(prefers-reduced-motion:reduce) { .keyboard-shortcuts-backdrop,.keyboard-shortcuts-card { animation:none; } }
 .page-content :is(app-agent-inbox-page, app-admin-inbox-page) .inbox-intro { margin-bottom: 26px; }
 .page-content :is(app-agent-inbox-page, app-admin-inbox-page) .inbox-intro h1 { font-size: clamp(calc(28px * var(--ui-font-scale, 1)), calc(3vw * var(--ui-font-scale, 1)), calc(36px * var(--ui-font-scale, 1))); line-height: 1.15; letter-spacing: -.035em; }
 .page-content :is(app-agent-inbox-page, app-admin-inbox-page) .inbox-intro p:last-child { color: #718079; font-size:var(--fs14); line-height: 1.55; }
@@ -208,6 +222,16 @@ html[data-theme="dark"] .page-content :is(app-agent-inbox-page, app-admin-inbox-
 .page-content app-agent-conversation-page .media-library-item:not(.media-library-image) small { overflow:hidden; color:var(--ui-muted); font-size:var(--fs8); font-weight:400; text-overflow:ellipsis; white-space:nowrap; }
 html[data-theme="dark"] .page-content app-agent-conversation-page .conversation-media-stage { background:#141d18; }
 html[data-theme="dark"] .page-content app-agent-conversation-page .conversation-media-viewer>footer a { color:#b8e2c8; }
+
+/* Base visual for operational actions that missed a component-specific class. */
+.page-content :where(button:not([class])) { display:inline-flex; align-items:center; justify-content:center; gap:7px; min-height:38px; padding:8px 12px; border:1px solid var(--ui-border); border-radius:var(--radius-sm); color:var(--ui-text); background:var(--ui-surface); font:inherit; font-size:var(--fs12); font-weight:650; line-height:1.2; cursor:pointer; transition:transform var(--motion-fast) var(--motion-ease), border-color var(--motion-base) var(--motion-ease), background var(--motion-base) var(--motion-ease), box-shadow var(--motion-base) var(--motion-ease); }
+.page-content :where(button[type="submit"]:not([class])) { border-color:var(--brand-800); color:#fff; background:var(--brand-800); }
+.page-content :where(button:not([class]):hover:not(:disabled)) { transform:translateY(-1px); border-color:var(--brand-700); box-shadow:var(--shadow-soft); }
+.page-content :where(button:not([class]):active:not(:disabled)) { transform:translateY(1px); }
+.page-content :where(button:not([class]):disabled) { opacity:.58; cursor:not-allowed; }
+html[data-theme="dark"] .page-content :where(button:not([class])) { color:var(--ui-text); background:var(--ui-raised); }
+html[data-theme="dark"] .page-content :where(button[type="submit"]:not([class])) { color:#fff; background:var(--brand-800); }
+@media(prefers-reduced-motion:reduce) { .page-content :where(button:not([class])) { transition:none; } }
 @media(max-width:850px) {
   .page-content app-agent-conversation-page .conversation-layout.media-preview-active { grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(300px,1fr) minmax(220px,38dvh); height:auto; }
   .page-content app-agent-conversation-page .conversation-layout.media-preview-active>.chat-card { height:48dvh; min-height:360px; }
