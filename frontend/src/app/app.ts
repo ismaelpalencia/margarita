@@ -299,12 +299,14 @@ export class App {
       }
       const data = await response.json() as ShellData;
       this.shellError.set('');
-      this.shell.set(this.latestBadges ? {
+      const refreshed = this.latestBadges ? {
         ...data,
         unreadTotal: this.latestBadges.dashboardUnread,
         unassignedCount: this.latestBadges.unassignedByNumber[data.activeNumberId || ''] ?? data.unassignedCount,
         numbers: data.numbers.map((number) => ({ ...number, unreadCount: this.latestBadges?.unreadByNumber[number.id] ?? number.unreadCount }))
-      } : data);
+      } : data;
+      this.shell.set(refreshed);
+      this.keepPendingNumberAvailable(refreshed);
       this.updateDocumentTitle(this.latestBadges?.dashboardUnread ?? data.unreadTotal ?? 0);
       return true;
     } catch {
@@ -347,6 +349,15 @@ export class App {
       unassignedCount: this.latestBadges.unassignedByNumber[current.activeNumberId || ''] ?? current.unassignedCount,
       numbers: current.numbers.map((number) => ({ ...number, unreadCount: this.latestBadges?.unreadByNumber[number.id] ?? number.unreadCount }))
     });
+    this.keepPendingNumberAvailable(this.shell()!);
+  }
+
+  private keepPendingNumberAvailable(data: ShellData): void {
+    const pendingId = this.pendingNumberId();
+    if (pendingId && !data.numbers.some((number) => number.id === pendingId)) {
+      this.pendingNumberId.set('');
+      this.numberSwitchError.set('La línea seleccionada ya no está disponible. Elige otra línea activa.');
+    }
   }
 
   private handleIncomingMessage(payload: unknown): void {
@@ -401,14 +412,21 @@ export class App {
 
   protected async switchNumber(event: Event): Promise<void> {
     event.preventDefault();
-    const numberId = this.pendingNumberId();
+    const form = event.currentTarget as HTMLFormElement;
+    const select = form.querySelector<HTMLSelectElement>('select[name="numberId"]');
+    const numberId = select?.value || this.pendingNumberId();
     const activeNumberId = this.shell()?.activeNumberId;
-    if (!numberId || numberId === activeNumberId || this.numberSwitching()) return;
+    if (!numberId || this.numberSwitching()) return;
+    if (numberId === activeNumberId) {
+      this.pendingNumberId.set('');
+      this.numberSwitchError.set('Esa línea ya está activa.');
+      return;
+    }
 
+    this.pendingNumberId.set(numberId);
     this.numberSwitching.set(true);
     this.numberSwitchError.set('');
     try {
-      const form = event.currentTarget as HTMLFormElement;
       const response = await fetch(form.getAttribute('action') || form.action, {
         method: 'POST',
         credentials: 'same-origin',

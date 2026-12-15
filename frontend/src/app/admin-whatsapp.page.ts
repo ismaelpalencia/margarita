@@ -32,7 +32,7 @@ type WhatsAppSection = 'overview' | 'numbers' | 'flows' | 'account';
           <button type="button" [class.active]="activeSection() === 'account'" [attr.aria-current]="activeSection() === 'account' ? 'page' : null" (click)="openSection('account')"><ui-icon name="settings"/><span>Cuenta y webhook</span></button>
         </nav>
         <main class="wa-workspace-content">
-        @if ((data()?.accounts?.length || 0) > 1) { <div class="wa-account-switch"><label>WABA activa<select [value]="data()?.selectedAccountId || ''" [disabled]="accountSwitching()" (change)="selectAccount($event)">@for (account of data()?.accounts || []; track account.id) { <option [value]="account.id">{{ account.displayName }}{{ account.isActive ? '' : ' · Desactivada' }}</option> }</select></label><span aria-live="polite">{{ accountSwitching() ? 'Cambiando de WABA…' : 'El selector cambia la cuenta que estás administrando; las líneas se cambian desde el selector global.' }}</span></div> }
+        @if ((data()?.accounts?.length || 0) > 1) { <div class="wa-account-switch" [attr.aria-busy]="accountSwitching()"><label>WABA que administras<select [value]="pendingAccountId() || data()?.selectedAccountId || ''" [disabled]="accountSwitching()" (change)="selectAccount($event)">@for (account of data()?.accounts || []; track account.id) { <option [value]="account.id">{{ account.displayName }}{{ account.isActive ? '' : ' · Desactivada' }}</option> }</select></label><button type="button" class="secondary" [disabled]="accountSwitching() || !hasPendingAccountSelection()" (click)="applyAccountSelection()">{{ accountSwitching() ? 'Aplicando…' : 'Aplicar WABA' }}</button><span aria-live="polite">Esta selección cambia la cuenta que administras aquí. La línea activa del panel se cambia por separado en el selector de número.</span></div> }
         @if (activeSection() === 'numbers' && currentNumbers().length > 0) { <label class="wa-phone-switch">Teléfono de esta WABA<select [value]="selectedPhoneId()" aria-label="Filtrar por teléfono" (change)="selectPhone($event)"><option value="all">Todos los teléfonos de esta WABA</option>@for (number of currentNumbers(); track number.id) { <option [value]="number.id">{{ number.displayName || number.phoneNumber }} · {{ number.phoneNumber }}</option> }</select><span>Elige una línea para ver y configurar sus datos.</span></label> }
         @if (activeSection() === 'overview') {
         <div class="wa-overview-grid wa-tab-panel">
@@ -103,6 +103,7 @@ type WhatsAppSection = 'overview' | 'numbers' | 'flows' | 'account';
 })
 export class AdminWhatsAppPage {
   protected readonly data = signal<WhatsAppData | null>(null); protected readonly loading = signal(true); protected readonly accountSwitching = signal(false); protected readonly syncingNumbers = signal(false); protected readonly numberSyncError = signal(''); protected readonly error = signal(''); protected readonly message = signal('');
+  protected readonly pendingAccountId = signal('');
   protected readonly health = signal<Record<string, NumberHealth>>({});
   protected readonly healthLoading = signal<Record<string, boolean>>({});
   protected readonly accountHealth = signal<MetaAccountHealth | null>(null);
@@ -496,10 +497,22 @@ export class AdminWhatsAppPage {
       this.blockLists.update((current) => ({ ...current, [id]: result })); this.message.set(method === 'POST' ? 'Usuario(s) bloqueado(s) en WhatsApp.' : 'Bloqueo(s) retirado(s) en WhatsApp.'); this.error.set(''); form.reset();
     } catch (reason) { this.error.set(reason instanceof Error ? reason.message : 'No se pudo cambiar el bloqueo.'); }
   }
-  protected async selectAccount(event: Event): Promise<void> {
+  protected selectAccount(event: Event): void {
     const select = event.currentTarget as HTMLSelectElement;
     const accountId = select.value;
     if (!this.data()?.accounts?.some((account) => account.id === accountId)) return;
+    this.pendingAccountId.set(accountId);
+    this.error.set('');
+  }
+
+  protected hasPendingAccountSelection(): boolean {
+    const pendingId = this.pendingAccountId();
+    return Boolean(pendingId && pendingId !== this.data()?.selectedAccountId);
+  }
+
+  protected async applyAccountSelection(): Promise<void> {
+    const accountId = this.pendingAccountId();
+    if (!accountId || !this.data()?.accounts?.some((account) => account.id === accountId)) return;
     if (accountId === this.data()?.selectedAccountId || this.accountSwitching()) return;
     this.accountSwitching.set(true);
     this.error.set('');
@@ -516,6 +529,7 @@ export class AdminWhatsAppPage {
       }
 
       this.data.set(result);
+      this.pendingAccountId.set(accountId);
       this.selectedPhoneId.set('all');
       this.accountHealth.set(null);
       this.analytics.set(null);
@@ -537,7 +551,7 @@ export class AdminWhatsAppPage {
       window.history.replaceState(null, '', url);
       if (this.activeSection() === 'flows') await this.loadMetaAssets();
     } catch (reason) {
-      select.value = this.data()?.selectedAccountId || '';
+      this.pendingAccountId.set(this.data()?.selectedAccountId || '');
       this.error.set(reason instanceof Error ? reason.message : 'No se pudo cambiar la cuenta de WhatsApp.');
     } finally {
       this.accountSwitching.set(false);
@@ -553,6 +567,7 @@ export class AdminWhatsAppPage {
       const result = await response.json() as WhatsAppData;
       if (!response.ok) throw new Error(result.error || 'No se pudo cargar la cuenta de WhatsApp.');
       this.data.set(result);
+      this.pendingAccountId.set(result.selectedAccountId || '');
       const phoneId = query.get('phoneId');
       const validPhoneId = phoneId && result.numbers.some((number) => number.id === phoneId && number.status !== 'REMOVED_FROM_WABA') ? phoneId : null;
       this.selectedPhoneId.set(validPhoneId || 'all');

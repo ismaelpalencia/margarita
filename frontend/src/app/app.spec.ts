@@ -101,6 +101,13 @@ describe('App', () => {
     select.dispatchEvent(new Event('change', { bubbles: true }));
     fixture.detectChanges();
 
+    // A message arriving after selection only changes badges. It must not
+    // reset the pending phone or disable the explicit Apply action.
+    const appForTest = fixture.componentInstance as unknown as { updateBadges: (payload: unknown) => void };
+    appForTest.updateBadges({ dashboardUnread: 1, unreadByNumber: { 'number-other': 1 }, unassignedByNumber: {} });
+    fixture.detectChanges();
+    expect(select.value).toBe('number-other');
+
     const apply = page.querySelector('.number-switch button[type="submit"]') as HTMLButtonElement;
     expect(apply.disabled).toBe(false);
     apply.click();
@@ -111,8 +118,7 @@ describe('App', () => {
     expect((page.querySelector('.number-switch select') as HTMLSelectElement).value).toBe('number-other');
     expect(apply.textContent).toContain('Aplicar');
 
-    const appForTest = fixture.componentInstance as unknown as { reloadNumberDashboard: () => void };
-    const reload = vi.spyOn(appForTest, 'reloadNumberDashboard').mockImplementation(() => {});
+    const reload = vi.spyOn(fixture.componentInstance as unknown as { reloadNumberDashboard: () => void }, 'reloadNumberDashboard').mockImplementation(() => {});
     Object.defineProperty(TestBed.inject(Router), 'url', { configurable: true, get: () => '/panel/admin/dashboard' });
     select.value = 'number-main';
     select.dispatchEvent(new Event('change', { bubbles: true }));
