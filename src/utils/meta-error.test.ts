@@ -46,6 +46,21 @@ test("extrae el error de una respuesta de envío rechazada", () => {
     assert.equal(error!.subcode, "2494108");
 });
 
+test("extrae la forma raíz estándar de error de Graph API", () => {
+    const error = extractMetaError({
+        error: {
+            message: "Tried accessing nonexisting field (status).",
+            type: "OAuthException",
+            code: 100,
+            fbtrace_id: "trace-id"
+        }
+    });
+
+    assert.ok(error);
+    assert.equal(error!.code, "100");
+    assert.match(describeMetaError({ error: { code: 100, message: "Campo no válido." } }) || "", /Código 100/);
+});
+
 test("extrae el error del webhook de estado", () => {
     const error = extractMetaError(statusFailure);
 

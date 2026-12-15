@@ -76,6 +76,15 @@ export function extractMetaError(payload: unknown): MetaError | null {
         }
     }
 
+    // Graph API returns request failures as { error: { code, message, ... } }.
+    // Also accept this shape directly so controller logs can retain the
+    // diagnostic code without ever recording the access token.
+    const graphError = coerceError(payload.error);
+
+    if (graphError) {
+        return graphError;
+    }
+
     if (isRecord(payload.data)) {
         const fromData = coerceError(payload.data.error);
 
