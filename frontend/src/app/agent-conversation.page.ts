@@ -22,6 +22,7 @@ interface ConversationMessage {
   replyId: string | null;
   interactiveType: string | null;
   flowResponse: Array<{ label: string; value: string }>;
+  replyToMessageId?: string | null;
   createdAt: string;
   errorText: string | null;
   deletedAt?: string | null;
@@ -174,13 +175,14 @@ interface WhatsAppFlowOption { id: string; name: string; }
                   @else if (message.mediaId && message.type === 'DOCUMENT') { <button type="button" class="document-card" (click)="openMediaPreview(message)"><span class="document-icon" aria-hidden="true">▤</span><span><strong>{{ message.body || 'Documento' }}</strong><small>Vista previa</small></span></button> }
                   @else if (message.mediaId) { <button type="button" class="media-link media-preview-link" (click)="openMediaPreview(message)">{{ mediaLabel(message.type) }} · Vista previa</button> }
                   @if (isAdmin && message.mediaId && !message.deletedAt) { <button class="media-delete" type="button" (click)="removeRemoteMedia(message)">Eliminar archivo remoto y copia local</button> }
+                  @if (message.direction === 'OUT' && message.replyToMessageId) { @if (replyTargetMessage(model, message); as quoted) { <div class="quoted-message"><strong>Respuesta a · {{ quoted.direction === 'IN' ? 'Cliente' : 'Equipo' }}</strong><span>{{ quoted.body || '[' + mediaLabel(quoted.type) + ']' }}</span></div> } }
                   @if (message.type !== 'CONTACT' && message.body && !((message.mediaId || message.mediaAvailable) && isPlaceholder(message.body))) { <p>{{ message.body }}</p> }
                   @if (message.type !== 'CONTACT' && !message.body && !message.mediaId) { <p>[{{ message.type }}]</p> }
                   @if (message.replyTitle || message.replyId) { <small class="reply-label">Respuesta: {{ message.replyTitle || message.replyId }}</small> }
                   @if (message.interactiveType === 'nfm_reply') { <small class="message-label">RESPUESTA DE WHATSAPP FLOW</small> }
                   @if (message.interactiveType === 'nfm_reply' && message.direction === 'IN' && !message.deletedAt && message.flowResponse.length) { <section class="flow-response" aria-label="Respuestas del formulario"><div class="flow-response-head"><details><summary><span>Ver respuestas del formulario</span><span class="flow-response-count">{{ message.flowResponse.length }}</span></summary><dl>@for (field of message.flowResponse; track field.label) { <div><dt>{{ formatFlowFieldLabel(field.label) }}</dt><dd>{{ field.value || '—' }}</dd></div> }</dl></details><button type="button" class="flow-response-copy" (click)="copyFlowResponse(message)" [attr.aria-label]="flowResponseCopyStatus()?.messageId === message.id ? (flowResponseCopyStatus()?.state === 'copied' ? 'Respuestas copiadas' : 'No se pudo copiar') : 'Copiar respuestas del formulario'"><ui-icon [name]="flowResponseCopyStatus()?.messageId === message.id && flowResponseCopyStatus()?.state === 'copied' ? 'check' : 'copy'" [size]="15"/><span>{{ flowResponseCopyStatus()?.messageId === message.id ? (flowResponseCopyStatus()?.state === 'copied' ? 'Copiado' : 'Reintentar copia') : 'Copiar respuestas' }}</span></button></div>@if (flowResponseCopyStatus()?.messageId === message.id && flowResponseCopyStatus()?.state === 'error') { <p class="flow-response-copy-error" role="alert">No se pudo copiar automáticamente. Inténtalo otra vez o selecciona las respuestas para copiarlas manualmente.</p> }@else if (flowResponseCopyStatus()?.messageId === message.id && flowResponseCopyStatus()?.state === 'copied') { <span class="sr-only" role="status">Respuestas copiadas al portapapeles.</span> }</section> }
                   <footer><span>{{ dateLabel(message.createdAt, model.timezone) }}</span>@if (message.direction === 'OUT' && !message.isInternalNote) { <span [title]="message.status">{{ tick(message.status) }}</span> }@if (message.deletedAt && isAdmin) { <form [action]="restoreUrl(model, message)" method="post"><button type="submit" aria-label="Restaurar mensaje" title="Restaurar mensaje">↶</button></form> }@else if (!message.deletedAt) { <form [action]="deleteUrl(model, message)" method="post"><button type="submit" aria-label="Eliminar mensaje" title="Eliminar mensaje">×</button></form> }</footer>
-                  @if (message.direction === 'IN' && !message.isInternalNote && !message.deletedAt && message.wamid) { <div class="message-reactions" aria-label="Reaccionar al mensaje">@for (emoji of reactionChoices; track emoji) { <button type="button" [attr.aria-label]="emoji ? 'Reaccionar ' + emoji : 'Quitar reacción'" [title]="emoji ? 'Reaccionar ' + emoji : 'Quitar reacción'" (click)="react(model, message, emoji)">{{ emoji || '×' }}</button> }</div> }
+                  @if (!message.deletedAt && !message.isInternalNote) { <div class="message-actions"><button class="message-actions-toggle" type="button" (click)="toggleMessageMenu(message.id, $event)" [attr.aria-expanded]="openMessageMenuId() === message.id" [attr.aria-label]="'Acciones del mensaje de ' + (message.direction === 'IN' ? 'cliente' : 'equipo')" title="Acciones del mensaje">⋯</button>@if (openMessageMenuId() === message.id) { <div class="message-actions-menu" role="group" [attr.aria-label]="'Acciones del mensaje ' + dateLabel(message.createdAt, model.timezone)">@if (message.direction === 'IN' && message.wamid) { <div class="message-reactions" aria-label="Reaccionar al mensaje">@for (emoji of reactionChoices; track emoji) { <button type="button" [attr.aria-label]="emoji ? 'Reaccionar ' + emoji : 'Quitar reacción'" [title]="emoji ? 'Reaccionar ' + emoji : 'Quitar reacción'" (click)="react(model, message, emoji)">{{ emoji || '×' }}</button> }</div> }@if (canReply(model, message)) { <button type="button" (click)="replyTo(model, message)">Responder</button> }@if (message.body) { <button type="button" (click)="copyMessage(message)">Copiar texto</button> }</div> }</div> }
                   @if (message.errorText) { <small class="message-error">{{ message.errorText }}</small> }
                 </article>
               </div>
@@ -273,6 +275,8 @@ interface WhatsAppFlowOption { id: string; name: string; }
             </div>
             @if (!model.conversation.contact.optOutAt && model.conversation.status === 'OPEN' && model.hasOpenWindow) {
               <form [action]="messageUrl(model)" method="post" class="send-form">
+                <input type="hidden" name="contextMessageId" [value]="replyTarget()?.id || ''">
+                @if (replyTarget(); as target) { <div class="reply-composer"><div><strong>Respondiendo a · {{ target.author }}</strong><span>{{ target.excerpt }}</span></div><button type="button" (click)="replyTarget.set(null)" aria-label="Cancelar respuesta citada" title="Cancelar respuesta citada">×</button></div> }
                 <div class="message-compose-field">
                   <div class="compose-toolbar"><button type="button" class="emoji-toggle" (click)="emojiTrayOpen.set(!emojiTrayOpen())" [attr.aria-expanded]="emojiTrayOpen()" aria-label="Insertar emoji" title="Insertar emoji">☺</button>@if (emojiTrayOpen()) { <div class="emoji-tray" role="group" aria-label="Selecciona un emoji">@for (emoji of emojiChoices; track emoji) { <button type="button" (click)="insertEmoji(emoji)" [attr.aria-label]="'Insertar ' + emoji">{{ emoji }}</button> }</div> }</div>
                   <textarea #messageInput name="body" required maxlength="4000" rows="2" [value]="draft()" (input)="setDraft($event)" (keydown.escape)="emojiTrayOpen.set(false)" placeholder="Escribe un mensaje" aria-label="Mensaje para el contacto"></textarea>
@@ -349,6 +353,8 @@ export class AgentConversationPage implements OnDestroy {
   protected readonly data = signal<AgentConversationDetail | null>(null);
   protected readonly error = signal('');
   protected readonly operationNotice = signal('');
+  protected readonly openMessageMenuId = signal('');
+  protected readonly replyTarget = signal<{ id: string; author: string; excerpt: string } | null>(null);
   protected readonly callHistory = signal<CallHistoryItem[]>([]);
   protected readonly callHistoryLoading = signal(false);
   protected readonly callHistoryError = signal('');
@@ -425,8 +431,15 @@ export class AgentConversationPage implements OnDestroy {
   private readonly refreshTimer = window.setInterval(() => {
     if (!this.socket?.connected) void this.load(false);
   }, 20000);
+  private readonly updateConversationViewport = (): void => {
+    const height = window.visualViewport?.height || window.innerHeight;
+    document.documentElement.style.setProperty('--conversation-visual-height', `${height}px`);
+  };
 
   constructor(route: ActivatedRoute) {
+    this.updateConversationViewport();
+    window.visualViewport?.addEventListener('resize', this.updateConversationViewport);
+    window.addEventListener('resize', this.updateConversationViewport);
     this.id = route.snapshot.paramMap.get('id') || '';
     this.showDeleted.set(new URLSearchParams(window.location.search).get('deleted') === '1');
     this.socket?.on('connect', () => {
@@ -449,6 +462,9 @@ export class AgentConversationPage implements OnDestroy {
     if (this.typingTimer !== null) window.clearTimeout(this.typingTimer);
     if (this.flowResponseCopyTimer !== null) window.clearTimeout(this.flowResponseCopyTimer);
     if (this.recordingTimer !== null) window.clearInterval(this.recordingTimer);
+    window.visualViewport?.removeEventListener('resize', this.updateConversationViewport);
+    window.removeEventListener('resize', this.updateConversationViewport);
+    document.documentElement.style.removeProperty('--conversation-visual-height');
     this.mediaStream?.getTracks().forEach((track) => track.stop());
     if (this.voicePreviewUrl()) URL.revokeObjectURL(this.voicePreviewUrl());
     this.socket?.disconnect();
@@ -684,6 +700,7 @@ export class AgentConversationPage implements OnDestroy {
   }
   protected async react(model: AgentConversationDetail, message: ConversationMessage, emoji: string): Promise<void> {
     if (!message.wamid) return;
+    this.openMessageMenuId.set('');
     try {
       const response = await fetch(`${this.routeBase()}/${encodeURIComponent(model.conversation.id)}/reactions`, {
         method: 'POST', credentials: 'same-origin', headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
@@ -693,6 +710,44 @@ export class AgentConversationPage implements OnDestroy {
       this.operationNotice.set(emoji ? `Reacción ${emoji} enviada.` : 'Reacción retirada.');
     } catch (reason) {
       this.operationNotice.set(reason instanceof Error ? reason.message : 'No se pudo enviar la reacción.');
+    }
+  }
+  protected toggleMessageMenu(messageId: string, event: MouseEvent): void {
+    event.stopPropagation();
+    this.openMessageMenuId.update((current) => current === messageId ? '' : messageId);
+  }
+  protected canReply(model: AgentConversationDetail, message: ConversationMessage): boolean {
+    return Boolean(message.direction === 'IN' && message.wamid && !message.deletedAt && !message.isInternalNote && model.conversation.status === 'OPEN' && model.hasOpenWindow && !model.conversation.contact.optOutAt);
+  }
+  protected replyTo(model: AgentConversationDetail, message: ConversationMessage): void {
+    if (!this.canReply(model, message)) return;
+    this.replyTarget.set({ id: message.id, author: message.direction === 'IN' ? 'Cliente' : 'Equipo', excerpt: (message.body || `[${this.mediaLabel(message.type)}]`).slice(0, 180) });
+    this.openMessageMenuId.set('');
+    window.requestAnimationFrame(() => this.messageInput?.nativeElement.focus());
+  }
+  protected replyTargetMessage(model: AgentConversationDetail, message: ConversationMessage): ConversationMessage | undefined {
+    return model.conversation.messages.find((candidate) => candidate.id === message.replyToMessageId);
+  }
+  protected async copyMessage(message: ConversationMessage): Promise<void> {
+    this.openMessageMenuId.set('');
+    const text = message.body?.trim();
+    if (!text) return;
+    try {
+      if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(text);
+      else {
+        const textarea = document.createElement('textarea');
+        textarea.value = text;
+        textarea.style.position = 'fixed';
+        textarea.style.opacity = '0';
+        document.body.appendChild(textarea);
+        textarea.select();
+        const copied = document.execCommand('copy');
+        textarea.remove();
+        if (!copied) throw new Error('No se pudo copiar el mensaje.');
+      }
+      this.operationNotice.set('Mensaje copiado.');
+    } catch {
+      this.operationNotice.set('No se pudo copiar el mensaje.');
     }
   }
   protected async setContactBlocked(model: AgentConversationDetail, blocked: boolean): Promise<void> {
@@ -1045,7 +1100,13 @@ export class AgentConversationPage implements OnDestroy {
   @HostListener('document:keydown', ['$event'])
   protected onKeyboardShortcut(event: KeyboardEvent): void {
     if (event.key === 'Escape') {
-      if (this.mediaPreview()) {
+      if (this.openMessageMenuId()) {
+        event.preventDefault();
+        this.openMessageMenuId.set('');
+      } else if (this.replyTarget()) {
+        event.preventDefault();
+        this.replyTarget.set(null);
+      } else if (this.mediaPreview()) {
         event.preventDefault();
         this.closeMediaPreview();
       } else if (this.conversationExpanded()) {
@@ -1062,6 +1123,12 @@ export class AgentConversationPage implements OnDestroy {
     else if (event.key === '+' || event.key === '=') { event.preventDefault(); this.zoomIn(); }
     else if (event.key === '-') { event.preventDefault(); this.zoomOut(); }
     else if (event.key === '0') { event.preventDefault(); this.resetZoom(); }
+  }
+  @HostListener('document:click', ['$event'])
+  protected closeMessageMenuOnOutsideClick(event: MouseEvent): void {
+    if (this.openMessageMenuId() && event.target instanceof HTMLElement && !event.target.closest('.message-actions')) {
+      this.openMessageMenuId.set('');
+    }
   }
   protected templateUrl(model: AgentConversationDetail): string { return `${this.routeBase()}/${model.conversation.id}/messages/template`; }
   protected selectTemplate(event: Event): void {

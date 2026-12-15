@@ -438,6 +438,23 @@ export class MessageService {
         }
 
         const credentials = await this.getSendingCredentials(conversation);
+        const contextMessageId = params.input.contextMessageId || undefined;
+        const contextMessage = contextMessageId
+            ? await prisma.message.findFirst({
+                  where: {
+                      id: contextMessageId,
+                      workspaceId: params.workspaceId,
+                      conversationId: conversation.id,
+                      isInternalNote: false,
+                      deletedAt: null,
+                      wamid: { not: null }
+                  },
+                  select: { id: true, wamid: true }
+              })
+            : null;
+        if (contextMessageId && !contextMessage) {
+            throw new Error("No se puede responder a ese mensaje.");
+        }
 
         const localMessage = await prisma.message.create({
             data: {
@@ -451,7 +468,8 @@ export class MessageService {
                 body: params.input.body,
                 metaPayload: {
                     type: "text",
-                    body: params.input.body
+                    body: params.input.body,
+                    ...(contextMessage ? { replyToMessageId: contextMessage.id } : {})
                 }
             }
         });
@@ -464,7 +482,8 @@ export class MessageService {
             text: {
                 preview_url: false,
                 body: params.input.body
-            }
+            },
+            ...(contextMessage?.wamid ? { context: { message_id: contextMessage.wamid } } : {})
         };
 
         try {

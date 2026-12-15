@@ -14,6 +14,7 @@ import { AiSuggestionService } from "../services/ai/suggestion.service";
 import { GuidedFlowService } from "../services/guided-flow.service";
 import { monthKeyIn, startOfMonthIn } from "../utils/date";
 import { sharedContactDetailsFromPayload } from "../utils/shared-contact";
+import { replyToMessageIdFromPayload } from "../utils/message-reply";
 import { NumberUsageService } from "../services/number-usage.service";
 import { templateVariableShape } from "../utils/template";
 import { getRequiredParam } from "../utils/request";
@@ -109,6 +110,7 @@ export class AdminConversationsController {
                     replyId: message.replyId,
                     interactiveType: message.interactiveType,
                     flowResponse: formatWhatsAppFlowResponse(message.metaPayload),
+                    replyToMessageId: replyToMessageIdFromPayload(message.metaPayload),
                     createdAt: message.createdAt,
                     deletedAt: message.deletedAt,
                     errorText: describeMetaError(message.metaResponse)

@@ -12,6 +12,7 @@ import { AiSettingsService } from "../services/ai/settings.service";
 import { AiSuggestionService } from "../services/ai/suggestion.service";
 import { GuidedFlowService } from "../services/guided-flow.service";
 import { sharedContactDetailsFromPayload } from "../utils/shared-contact";
+import { replyToMessageIdFromPayload } from "../utils/message-reply";
 import { getRequiredParam } from "../utils/request";
 import { TagService } from "../services/tag.service";
 import { sendFreeTextMessageSchema } from "../validations/free-text-message.validation";
@@ -134,6 +135,7 @@ export class AgentConversationsController {
                     replyId: message.replyId,
                     interactiveType: message.interactiveType,
                     flowResponse: formatWhatsAppFlowResponse(message.metaPayload),
+                    replyToMessageId: replyToMessageIdFromPayload(message.metaPayload),
                     createdAt: message.createdAt,
                     errorText: describeMetaError(message.metaResponse)
                 }))
