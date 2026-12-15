@@ -190,6 +190,7 @@ interface WhatsAppFlowOption { id: string; name: string; }
           </div>
           @if (showJumpToLatest()) { <button type="button" class="jump-latest" (click)="jumpToLatest()" aria-label="Ir al mensaje más reciente"><span aria-hidden="true">↓</span> Ir al último mensaje</button> }
           <div class="composer">
+            @if (model.conversation.status === 'OPEN' && !model.conversation.contact.optOutAt) { <nav class="composer-mobile-shortcuts" aria-label="Accesos rápidos del compositor">@if (model.hasOpenWindow) { <button type="button" (click)="openComposerSection('attachments')"><ui-icon name="plus"/>Adjuntar y audio</button> }<button type="button" (click)="openComposerSection('templates')"><ui-icon name="template"/>Plantillas e interactivos</button></nav> }
             <div class="composer-tools">
             @if (model.conversation.contact.optOutAt) {
               <p class="composer-warning danger">Este contacto pidió la baja. No se pueden enviar mensajes.</p>
@@ -201,7 +202,7 @@ interface WhatsAppFlowOption { id: string; name: string; }
               }
               @if (selectedQuickReply(); as selected) { @if (selected.type === 'BUTTONS') { <form [action]="interactiveUrl(model)" method="post" class="quick-reply-send"><strong>{{ selected.title }}</strong><p>{{ selected.body }}</p><div class="quick-reply-preview">@for (button of selected.interactiveData?.buttons || []; track $index) { <span>{{ button }}</span> }</div><input type="hidden" name="body" [value]="selected.body"><input type="hidden" name="footer" [value]="selected.interactiveData?.footer || ''">@for (button of selected.interactiveData?.buttons || []; track $index) { <input type="hidden" [name]="'button' + ($index + 1)" [value]="button"> }<button type="submit">Enviar botones</button><button type="button" class="quick-reply-cancel" (click)="selectedQuickReply.set(null)">Cancelar</button></form> } @else if (selected.type === 'LIST') { <form [action]="interactiveListUrl(model)" method="post" class="quick-reply-send"><strong>{{ selected.title }}</strong><p>{{ selected.body }}</p><div class="quick-reply-preview"><span>{{ selected.interactiveData?.buttonLabel }}</span><small>{{ selected.interactiveData?.rows?.length || 0 }} opciones</small></div><input type="hidden" name="body" [value]="selected.body"><input type="hidden" name="footer" [value]="selected.interactiveData?.footer || ''"><input type="hidden" name="buttonLabel" [value]="selected.interactiveData?.buttonLabel || ''"><input type="hidden" name="sectionTitle" [value]="selected.interactiveData?.sectionTitle || ''">@for (row of selected.interactiveData?.rows || []; track $index) { <input type="hidden" name="rowTitle" [value]="row.title"><input type="hidden" name="rowDescription" [value]="row.description || ''"> }<button type="submit">Enviar lista</button><button type="button" class="quick-reply-cancel" (click)="selectedQuickReply.set(null)">Cancelar</button></form> } @else if (selected.type === 'FLOW') { <form class="quick-reply-send" (submit)="sendQuickReplyFlow($event, selected, model)"><strong>{{ selected.title }}</strong><p>{{ selected.body }}</p><div class="quick-reply-preview"><span>WhatsApp Flow · {{ selected.interactiveData?.flowName || 'referencia guardada' }}</span><small>Botón: {{ selected.interactiveData?.cta || 'Continuar' }}</small></div>@if (quickReplyFlowError()) { <p class="flow-notice" role="alert">{{ quickReplyFlowError() }}</p> }<button type="submit" [disabled]="sendingQuickReplyFlow()">{{ sendingQuickReplyFlow() ? 'Enviando Flow…' : 'Enviar Flow' }}</button><button type="button" class="quick-reply-cancel" [disabled]="sendingQuickReplyFlow()" (click)="selectedQuickReply.set(null)">Cancelar</button></form> } }
               <p class="composer-note">La ventana de atención de 24 horas está abierta.</p>
-              <details class="composer-actions">
+              <details class="composer-actions" data-composer-section="attachments">
                 <summary>Adjuntar audio, archivos y más acciones</summary>
                 <div class="composer-action-list">
               <form [action]="mediaUrl(model)" method="post" enctype="multipart/form-data" class="upload-form">
@@ -245,7 +246,7 @@ interface WhatsAppFlowOption { id: string; name: string; }
             } @else {
               <p class="composer-warning">La ventana de 24 horas está cerrada. Usa una plantilla aprobada para reabrirla.</p>
             }
-            <details class="composer-actions">
+            <details class="composer-actions" data-composer-section="templates">
               <summary>Plantillas y mensajes interactivos</summary>
               <div class="composer-action-list">
             @if (advanced(); as tools) { @if (tools.templates.length > 0 && model.conversation.status === 'OPEN' && !model.conversation.contact.optOutAt) {
@@ -350,6 +351,7 @@ interface WhatsAppFlowOption { id: string; name: string; }
 })
 export class AgentConversationPage implements OnDestroy {
   private readonly confirmDialog=inject(ConfirmDialogService);
+  private readonly host = inject(ElementRef<HTMLElement>);
   protected readonly data = signal<AgentConversationDetail | null>(null);
   protected readonly error = signal('');
   protected readonly operationNotice = signal('');
@@ -546,6 +548,12 @@ export class AgentConversationPage implements OnDestroy {
     this.operationNotice.set('');
     this.quickReplyFlowError.set('');
     this.selectedQuickReply.set(reply);
+  }
+  protected openComposerSection(section: 'attachments' | 'templates'): void {
+    const details = (this.host.nativeElement as HTMLElement).querySelector(`details[data-composer-section="${section}"]`) as HTMLDetailsElement | null;
+    if (!details) return;
+    details.open = true;
+    window.requestAnimationFrame(() => details.querySelector('summary')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }));
   }
   protected async sendQuickReplyFlow(event: Event, reply: QuickReply, model: AgentConversationDetail): Promise<void> {
     event.preventDefault();

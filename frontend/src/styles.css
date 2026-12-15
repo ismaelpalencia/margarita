@@ -784,20 +784,56 @@ html[data-theme="dark"] .page-content app-dashboard-page .plan-state-warning { c
 @media (prefers-reduced-motion: reduce) { .message-actions-toggle { transition: none; } }
 
 /* En móvil, reserva espacio real para el cuadro de escritura y ajusta al teclado virtual. */
+.page-content app-agent-conversation-page .composer-mobile-shortcuts { display: none; }
 @media (max-width: 760px) {
   .page-content app-agent-conversation-page .chat-card {
     height: max(260px, calc(var(--conversation-visual-height, 100dvh) - 400px));
     min-height: 0;
   }
   .page-content app-agent-conversation-page .chat-card > .composer {
+    height: clamp(190px, 38dvh, 320px);
     max-height: calc(100% - 54px);
   }
   .page-content app-agent-conversation-page .chat-card > .composer .composer-tools {
     flex: 1 1 0;
     max-height: none;
     min-height: 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-y;
   }
   .page-content app-agent-conversation-page .chat-card > .composer > .send-form {
     flex: 0 0 auto;
   }
+  .page-content app-agent-conversation-page .composer-mobile-shortcuts {
+    display: flex;
+    flex: 0 0 auto;
+    gap: 7px;
+    margin: 0 0 7px;
+    overflow-x: auto;
+    padding: 1px 1px 4px;
+    scrollbar-width: none;
+  }
+  .page-content app-agent-conversation-page .composer-mobile-shortcuts button {
+    display: inline-flex;
+    min-height: 35px;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 0 10px;
+    border: 1px solid var(--ui-border);
+    border-radius: 9px;
+    color: var(--ui-text-secondary);
+    background: var(--ui-raised);
+    font: inherit;
+    font-size: var(--fs11);
+    font-weight: 650;
+    cursor: pointer;
+  }
+  .page-content app-agent-conversation-page .composer-mobile-shortcuts button:active { transform: translateY(1px); }
+  .page-content app-agent-conversation-page .composer-mobile-shortcuts button:focus-visible { outline: 3px solid var(--accent-amber); outline-offset: 2px; }
+  .page-content app-agent-conversation-page .composer-tools > .composer-actions > summary { position: sticky; top: 0; z-index: 2; padding: 8px 5px; background: var(--ui-surface); }
 }
