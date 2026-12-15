@@ -225,3 +225,63 @@ La fase de diseño/código debe considerarse completa solo si la simulación se 
 ## Estado de esta fase
 
 Esta entrega documenta la simulación y una única propuesta coherente. **No modifica código ni estilos, no cambia Angular y no despliega nada.** La siguiente fase comienza después de revisar esta propuesta y repetir la validación en navegador con cuentas de prueba.
+
+## Ampliación de simulación — visor y recorridos operativos
+
+**Fecha:** 2026-12-15
+**Base:** revisión estática del código actual y de esta simulación. No se usaron cuentas reales, no se enviaron mensajes y no se verificó visualmente en dispositivos.
+
+### Recorrido del visor de medios
+
+| Paso | Escritorio | Tablet/móvil | Hueco | Solución anotada |
+|---|---|---|---|---|
+| Abrir imagen desde un mensaje | El chat y el visor comparten el ancho; el panel de contacto desaparece mientras el visor está activo. | El chat se reduce a 48dvh o 44dvh y el visor ocupa 38dvh. | En ambas presentaciones el área de conversación pierde espacio; en móvil se apilan dos regiones desplazables. | Mostrar medios en un visor modal adaptable. En escritorio, una ventana grande sobre el chat; en tablet/móvil, pantalla completa. Mantener el chat inmóvil detrás y volver al mismo mensaje al cerrar. |
+| Recorrer imágenes | Flechas del teclado y botones anterior/siguiente. | Hay botones, pero no gesto lateral de navegación. | Las flechas táctiles ocupan sitio y no aprovechan el gesto esperado en una galería. | Conservar botones y teclado; agregar gesto lateral sin interferir con zoom/arrastre. Mantener visible «n de total». |
+| Ampliar y mover imagen | Rueda, doble clic, botones y arrastre cuando hay zoom. | Pinza mediante pointer events y arrastre. | Falta validación real en Safari iOS/Android para conflicto entre gesto, scroll y zoom del navegador. | Mantener el control de imagen en el visor y verificar pinch/drag en dispositivos; no reinterpretar un gesto como navegación si la imagen está ampliada. |
+| Escuchar/ver multimedia | Audio y video usan controles nativos. | Los controles pueden quedar en un panel estrecho y bajo. | El espacio se reparte entre hilo, visor, cabecera y controles del navegador. | Usar el área completa del visor; mantener controles nativos y permitir continuar desde la posición actual al cerrar. |
+| Leer documento | Se muestra un `iframe` dentro del panel de vista previa. | El `iframe` tiene un área reducida y la lectura puede requerir zoom del navegador. | El visor pequeño no es suficiente para documentos de varias páginas. | Abrir el documento en el visor completo; ofrecer «Abrir en otra pestaña» y «Descargar» como alternativas persistentes si el navegador no lo representa. |
+| Cerrar y volver | Escape cierra y el código intenta devolver el foco al elemento que abrió el archivo. | Botón de cierre disponible; el foco físico puede no ser un concepto visible para el usuario táctil. | Al pasar a modal hay que preservar explícitamente el ciclo de foco y el bloqueo de interacción de fondo. | Foco inicial en cerrar/controles, Escape en teclado, foco contenido mientras sea modal, devolución al disparador y fondo inerte. |
+
+### Simulación de extremo a extremo
+
+| Recorrido | Simulación | Hueco o riesgo | Solución anotada |
+|---|---|---|---|
+| Entrada y selección de línea | Admin entra, cambia entre WABA y teléfono principal/secundario y abre Conversaciones; agente ve solo líneas permitidas. | La WABA que se administra y el teléfono desde el que se opera son contextos distintos. Una selección anterior puede confundir si no queda visible en cada módulo. | Repetir un encabezado compacto «Operando en [nombre de línea] · [teléfono]» y marcar aparte el alcance WABA/espacio. Antes de enviar o llamar, confirmar el número de origen. |
+| Bandeja normal | Usuario combina búsqueda, estado, asignación, etiquetas, no leídas y ventana de 24 horas; abre y regresa del chat. | Muchos filtros compiten con la lista, especialmente en móvil; al combinar filtros se puede terminar en una bandeja vacía sin saber cuál filtro la causó. | Dejar filtros de uso diario visibles, reunir el resto bajo «Más filtros» y ofrecer «Limpiar filtros» junto al estado sin resultados. Conservar filtros al volver del chat. |
+| Respuesta en ventana abierta | Cliente escribió dentro de 24 h; agente responde con texto, adjunto, respuesta rápida o Flow. | Una respuesta rápida con Flow depende de publicación y pertenencia a la WABA del número actual. | Presentar solo opciones elegibles y junto a cada una mostrar si es texto o Flow; si no es elegible, explicar si está sin publicar o pertenece a otra WABA. |
+| Respuesta fuera de ventana | Cliente escribió hace más de 24 h; agente intenta contestar desde el compositor. | La diferencia entre texto libre y plantilla puede percibirse como error tardío si se muestra después de redactar. | Mostrar el estado y la acción permitida junto al compositor antes de escribir: plantilla aprobada, número de origen e idioma. Conservar el borrador si debe cambiar de tipo de envío. |
+| Contacto nuevo | Usuario crea contacto, abre conversación y prepara primer contacto. | No existe ventana de conversación; una persona puede esperar que el campo de texto libre funcione como en un chat activo. | Iniciar desde «Enviar plantilla» con selección de número y WABA explícita; explicar por qué se requiere plantilla y conservar el contacto si el envío falla. |
+| Acción masiva | Admin selecciona chats mezclando ventanas abiertas/cerradas, números o elegibilidad diferente. | El resultado puede omitir destinatarios o enviar desde el contexto equivocado si la selección no se recalcula antes de confirmar. | Paso único de revisión: línea origen, destinatarios elegibles, omitidos y motivo por grupo; deshabilitar confirmar si cambió el contexto después de preparar la acción. |
+| Cambio de número durante atención | Llega un mensaje a otra línea mientras hay chat/formulario abierto; el usuario cambia la selección global. | Riesgo de continuar la tarea con un chat anterior o creer que un filtro corresponde a la nueva línea. | Después del cambio, cerrar el contexto dependiente de la línea, conservar únicamente datos compartidos y mostrar «Cambiaste a [línea]» con acceso directo a su bandeja. No restaurar un formulario de envío preparado para otro número. |
+| Llamada entrante | Suena llamada, el agente/admin acepta, mantiene la conversación, silencia o cuelga; si nadie responde, se registra el resultado. | Deben coincidir el destinatario, el número de origen, el estado visible y la nota/historial. La llamada entrante también necesita una ruta clara si la página no está lista. | Un panel persistente de llamada con contacto, línea y estado; aceptar/rechazar/colgar en el mismo panel. Al terminar, una sola fuente de estado actualiza conversación e historial, distinguiendo perdida, rechazada, conectada y error. |
+| Llamada saliente | Agente inicia una llamada desde un chat; servicio conecta lento o está caído. | Una espera sin cambio visible parece que el botón no respondió; repetir puede iniciar acciones duplicadas. | Cambiar inmediatamente el botón a «Conectando», bloquear doble inicio, mostrar etapa/duración de espera y ofrecer cancelar. Si Call Service falla, dejar el chat usable y mostrar recuperación concreta. |
+| Lead y exportación | Admin cambia de número, revisa leads, métricas y exporta. | Contactos son compartidos en el espacio; leads y exportaciones pertenecen a una línea o pueden quedar sin atribución clara. | Mostrar alcance en título/filtro/exportación. Separar «Sin línea atribuida» y no mezclarlo silenciosamente con el CSV de la línea activa. |
+| Notificaciones | Admin y agente usan varios dispositivos y varias líneas; llega mensaje o llamada a cada línea. | La notificación puede dirigirse a un rol o dispositivo incorrecto y no identificar qué teléfono recibió el evento. | Resolver destinatarios por permisos/rol y línea; mostrar nombre corto de línea y contacto en cada aviso. Al abrir, validar acceso y navegar al contexto original del evento. |
+| Configuración y automatización | Admin configura respuestas, plantillas, reglas, Flow, horario y ausencia; luego prueba desde una conversación. | Configuración global y recursos de WABA/línea se encuentran en distintas áreas; puede guardarse un ajuste correcto en un alcance equivocado. | Etiquetar cada formulario con su alcance, mantener el contexto de WABA al navegar recursos y ofrecer un enlace «Probar en una conversación» que no envíe nada sin confirmación. Separar horario comercial de ausencia manual. |
+| Fallo de carga o guardado | API, Meta, red o servicio de llamadas tarda, falla o devuelve un estado vacío. | Skeleton, vacío y error pueden confundirse; una acción lenta puede parecer no ejecutada. | Mantener estados distintos de cargando/vacío/error, permitir reintento sin perder filtros o borrador y evitar repetir operaciones mutables mientras la primera sigue activa. |
+
+### Orden de solución recomendado
+
+1. **Visor adaptable modal:** es el problema visual confirmado que más reduce el espacio de trabajo. Debe funcionar igual con imagen, sticker, audio, video y documento.
+2. **Contexto de línea/WABA persistente:** evita operar o revisar recursos bajo una cuenta distinta.
+3. **Elegibilidad antes del envío:** ventanas de 24 h, plantilla, Flow, destinatarios masivos y número de origen.
+4. **Estado de llamada visible y único:** conexión, acciones, agente destino y resultado sincronizado con el hilo.
+5. **Estados y recuperación:** filtros vacíos, carga lenta, error y reintento sin perder trabajo.
+6. **Accesibilidad/responsive:** validar foco, teclado, reduced motion, safe-area y áreas táctiles.
+
+### Cambios aplicados a partir de esta simulación
+
+- El visor ahora se abre como `<dialog>` modal; ya no comparte la columna del chat. En tablet/móvil usa el viewport dinámico completo y safe-area; el chat conserva su ancho y altura. El diálogo ofrece cerrar, anterior/siguiente, zoom, descarga y apertura adicional de documentos.
+- Se añadió navegación por deslizamiento entre imágenes en móvil cuando el zoom está al 100%; con zoom activo se reserva el gesto para mover la imagen.
+- La cabecera del chat muestra nombre y teléfono de la línea de WhatsApp por separado.
+- Las bandejas de admin y agente ahora ofrecen limpiar filtros desde el formulario y desde el estado sin resultados. Cambiar el filtro de ventana limpia la selección anterior para impedir operar en conversaciones que quedaron ocultas.
+- La selección masiva comunica que las acciones usan la línea activa; el envío de plantilla identifica idioma y número de destinatarios, explica el alcance WABA y usa el diálogo compartido para confirmar.
+- El botón de llamada muestra «Conectando…» mientras prepara una llamada saliente, en vez de aparentar que ya está en curso.
+- Bandejas y conversación ofrecen reintento directo cuando no cargan; conservan además el acceso para volver a iniciar sesión o salir a la bandeja.
+
+Estos cambios están escritos pero todavía necesitan compilación y validación visual en 390, 768 y 1440 px, en ambos temas y con tamaños Grande/Muy grande. También falta probar el gesto táctil en Safari iOS y Android. No se alteraron endpoints ni lógica de negocio en esta pasada.
+
+### Referencias de accesibilidad y viewport
+
+- [WAI-ARIA APG: patrón de diálogo modal](https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/) — Escape, contención del foco y semántica modal.
+- [MDN: VisualViewport](https://developer.mozilla.org/en-US/docs/Web/API/VisualViewport) — diferencia entre el viewport de layout y el visible, relevante para teclado y barras móviles.

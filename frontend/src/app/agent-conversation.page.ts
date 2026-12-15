@@ -112,9 +112,9 @@ interface WhatsAppFlowOption { id: string; name: string; }
     @if (loading()) {
       <div class="detail-loading"><span class="spinner"></span>Cargando conversación…</div>
     } @else if (error()) {
-      <section class="detail-error" role="alert"><b>!</b><div><h1>No pudimos abrir la conversación</h1><p>{{ error() }}</p><a [href]="listUrl()">Volver a la bandeja</a></div></section>
+      <section class="detail-error" role="alert"><b>!</b><div><h1>No pudimos abrir la conversación</h1><p>{{ error() }}</p><button type="button" class="ui-btn ui-btn-secondary" (click)="retryLoad()">Reintentar</button><a [href]="listUrl()">Volver a la bandeja</a></div></section>
     } @else if (data(); as model) {
-      <header class="detail-intro"><a [href]="listUrl()" class="back-link">← Bandeja</a><div class="detail-heading"><span class="detail-avatar">{{ initials(contactName(model)) }}</span><div class="contact-heading"><h1>{{ contactName(model) }}</h1><p>{{ model.conversation.contact.phone }}</p></div><div class="detail-header-badges">@if (model.conversation.whatsappNumber) { <span class="detail-pill">{{ model.conversation.whatsappNumber.displayName || model.conversation.whatsappNumber.phoneNumber }}</span> }<span class="detail-pill" [class.open-pill]="model.conversation.status === 'OPEN'">{{ model.conversation.status === 'OPEN' ? 'Abierta' : 'Cerrada' }}</span>@if (model.conversation.aiHandoffAt) { <span class="detail-pill handoff-pill">IA pidió atención</span> }<ui-call-button [conversationId]="model.conversation.id" [contactName]="contactName(model)" [phone]="model.conversation.contact.phone" [numberName]="model.conversation.whatsappNumber?.displayName || model.conversation.whatsappNumber?.phoneNumber || ''"/></div></div>
+      <header class="detail-intro"><a [href]="listUrl()" class="back-link">← Bandeja</a><div class="detail-heading"><span class="detail-avatar">{{ initials(contactName(model)) }}</span><div class="contact-heading"><h1>{{ contactName(model) }}</h1><p>{{ model.conversation.contact.phone }}</p></div><div class="detail-header-badges">@if (model.conversation.whatsappNumber) { <span class="detail-pill number-context"><strong>{{ model.conversation.whatsappNumber.displayName || 'Línea de WhatsApp' }}</strong><small>{{ model.conversation.whatsappNumber.phoneNumber }}</small></span> }<span class="detail-pill" [class.open-pill]="model.conversation.status === 'OPEN'">{{ model.conversation.status === 'OPEN' ? 'Abierta' : 'Cerrada' }}</span>@if (model.conversation.aiHandoffAt) { <span class="detail-pill handoff-pill">IA pidió atención</span> }<ui-call-button [conversationId]="model.conversation.id" [contactName]="contactName(model)" [phone]="model.conversation.contact.phone" [numberName]="model.conversation.whatsappNumber?.displayName || model.conversation.whatsappNumber?.phoneNumber || ''"/></div></div>
       </header>
       <details #callHistoryDetails class="conversation-call-history" (toggle)="loadCallHistory($event)">
         <summary>Historial de llamadas @if (callHistory().length) { <span class="call-history-count">{{ callHistory().length }}</span> }</summary>
@@ -138,7 +138,7 @@ interface WhatsAppFlowOption { id: string; name: string; }
       </details>
       @if (operationNotice()) { <p class="composer-note" role="status">{{ operationNotice() }}</p> }
 
-      <div class="conversation-layout" [class.conversation-expanded]="conversationExpanded()" [class.media-preview-active]="mediaPreview() !== null">
+      <div class="conversation-layout" [class.conversation-expanded]="conversationExpanded()">
         <section class="chat-card">
           <header class="chat-heading"><div><strong>Conversación</strong><small>{{ model.conversation.operationalStatus }}@if (model.offHoursNow) { · Fuera de horario }</small></div><div class="chat-heading-actions"><a class="chat-tool-button" [href]="exportUrl(model)" aria-label="Descargar conversación completa" title="Descargar conversación completa"><ui-icon name="download"/><span>Descargar</span></a><button class="chat-tool-button" type="button" (click)="toggleConversationExpanded()" [attr.aria-label]="conversationExpanded() ? 'Salir de pantalla ampliada' : 'Ampliar conversación'" [title]="conversationExpanded() ? 'Salir de pantalla ampliada' : 'Ampliar conversación'"><ui-icon [name]="conversationExpanded() ? 'minimize' : 'expand'"/><span>{{ conversationExpanded() ? 'Reducir' : 'Ampliar' }}</span></button></div></header>
           @if (isAdmin) { <label class="deleted-toggle"><input type="checkbox" [checked]="showDeleted()" (change)="toggleDeleted($event)"> Mostrar mensajes eliminados</label> }
@@ -259,7 +259,7 @@ interface WhatsAppFlowOption { id: string; name: string; }
                   } @else { <p class="template-no-variables">Esta plantilla no necesita variables de texto.</p> }
                 }
                 <button type="submit" [disabled]="!!selectedTemplate() && templateShape(selectedTemplate()!).body > 3">Enviar plantilla</button></form>
-            } }
+            } @else if (!model.hasOpenWindow && model.conversation.status === 'OPEN' && !model.conversation.contact.optOutAt) { <p class="composer-note">No hay plantillas aprobadas para esta línea. Verifica las plantillas de la WABA asociada al número.</p> } }
             @if (advanced(); as tools) { @if (model.hasOpenWindow && model.conversation.status === 'OPEN' && !model.conversation.contact.optOutAt) {
               <details class="detail-card interactive-tools"><summary>Mensajes interactivos</summary><form [action]="interactiveUrl(model)" method="post" class="advanced-form"><strong>Enviar botones rápidos</strong><textarea name="body" required maxlength="1024" placeholder="Texto del mensaje"></textarea><input name="footer" maxlength="60" placeholder="Pie (opcional)"><input name="button1" maxlength="20" placeholder="Botón 1"><input name="button2" maxlength="20" placeholder="Botón 2 (opcional)"><input name="button3" maxlength="20" placeholder="Botón 3 (opcional)"><button type="submit">Enviar botones</button></form>
                 @if (tools.interactiveListsEnabled) { <form [action]="interactiveListUrl(model)" method="post" class="advanced-form"><strong>Enviar lista de opciones</strong><textarea name="body" required maxlength="1024" placeholder="Texto del mensaje"></textarea><input name="footer" maxlength="60" placeholder="Pie (opcional)"><input name="buttonLabel" required maxlength="20" placeholder="Botón que abre la lista"><input name="sectionTitle" maxlength="24" placeholder="Título de sección">@for (index of listRows; track index) { <input name="rowTitle" maxlength="24" [placeholder]="'Opción ' + (index + 1)"><input name="rowDescription" maxlength="72" placeholder="Descripción (opcional)"> }<button type="submit">Enviar lista</button></form> }
@@ -321,8 +321,8 @@ interface WhatsAppFlowOption { id: string; name: string; }
         </aside>
       </div>
       @if (mediaPreview(); as preview) {
-        <section class="conversation-media-viewer" role="region" tabindex="-1" [attr.aria-keyshortcuts]="preview.type === 'IMAGE' || preview.type === 'STICKER' ? 'Escape ArrowLeft ArrowRight + - 0' : 'Escape'" [attr.aria-label]="preview.type === 'IMAGE' || preview.type === 'STICKER' ? 'Vista previa de ' + preview.label + '. Usa las flechas izquierda y derecha para cambiar de imagen, más y menos para ajustar el zoom, y Escape para volver al chat.' : 'Vista previa de ' + preview.label + '. Usa Escape para volver al chat.'">
-          <header><div><strong>{{ preview.label }}</strong><small>{{ mediaPreviewPosition() }}</small></div><button type="button" (click)="closeMediaPreview()" aria-label="Cerrar vista previa">×</button></header>
+        <dialog #mediaDialog class="conversation-media-viewer" [attr.aria-label]="'Vista previa de ' + preview.label" [attr.aria-keyshortcuts]="preview.type === 'IMAGE' || preview.type === 'STICKER' ? 'Escape ArrowLeft ArrowRight + - 0' : 'Escape'" (close)="onMediaDialogClose()" (click)="onMediaDialogClick($event)">
+          <header><div><strong>{{ preview.label }}</strong><small>{{ mediaPreviewPosition() }}</small></div><button type="button" autofocus (click)="closeMediaPreview()" aria-label="Cerrar vista previa">×</button></header>
           <div class="conversation-media-stage">
             @if (preview.type === 'IMAGE' || preview.type === 'STICKER') {
               @if (previewImages().length > 1) { <button type="button" class="media-nav media-prev" (click)="previousMedia()" aria-label="Imagen anterior" title="Imagen anterior · ←">‹</button><button type="button" class="media-nav media-next" (click)="nextMedia()" aria-label="Imagen siguiente" title="Imagen siguiente · →">›</button> }
@@ -334,9 +334,10 @@ interface WhatsAppFlowOption { id: string; name: string; }
           </div>
           <footer>
             @if (preview.type === 'IMAGE' || preview.type === 'STICKER') { <button type="button" (click)="zoomOut()" [disabled]="mediaZoom() <= 1" aria-label="Alejar imagen" title="Alejar imagen · −">−</button><button type="button" class="media-zoom-value" (click)="resetZoom()" title="Restablecer zoom · 0">{{ zoomPercent() }}%</button><button type="button" (click)="zoomIn()" [disabled]="mediaZoom() >= 4" aria-label="Acercar imagen" title="Acercar imagen · +">+</button> }
+            @if (preview.type === 'DOCUMENT') { <a [href]="preview.url" target="_blank" rel="noopener">Abrir en otra pestaña</a> }
             <a [href]="preview.url + '?download=1'" download>Descargar archivo</a>
           </footer>
-        </section>
+        </dialog>
       }
     }
   `,
@@ -399,6 +400,7 @@ export class AgentConversationPage implements OnDestroy {
   protected readonly listRows = Array.from({ length: 10 }, (_, index) => index);
   protected readonly reactionChoices = ['👍', '❤️', '😂', '😮', '😢', '🙏', ''];
   @ViewChild('thread') private thread?: ElementRef<HTMLDivElement>;
+  @ViewChild('mediaDialog') private mediaDialog?: ElementRef<HTMLDialogElement>;
   @ViewChild('messageInput') private messageInput?: ElementRef<HTMLTextAreaElement>;
   @ViewChild('stickerInput') private stickerInput?: ElementRef<HTMLInputElement>;
   @ViewChild('callHistoryDetails') private callHistoryDetails?: ElementRef<HTMLDetailsElement>;
@@ -923,6 +925,10 @@ export class AgentConversationPage implements OnDestroy {
     this.resetZoom();
     this.mediaPreviewIndex.set(index >= 0 ? index : 0);
     this.mediaPreview.set({ url: this.mediaFileUrl(message), label: message.body || this.mediaLabel(message.type), type: message.type, id: message.id });
+    requestAnimationFrame(() => {
+      const dialog = this.mediaDialog?.nativeElement;
+      if (dialog && !dialog.open) dialog.showModal();
+    });
   }
   protected mediaPreviewPosition(): string {
     const preview = this.mediaPreview();
@@ -943,6 +949,20 @@ export class AgentConversationPage implements OnDestroy {
     this.openMediaPreview(images[next]);
   }
   protected closeMediaPreview(): void {
+    const dialog = this.mediaDialog?.nativeElement;
+    if (dialog?.open) {
+      dialog.close();
+      return;
+    }
+    this.finishMediaPreviewClose();
+  }
+  protected onMediaDialogClose(): void {
+    this.finishMediaPreviewClose();
+  }
+  protected onMediaDialogClick(event: MouseEvent): void {
+    if (event.target === event.currentTarget) this.closeMediaPreview();
+  }
+  private finishMediaPreviewClose(): void {
     this.mediaPreview.set(null);
     this.mediaPreviewIndex.set(0);
     this.resetZoom();
@@ -950,7 +970,7 @@ export class AgentConversationPage implements OnDestroy {
     this.mediaDragging.set(false);
     const opener = this.mediaPreviewOpener;
     this.mediaPreviewOpener = null;
-    queueMicrotask(() => opener?.isConnected && opener.focus());
+    requestAnimationFrame(() => opener?.isConnected && opener.focus());
   }
   protected zoomPercent(): number { return Math.round(this.mediaZoom() * 100); }
   protected zoomIn(): void { this.setMediaZoom(this.mediaZoom() * 1.25); }
@@ -1004,6 +1024,15 @@ export class AgentConversationPage implements OnDestroy {
     this.mediaY.set(this.mediaStart.offsetY + dy);
   }
   protected onMediaPointerUp(event: PointerEvent): void {
+    const tracked = this.mediaPointers.has(event.pointerId);
+    if (tracked && this.mediaPointers.size === 1 && this.mediaZoom() === 1 && !this.mediaMoved) {
+      const dx = event.clientX - this.mediaStart.x;
+      const dy = event.clientY - this.mediaStart.y;
+      if (Math.abs(dx) > 54 && Math.abs(dx) > Math.abs(dy) * 1.25) {
+        if (dx > 0) this.previousMedia();
+        else this.nextMedia();
+      }
+    }
     this.mediaPointers.delete(event.pointerId);
     if (this.mediaPointers.size === 0) this.mediaDragging.set(false);
   }
@@ -1079,6 +1108,7 @@ export class AgentConversationPage implements OnDestroy {
     window.history.replaceState({}, '', `${window.location.pathname}${query}`);
     void this.load(false);
   }
+  protected retryLoad(): void { void this.load(); }
 
   protected async confirmPurge(event: Event): Promise<void> {
     await this.submitAfterConfirmation(event,'Eliminar mensajes','Se eliminarán definitivamente todos los mensajes de esta conversación.');

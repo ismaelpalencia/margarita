@@ -14,7 +14,7 @@ import { IconComponent } from './icon.component';
       } @else if (feature.isConnectedFor(conversationId())) {
         <span class="connection-state" role="status"><i aria-hidden="true"></i>Recepción activa</span>
         <button type="button" class="call-button primary" [disabled]="!!feature.active() || !!feature.incoming() || busy()" (click)="start()" aria-label="Llamar al contacto">
-          <ui-icon name="phone"/><span>{{ feature.active() || feature.incoming() ? 'En llamada' : busy() ? 'Preparando…' : 'Llamar' }}</span>
+          @if (busy()) { <span class="spinner" aria-hidden="true"></span> } @else { <ui-icon name="phone"/> }<span>{{ busy() ? 'Conectando…' : feature.active() || feature.incoming() ? 'En llamada' : 'Llamar' }}</span>
         </button>
       } @else {
         <button type="button" class="call-button secondary" [disabled]="!!feature.active() || !!feature.incoming() || busy()" (click)="connect()" aria-label="Conectar recepción global de llamadas">

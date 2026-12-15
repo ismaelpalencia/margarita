@@ -45,7 +45,7 @@ interface PreviewData { timezone: string; hasOpenWindow: boolean; conversation: 
     @if (loading()) {
       <div class="inbox-loading"><span class="spinner"></span>Cargando conversaciones…</div>
     } @else if (error()) {
-      <section class="inbox-error" role="alert"><b>!</b><div><h1>No pudimos cargar la bandeja</h1><p>{{ error() }}</p><a href="/panel/login">Iniciar sesión</a></div></section>
+      <section class="inbox-error" role="alert"><b>!</b><div><h1>No pudimos cargar la bandeja</h1><p>{{ error() }}</p><button type="button" class="ui-btn ui-btn-secondary" (click)="loadConversations()">Reintentar</button><a href="/panel/login">Iniciar sesión</a></div></section>
     } @else {
       <header class="inbox-intro"><div><p class="inbox-eyebrow">ATENCIÓN AL CLIENTE</p><h1>Mis conversaciones</h1><p>Revisa tus conversaciones asignadas y toma las que aún no tienen dueño.</p></div><div class="inbox-heading-actions"><button type="button" class="ui-btn ui-btn-secondary inbox-shortcut-help" (click)="openShortcutHelp()" aria-haspopup="dialog" aria-label="Ver atajos de teclado">Atajos <kbd>?</kbd></button><a class="refresh-button" href="/panel/agent/conversations" aria-label="Actualizar bandeja">↻</a></div></header>
 
@@ -68,6 +68,7 @@ interface PreviewData { timezone: string; hasOpenWindow: boolean; conversation: 
         <label class="unread-filter"><input type="checkbox" [checked]="onlyUnread()" (change)="toggleUnread($event)">Solo sin leer</label>
         <label class="unread-filter"><input type="checkbox" [checked]="archivedOnly()" (change)="archivedOnly.set(($any($event.target)).checked)">Archivadas</label>
         <button type="submit">Filtrar</button>
+        @if (hasActiveFilters()) { <button type="button" class="ui-btn ui-btn-ghost clear-inbox-filters" (click)="clearFilters()">Limpiar filtros</button> }
       </form>
 
       <section class="bulk-toolbar" aria-label="Acciones en bloque">
@@ -76,6 +77,7 @@ interface PreviewData { timezone: string; hasOpenWindow: boolean; conversation: 
         <button type="button" class="bulk-menu-toggle" [disabled]="selectedIds().size === 0" [attr.aria-expanded]="bulkMenuOpen()" (click)="toggleBulkMenu()">Acciones <span aria-hidden="true">▾</span></button>
         @if (selectedIds().size > 0) { <button type="button" class="bulk-secondary" (click)="clearSelection()">Limpiar</button> }
       </section>
+      @if (selectedIds().size > 0) { <p class="bulk-context-note" role="status">Las acciones se aplican a la línea activa. Revisa cuántas conversaciones son elegibles antes de enviar.</p> }
       @if (bulkMenuOpen() && selectedIds().size > 0) {
         <div class="bulk-menu-panel" role="menu">
           <section class="bulk-menu-section"><h3>Etiquetas</h3><div class="bulk-action-row"><select class="bulk-tag-mode" [value]="bulkTagMode()" (change)="setBulkTagMode($event)" aria-label="Acción de etiqueta"><option value="add">Agregar etiqueta</option><option value="replace">Reemplazar etiquetas</option><option value="remove">Quitar etiqueta</option></select><select class="bulk-tag-select" [value]="bulkTagId()" (change)="setBulkTagId($event)" aria-label="Etiqueta para la selección"><option value="">Elige una etiqueta</option>@for (tag of tags(); track tag.id) { <option [value]="tag.id">{{ tag.name }}</option> }</select><button type="button" [disabled]="!bulkTagId() || bulkTagSaving()" (click)="applyBulkTag()">{{ bulkTagSaving() ? 'Aplicando…' : 'Aplicar etiqueta' }}</button></div></section>
@@ -90,14 +92,15 @@ interface PreviewData { timezone: string; hasOpenWindow: boolean; conversation: 
         <form class="bulk-template-form" (submit)="sendBulkTemplate($event)">
           <div class="bulk-form-heading"><div><strong>Enviar plantilla aprobada</strong><small>Se enviará individualmente a {{ selectedIds().size }} conversaciones.</small></div><button type="button" class="bulk-close" (click)="bulkOpen.set(false)" aria-label="Cerrar">×</button></div>
           @if (bulkLoading()) { <p>Cargando plantillas aprobadas…</p> }
-          @else if (bulkTemplates().length === 0) { <p>No hay plantillas aprobadas para este espacio.</p> }
+          @else if (bulkTemplates().length === 0) { <p>No hay plantillas aprobadas para la línea activa. Revisa su WABA en WhatsApp.</p> }
           @else {
-            <label class="bulk-field">Plantilla<select [value]="bulkTemplateId()" (change)="selectBulkTemplate($event)" required><option value="">Selecciona una plantilla</option>@for (template of bulkTemplates(); track template.id) { <option [value]="template.id">{{ template.name }} · {{ template.language }}</option> }</select></label>
+            <p class="bulk-context-note">Se enviará desde la línea activa a {{ selectedIds().size }} conversaciones seleccionadas.</p>
+            <label class="bulk-field">Plantilla de esta línea<select [value]="bulkTemplateId()" (change)="selectBulkTemplate($event)" required><option value="">Selecciona una plantilla</option>@for (template of bulkTemplates(); track template.id) { <option [value]="template.id">{{ template.name }} · {{ template.language }}</option> }</select></label>
             @if (selectedTemplate(); as template) {
               @for (index of bodyVariableIndexes(); track index) { <label class="bulk-field">Variable {{ index + 1 }} del cuerpo<input [name]="'variable' + (index + 1)" required placeholder="Valor para todas las conversaciones"></label> }
               @if (template.shape.header) { <label class="bulk-field">Variable del encabezado<input name="headerVariable" required placeholder="Valor para todas las conversaciones"></label> }
               @if (template.shape.url) { <label class="bulk-field">Variable del botón de enlace<input name="buttonVariable" required placeholder="Valor para todas las conversaciones"></label> }
-              <p class="bulk-warning">Los valores se usarán en todas las conversaciones seleccionadas. Los contactos dados de baja o que no puedas atender se omitirán.</p>
+              <p class="bulk-warning">Los valores se usarán en todas las seleccionadas. Las plantillas sirven para iniciar o retomar conversaciones fuera de las 24 horas. Los contactos dados de baja o no disponibles se omitirán.</p>
               <button type="submit" [disabled]="bulkSaving()">{{ bulkSaving() ? 'Enviando…' : 'Enviar a ' + selectedIds().size + ' conversaciones' }}</button>
             }
           }
@@ -107,7 +110,8 @@ interface PreviewData { timezone: string; hasOpenWindow: boolean; conversation: 
       <section class="inbox-card">
         <header class="inbox-card-heading"><h2>Bandeja <span>{{ visibleConversations().length }}</span></h2><p>Ordenadas por actividad reciente</p></header>
         @if (visibleConversations().length === 0) {
-          <ui-empty-state icon="inbox" title="No hay conversaciones para mostrar" [description]="conversations().length ? 'Ningún chat coincide con el filtro de ventana.' : 'Cuando te asignen una conversación o llegue una sin dueño, aparecerá aquí.'" />
+          <ui-empty-state icon="inbox" title="No hay conversaciones para mostrar" [description]="conversations().length ? 'Ningún chat coincide con los filtros actuales.' : 'Cuando te asignen una conversación o llegue una sin dueño, aparecerá aquí.'" />
+          @if (conversations().length && hasActiveFilters()) { <button type="button" class="ui-btn ui-btn-secondary clear-empty-filters" (click)="clearFilters()">Quitar filtros y ver conversaciones</button> }
         } @else {
           @for (conversation of visibleConversations(); track conversation.id) {
             <article class="inbox-row">
@@ -270,7 +274,20 @@ export class AgentInboxPage implements OnDestroy {
   protected setStatus(event: Event): void {
     this.status.set((event.target as HTMLSelectElement).value);
   }
-  protected setWindowFilter(event: Event): void { this.windowFilter.set((event.target as HTMLSelectElement).value as 'all' | 'open' | 'closed'); }
+  protected setWindowFilter(event: Event): void {
+    const next = (event.target as HTMLSelectElement).value as 'all' | 'open' | 'closed';
+    if (next !== this.windowFilter()) this.clearSelection();
+    this.windowFilter.set(next);
+  }
+  protected hasActiveFilters(): boolean {
+    return Boolean(this.search().trim() || this.status() || this.assigned() || this.tagId() || this.onlyUnread() || this.archivedOnly() || this.windowFilter() !== 'all');
+  }
+  protected clearFilters(): void {
+    this.search.set(''); this.status.set(''); this.assigned.set(''); this.tagId.set('');
+    this.onlyUnread.set(false); this.archivedOnly.set(false); this.windowFilter.set('all');
+    this.clearSelection();
+    void this.loadConversations();
+  }
   protected isWindowOpen(conversation: InboxConversation): boolean {
     const lastIncoming = conversation.lastIncomingMessageAt ? new Date(conversation.lastIncomingMessageAt).getTime() : 0;
     return lastIncoming > 0 && this.windowNow() - lastIncoming <= 24 * 60 * 60 * 1000;
@@ -533,7 +550,11 @@ export class AgentInboxPage implements OnDestroy {
     event.preventDefault();
     const template = this.selectedTemplate(); const ids = [...this.selectedIds()]; const form = event.target as HTMLFormElement;
     if (!template || !ids.length || this.bulkSaving()) return;
-    if (!window.confirm(`¿Enviar «${template.name}» a ${ids.length} conversaciones?`)) return;
+    const confirmed = await this.confirmDialog.confirm({
+      title: 'Enviar plantilla a varias conversaciones',
+      message: `Se enviará «${template.name}» (${template.language}) desde la línea activa a ${ids.length} conversaciones. ¿Continuar?`
+    });
+    if (!confirmed) return;
     const values = new FormData(form); const value = (name: string): string => String(values.get(name) ?? ''); this.bulkSaving.set(true); this.bulkNotice.set('');
     try {
       const response = await fetch('/agent/conversations/bulk/template-send', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ conversationIds: ids, templateId: template.id, variable1: value('variable1'), variable2: value('variable2'), variable3: value('variable3'), headerVariable: value('headerVariable'), buttonVariable: value('buttonVariable') }) });
