@@ -189,25 +189,19 @@ interface WhatsAppFlowOption { id: string; name: string; }
           @if (showJumpToLatest()) { <button type="button" class="jump-latest" (click)="jumpToLatest()" aria-label="Ir al mensaje más reciente"><span aria-hidden="true">↓</span> Ir al último mensaje</button> }
           <div class="composer">
             <div class="composer-tools">
-              @if (model.conversation.contact.optOutAt) {
-                <p class="composer-warning danger">Este contacto pidió la baja. No se pueden enviar mensajes.</p>
-              } @else if (model.conversation.status !== 'OPEN') {
-                <p class="composer-warning">Esta conversación está cerrada.</p>
-              } @else if (model.hasOpenWindow) {
-                @if (model.quickReplies.length > 0) {
-                  <div class="quick-replies"><span>Respuestas rápidas</span>@for (reply of model.quickReplies; track reply.id) { @if (reply.type !== 'LIST' || model.interactiveListsEnabled) { <button type="button" (click)="useQuickReply(reply)">{{ reply.title }}@if (reply.type !== 'TEXT') { <small>{{ reply.type === 'BUTTONS' ? ' · botones' : reply.type === 'LIST' ? ' · lista' : ' · Flow' }}</small> }</button> } }</div>
-                }
-                @if (selectedQuickReply(); as selected) { @if (selected.type === 'BUTTONS') { <form [action]="interactiveUrl(model)" method="post" class="quick-reply-send"><strong>{{ selected.title }}</strong><p>{{ selected.body }}</p><div class="quick-reply-preview">@for (button of selected.interactiveData?.buttons || []; track $index) { <span>{{ button }}</span> }</div><input type="hidden" name="body" [value]="selected.body"><input type="hidden" name="footer" [value]="selected.interactiveData?.footer || ''">@for (button of selected.interactiveData?.buttons || []; track $index) { <input type="hidden" [name]="'button' + ($index + 1)" [value]="button"> }<button type="submit">Enviar botones</button><button type="button" class="quick-reply-cancel" (click)="selectedQuickReply.set(null)">Cancelar</button></form> } @else if (selected.type === 'LIST') { <form [action]="interactiveListUrl(model)" method="post" class="quick-reply-send"><strong>{{ selected.title }}</strong><p>{{ selected.body }}</p><div class="quick-reply-preview"><span>{{ selected.interactiveData?.buttonLabel }}</span><small>{{ selected.interactiveData?.rows?.length || 0 }} opciones</small></div><input type="hidden" name="body" [value]="selected.body"><input type="hidden" name="footer" [value]="selected.interactiveData?.footer || ''"><input type="hidden" name="buttonLabel" [value]="selected.interactiveData?.buttonLabel || ''"><input type="hidden" name="sectionTitle" [value]="selected.interactiveData?.sectionTitle || ''">@for (row of selected.interactiveData?.rows || []; track $index) { <input type="hidden" name="rowTitle" [value]="row.title"><input type="hidden" name="rowDescription" [value]="row.description || ''"> }<button type="submit">Enviar lista</button><button type="button" class="quick-reply-cancel" (click)="selectedQuickReply.set(null)">Cancelar</button></form> } @else if (selected.type === 'FLOW') { <form class="quick-reply-send" (submit)="sendQuickReplyFlow($event, selected, model)"><strong>{{ selected.title }}</strong><p>{{ selected.body }}</p><div class="quick-reply-preview"><span>WhatsApp Flow · {{ selected.interactiveData?.flowName || 'referencia guardada' }}</span><small>Botón: {{ selected.interactiveData?.cta || 'Continuar' }}</small></div>@if (quickReplyFlowError()) { <p class="flow-notice" role="alert">{{ quickReplyFlowError() }}</p> }<button type="submit" [disabled]="sendingQuickReplyFlow()">{{ sendingQuickReplyFlow() ? 'Enviando Flow…' : 'Enviar Flow' }}</button><button type="button" class="quick-reply-cancel" [disabled]="sendingQuickReplyFlow()" (click)="selectedQuickReply.set(null)">Cancelar</button></form> } }
-                <p class="composer-note">La ventana de atención de 24 horas está abierta.</p>
-              } @else {
-                <p class="composer-warning">La ventana de 24 horas está cerrada. Usa una plantilla aprobada para reabrirla.</p>
+            @if (model.conversation.contact.optOutAt) {
+              <p class="composer-warning danger">Este contacto pidió la baja. No se pueden enviar mensajes.</p>
+            } @else if (model.conversation.status !== 'OPEN') {
+              <p class="composer-warning">Esta conversación está cerrada.</p>
+            } @else if (model.hasOpenWindow) {
+              @if (model.quickReplies.length > 0) {
+                <div class="quick-replies"><span>Respuestas rápidas</span>@for (reply of model.quickReplies; track reply.id) { @if (reply.type !== 'LIST' || model.interactiveListsEnabled) { <button type="button" (click)="useQuickReply(reply)">{{ reply.title }}@if (reply.type !== 'TEXT') { <small>{{ reply.type === 'BUTTONS' ? ' · botones' : reply.type === 'LIST' ? ' · lista' : ' · Flow' }}</small> }</button> } }</div>
               }
-            </div>
-            @if (model.conversation.status === 'OPEN' && !model.conversation.contact.optOutAt) {
-              <details #composerActions class="composer-actions" (keydown.escape)="closeComposerActions($event, composerActions)">
-                <summary aria-label="Abrir opciones para enviar" title="Más opciones"><ui-icon name="plus"/><span>Más opciones</span></summary>
+              @if (selectedQuickReply(); as selected) { @if (selected.type === 'BUTTONS') { <form [action]="interactiveUrl(model)" method="post" class="quick-reply-send"><strong>{{ selected.title }}</strong><p>{{ selected.body }}</p><div class="quick-reply-preview">@for (button of selected.interactiveData?.buttons || []; track $index) { <span>{{ button }}</span> }</div><input type="hidden" name="body" [value]="selected.body"><input type="hidden" name="footer" [value]="selected.interactiveData?.footer || ''">@for (button of selected.interactiveData?.buttons || []; track $index) { <input type="hidden" [name]="'button' + ($index + 1)" [value]="button"> }<button type="submit">Enviar botones</button><button type="button" class="quick-reply-cancel" (click)="selectedQuickReply.set(null)">Cancelar</button></form> } @else if (selected.type === 'LIST') { <form [action]="interactiveListUrl(model)" method="post" class="quick-reply-send"><strong>{{ selected.title }}</strong><p>{{ selected.body }}</p><div class="quick-reply-preview"><span>{{ selected.interactiveData?.buttonLabel }}</span><small>{{ selected.interactiveData?.rows?.length || 0 }} opciones</small></div><input type="hidden" name="body" [value]="selected.body"><input type="hidden" name="footer" [value]="selected.interactiveData?.footer || ''"><input type="hidden" name="buttonLabel" [value]="selected.interactiveData?.buttonLabel || ''"><input type="hidden" name="sectionTitle" [value]="selected.interactiveData?.sectionTitle || ''">@for (row of selected.interactiveData?.rows || []; track $index) { <input type="hidden" name="rowTitle" [value]="row.title"><input type="hidden" name="rowDescription" [value]="row.description || ''"> }<button type="submit">Enviar lista</button><button type="button" class="quick-reply-cancel" (click)="selectedQuickReply.set(null)">Cancelar</button></form> } @else if (selected.type === 'FLOW') { <form class="quick-reply-send" (submit)="sendQuickReplyFlow($event, selected, model)"><strong>{{ selected.title }}</strong><p>{{ selected.body }}</p><div class="quick-reply-preview"><span>WhatsApp Flow · {{ selected.interactiveData?.flowName || 'referencia guardada' }}</span><small>Botón: {{ selected.interactiveData?.cta || 'Continuar' }}</small></div>@if (quickReplyFlowError()) { <p class="flow-notice" role="alert">{{ quickReplyFlowError() }}</p> }<button type="submit" [disabled]="sendingQuickReplyFlow()">{{ sendingQuickReplyFlow() ? 'Enviando Flow…' : 'Enviar Flow' }}</button><button type="button" class="quick-reply-cancel" [disabled]="sendingQuickReplyFlow()" (click)="selectedQuickReply.set(null)">Cancelar</button></form> } }
+              <p class="composer-note">La ventana de atención de 24 horas está abierta.</p>
+              <details class="composer-actions">
+                <summary>Adjuntar audio, archivos y más acciones</summary>
                 <div class="composer-action-list">
-                @if (model.hasOpenWindow) {
               <form [action]="mediaUrl(model)" method="post" enctype="multipart/form-data" class="upload-form">
                 <input type="file" name="file" required aria-label="Archivo para enviar">
                 <input type="text" name="caption" maxlength="1024" placeholder="Texto opcional">
@@ -219,6 +213,20 @@ interface WhatsAppFlowOption { id: string; name: string; }
                 <button type="submit" [disabled]="!stickerFile() || sendingSticker()"><ui-icon [name]="sendingSticker() ? 'clock' : 'send'"/><span>{{ sendingSticker() ? 'Enviando…' : 'Enviar sticker' }}</span></button>
                 <small>WebP estático · máximo 100 KB</small>
               </form>
+              @if (recentStickers().length) {
+                <section class="sticker-recent-picker" aria-label="Stickers recientes de esta conversación">
+                  <div class="sticker-recent-heading"><strong>Stickers recientes</strong><small>{{ recentStickers().length }} en esta conversación</small></div>
+                  <div class="sticker-recent-grid" role="group" aria-label="Selecciona un sticker reciente">
+                    @for (sticker of recentStickers(); track sticker.id) {
+                      <button type="button" class="sticker-recent-item" [class.is-selected]="selectedStickerId() === sticker.id" (click)="selectedStickerId.set(sticker.id)" [attr.aria-label]="'Seleccionar sticker ' + dateLabel(sticker.createdAt, model.timezone)" [attr.aria-pressed]="selectedStickerId() === sticker.id" [disabled]="sendingSticker()">
+                        <img [src]="mediaFileUrl(sticker)" alt="" loading="lazy">
+                        <small>{{ dateLabel(sticker.createdAt, model.timezone) }}</small>
+                      </button>
+                    }
+                  </div>
+                  @if (selectedRecentSticker(); as sticker) { <div class="sticker-recent-selection"><span>Sticker seleccionado · {{ dateLabel(sticker.createdAt, model.timezone) }}</span><button type="button" (click)="sendRecentSticker(model)" [disabled]="sendingSticker()"><ui-icon [name]="sendingSticker() ? 'clock' : 'send'"/><span>{{ sendingSticker() ? 'Enviando…' : 'Enviar sticker' }}</span></button></div> }
+                </section>
+              }
               @if (stickerError()) { <p class="composer-warning danger" role="alert">{{ stickerError() }}</p> }
               <section class="voice-recorder" aria-label="Nota de voz" aria-live="polite">
                 @if (recording()) {
@@ -230,8 +238,14 @@ interface WhatsAppFlowOption { id: string; name: string; }
                 }
                 @if (voiceError()) { <small role="alert">{{ voiceError() }}</small> }
               </section>
-                }
-            <section class="composer-action-group" aria-label="Plantillas y mensajes interactivos">
+                </div>
+              </details>
+            } @else {
+              <p class="composer-warning">La ventana de 24 horas está cerrada. Usa una plantilla aprobada para reabrirla.</p>
+            }
+            <details class="composer-actions">
+              <summary>Plantillas y mensajes interactivos</summary>
+              <div class="composer-action-list">
             @if (advanced(); as tools) { @if (tools.templates.length > 0 && model.conversation.status === 'OPEN' && !model.conversation.contact.optOutAt) {
               <form [action]="templateUrl(model)" method="post" class="send-form advanced-form"><strong>Enviar plantilla aprobada</strong><select name="templateId" required [value]="selectedTemplateId()" (change)="selectTemplate($event)"><option value="">Selecciona una plantilla</option>@for (template of tools.templates; track template.id) { <option [value]="template.id">{{ template.name }} · {{ template.language }}</option> }</select>
                 @if (selectedTemplate(); as template) {
@@ -254,18 +268,16 @@ interface WhatsAppFlowOption { id: string; name: string; }
                 </section>
               </details>
             } }
-            </section>
                 </div>
               </details>
-            }
+            </div>
             @if (!model.conversation.contact.optOutAt && model.conversation.status === 'OPEN' && model.hasOpenWindow) {
-              <form [action]="messageUrl(model)" method="post" class="send-form composer-send">
-                <button type="button" class="emoji-toggle" (click)="emojiTrayOpen.set(!emojiTrayOpen())" [attr.aria-expanded]="emojiTrayOpen()" aria-label="Abrir emojis y stickers" title="Emojis y stickers">☺</button>
+              <form [action]="messageUrl(model)" method="post" class="send-form">
                 <div class="message-compose-field">
-                  @if (emojiTrayOpen()) { <div class="emoji-tray" role="group" aria-label="Emojis y stickers">@for (emoji of emojiChoices; track emoji) { <button type="button" (click)="insertEmoji(emoji)" [attr.aria-label]="'Insertar ' + emoji">{{ emoji }}</button> }@if (recentStickers().length) { <section class="sticker-recent-picker" aria-label="Stickers recientes de esta conversación"><div class="sticker-recent-heading"><strong>Stickers recientes</strong><small>{{ recentStickers().length }} en esta conversación</small></div><div class="sticker-recent-grid" role="group" aria-label="Selecciona un sticker reciente">@for (sticker of recentStickers(); track sticker.id) { <button type="button" class="sticker-recent-item" [class.is-selected]="selectedStickerId() === sticker.id" (click)="selectedStickerId.set(sticker.id)" [attr.aria-label]="'Seleccionar sticker ' + dateLabel(sticker.createdAt, model.timezone)" [attr.aria-pressed]="selectedStickerId() === sticker.id" [disabled]="sendingSticker()"><img [src]="mediaFileUrl(sticker)" alt="" loading="lazy"><small>{{ dateLabel(sticker.createdAt, model.timezone) }}</small></button> }</div>@if (selectedRecentSticker(); as sticker) { <div class="sticker-recent-selection"><span>Sticker seleccionado · {{ dateLabel(sticker.createdAt, model.timezone) }}</span><button type="button" (click)="sendRecentSticker(model)" [disabled]="sendingSticker()"><ui-icon [name]="sendingSticker() ? 'clock' : 'send'"/><span>{{ sendingSticker() ? 'Enviando…' : 'Enviar sticker' }}</span></button></div> }</section> }</div> }
+                  <div class="compose-toolbar"><button type="button" class="emoji-toggle" (click)="emojiTrayOpen.set(!emojiTrayOpen())" [attr.aria-expanded]="emojiTrayOpen()" aria-label="Insertar emoji" title="Insertar emoji">☺</button>@if (emojiTrayOpen()) { <div class="emoji-tray" role="group" aria-label="Selecciona un emoji">@for (emoji of emojiChoices; track emoji) { <button type="button" (click)="insertEmoji(emoji)" [attr.aria-label]="'Insertar ' + emoji">{{ emoji }}</button> }</div> }</div>
                   <textarea #messageInput name="body" required maxlength="4000" rows="2" [value]="draft()" (input)="setDraft($event)" (keydown.escape)="emojiTrayOpen.set(false)" placeholder="Escribe un mensaje" aria-label="Mensaje para el contacto"></textarea>
                 </div>
-                <button type="submit" aria-label="Enviar mensaje" title="Enviar mensaje"><ui-icon name="send"/><span>Enviar</span></button>
+                <button type="submit">Enviar mensaje</button>
               </form>
             }
           </div>
@@ -589,11 +601,6 @@ export class AgentConversationPage implements OnDestroy {
   protected setDraft(event: Event): void {
     this.draft.set((event.target as HTMLTextAreaElement).value);
     this.signalTyping();
-  }
-  protected closeComposerActions(event: Event, details: HTMLDetailsElement): void {
-    event.preventDefault();
-    details.open = false;
-    details.querySelector<HTMLElement>('summary')?.focus();
   }
   protected insertEmoji(emoji: string): void {
     const textarea = this.messageInput?.nativeElement;
