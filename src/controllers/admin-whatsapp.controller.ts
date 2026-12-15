@@ -4,6 +4,7 @@ import { LogLevel, LogModule } from "@prisma/client";
 
 import { appConfig } from "../config/app.config";
 import { logger } from "../config/logger";
+import { prisma } from "../config/prisma";
 import { WhatsAppAccountService } from "../services/whatsapp-account.service";
 import { NumberUsageService } from "../services/number-usage.service";
 import { SendPolicyService } from "../services/send-policy.service";
@@ -232,8 +233,12 @@ export class AdminWhatsAppController {
         } catch (error) {
             if (error instanceof WhatsAppNumberSyncConflictError) return res.status(409).json({ error: error.message });
             if (error instanceof WhatsAppNumberPlanLimitError) return res.status(409).json({ error: error.message });
+            const account = await prisma.whatsAppAccount.findFirst({
+                where: { id: whatsappAccountId, workspaceId },
+                select: { businessAccountId: true, apiVersion: true }
+            }).catch(() => null);
             const metaError = axios.isAxiosError(error) && error.response?.data
-                ? describeMetaError({ data: error.response.data, status: error.response.status })
+                ? describeMetaError(error.response.data)
                 : null;
             const parsedMetaError = axios.isAxiosError(error) && error.response?.data
                 ? extractMetaError(error.response.data)
@@ -241,9 +246,12 @@ export class AdminWhatsAppController {
             logger.error({
                 workspaceId,
                 whatsappAccountId,
+                businessAccountId: account?.businessAccountId,
+                apiVersion: account?.apiVersion,
                 httpStatus: axios.isAxiosError(error) ? error.response?.status : undefined,
                 metaErrorCode: parsedMetaError?.code,
                 metaErrorSubcode: parsedMetaError?.subcode,
+                metaErrorMessage: parsedMetaError?.message,
                 errorName: error instanceof Error ? error.name : "UnknownError"
             }, "Falló la sincronización de números con Meta");
             return res.status(502).json({ error: metaError || (error instanceof Error ? error.message : "No se pudieron sincronizar los números con Meta.") });
