@@ -787,15 +787,15 @@ html[data-theme="dark"] .page-content app-dashboard-page .plan-state-warning { c
 .page-content app-agent-conversation-page .composer-mobile-shortcuts { display: none; }
 @media (max-width: 760px) {
   .page-content app-agent-conversation-page .chat-card {
-    height: max(260px, calc(var(--conversation-visual-height, 100dvh) - 400px));
-    min-height: 0;
+    height: max(336px, calc(var(--conversation-visual-height, 100dvh) - 400px));
+    min-height: 336px;
   }
   .page-content app-agent-conversation-page .chat-card > .message-thread {
-    min-height: 0;
+    min-height: 96px;
   }
   .page-content app-agent-conversation-page .chat-card > .composer {
-    height: clamp(190px, 38dvh, 320px);
-    max-height: calc(100% - 54px);
+    height: clamp(136px, 28dvh, 240px);
+    max-height: calc(100% - 190px);
   }
   .page-content app-agent-conversation-page .chat-card > .composer .composer-tools {
     flex: 1 1 0;
