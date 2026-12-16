@@ -790,6 +790,9 @@ html[data-theme="dark"] .page-content app-dashboard-page .plan-state-warning { c
     height: max(260px, calc(var(--conversation-visual-height, 100dvh) - 400px));
     min-height: 0;
   }
+  .page-content app-agent-conversation-page .chat-card > .message-thread {
+    min-height: 0;
+  }
   .page-content app-agent-conversation-page .chat-card > .composer {
     height: clamp(190px, 38dvh, 320px);
     max-height: calc(100% - 54px);
