@@ -14,6 +14,7 @@ interface MetaTemplate {
 interface TemplatesResponse {
   templates: MetaTemplate[];
   syncResult: number | null;
+  syncRemoved?: number;
   syncError: boolean;
 }
 interface TemplateQualityResponse { templates: Array<{ name: string; language: string; qualityScore: string; status: string }> }
@@ -143,7 +144,7 @@ export class AdminTemplatesPage {
       const result = await response.json() as TemplatesResponse;
       if (!Array.isArray(result.templates)) throw new Error('La respuesta de plantillas no tiene el formato esperado.');
       this.data.set(result);
-      if (result.syncResult !== null) this.success.set(`Plantillas sincronizadas desde Meta: ${result.syncResult}.`);
+      if (result.syncResult !== null) this.success.set(`Plantillas vigentes en Meta: ${result.syncResult}. Retiradas de esta lista: ${result.syncRemoved || 0}.`);
       if (result.syncError) this.error.set('No se pudieron sincronizar las plantillas. Revisa la conexión de WhatsApp.');
     } catch (reason) {
       this.error.set(reason instanceof Error ? reason.message : 'Ocurrió un error inesperado.');
@@ -222,9 +223,9 @@ export class AdminTemplatesPage {
       if (!(response.headers.get('content-type') || '').includes('application/json')) {
         throw new Error('La sesión venció o no se permite sincronizar plantillas.');
       }
-      const result = await response.json() as { count?: number; error?: string };
+      const result = await response.json() as { count?: number; removed?: number; error?: string };
       if (!response.ok) throw new Error(result.error || 'No se pudieron sincronizar las plantillas.');
-      this.success.set(`Plantillas de Meta sincronizadas: ${result.count || 0}.`);
+      this.success.set(`Plantillas vigentes en Meta: ${result.count || 0}. Retiradas de esta lista: ${result.removed || 0}.`);
       await this.load();
     } catch (reason) {
       this.error.set(reason instanceof Error ? reason.message : 'Ocurrió un error inesperado.');

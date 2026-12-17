@@ -22,6 +22,7 @@ export class AdminTemplatesController {
                     hasVariablesOrUrl: (() => { const shape = templateVariableShape(components); return shape.url > 0 || shape.header > 0; })()
                 })),
                 syncResult: req.query.success === "sync" ? Number(req.query.count) || 0 : null,
+                syncRemoved: req.query.success === "sync" ? Number(req.query.removed) || 0 : 0,
                 syncError: req.query.error === "sync"
             });
         }
@@ -131,11 +132,11 @@ export class AdminTemplatesController {
             );
 
             if (req.accepts("json") && !req.accepts("html")) {
-                return res.json({ ok: true, count: result.count });
+                return res.json({ ok: true, count: result.count, removed: result.removed });
             }
 
             return res.redirect(
-                `/admin/templates?success=sync&count=${result.count}`
+                `/admin/templates?success=sync&count=${result.count}&removed=${result.removed}`
             );
         } catch (error) {
             if (req.accepts("json") && !req.accepts("html")) {

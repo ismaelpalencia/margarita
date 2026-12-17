@@ -56,7 +56,8 @@ export class TemplateService {
         return prisma.template.findMany({
             where: {
                 workspaceId,
-                whatsappAccountId: account.id
+                whatsappAccountId: account.id,
+                status: { not: "NOT_FOUND" }
             },
             orderBy: [
                 {
@@ -234,52 +235,95 @@ export class TemplateService {
         const account = await accountFor(workspaceId, whatsappAccountId);
 
         try {
-            const response = await axios.get(
-                `${appConfig.graphBaseUrl}/${account.apiVersion}/${account.businessAccountId}/message_templates`,
-                {
+            const endpoint = `${appConfig.graphBaseUrl}/${account.apiVersion}/${account.businessAccountId}/message_templates`;
+            const accessToken = decryptSecret(account.accessToken);
+            const templates: MetaTemplate[] = [];
+            let after: string | undefined;
+            let hasNextPage = true;
+
+            while (hasNextPage) {
+                const response = await axios.get(endpoint, {
                     params: {
-                        access_token: decryptSecret(account.accessToken),
-                        fields: "id,name,language,category,status,components"
+                        fields: "id,name,language,category,status,components",
+                        limit: 100,
+                        ...(after ? { after } : {})
                     },
+                    headers: { Authorization: `Bearer ${accessToken}` },
                     timeout: 15000
-                }
-            );
-
-            const templates = Array.isArray(response.data?.data)
-                ? (response.data.data as MetaTemplate[])
-                : [];
-
-            for (const template of templates) {
-                if (!template.name || !template.language) {
-                    continue;
-                }
-
-                await prisma.template.upsert({
-                    where: {
-                        whatsappAccountId_name_language: {
-                            whatsappAccountId: account.id,
-                            name: template.name,
-                            language: template.language
-                        }
-                    },
-                    update: {
-                        metaTemplateId: template.id || null,
-                        category: template.category || null,
-                        status: template.status || "UNKNOWN",
-                        components: toPrismaJson(template.components || [])
-                    },
-                    create: {
-                        workspaceId,
-                        whatsappAccountId: account.id,
-                        metaTemplateId: template.id || null,
-                        name: template.name,
-                        language: template.language,
-                        category: template.category || null,
-                        status: template.status || "UNKNOWN",
-                        components: toPrismaJson(template.components || [])
-                    }
                 });
+
+                if (!Array.isArray(response.data?.data)) {
+                    throw new Error("Meta devolvió una lista de plantillas con formato inválido.");
+                }
+                templates.push(...response.data.data as MetaTemplate[]);
+
+                const next = response.data?.paging?.cursors?.after;
+                hasNextPage = Boolean(response.data?.paging?.next);
+                if (hasNextPage && (typeof next !== "string" || next.length === 0 || next === after)) {
+                    throw new Error("No se pudo completar la paginación de plantillas en Meta.");
+                }
+                after = typeof next === "string" ? next : undefined;
             }
+
+            const syncable = templates.filter(
+                (template): template is MetaTemplate & { name: string; language: string } =>
+                    typeof template.name === "string" && template.name.length > 0 &&
+                    typeof template.language === "string" && template.language.length > 0
+            );
+            if (templates.length > 0 && syncable.length === 0) {
+                throw new Error("Meta devolvió plantillas sin nombre o idioma; no se modificó la biblioteca local.");
+            }
+            const seen = new Set(syncable.map((template) => `${template.name}\u0000${template.language}`));
+            const syncedAt = new Date();
+
+            // Conservamos las filas retiradas para que las campañas históricas
+            // sigan teniendo su relación, pero dejan de aparecer como plantilla vigente.
+            const removed = await prisma.$transaction(async (tx) => {
+                for (const template of syncable) {
+                    await tx.template.upsert({
+                        where: {
+                            whatsappAccountId_name_language: {
+                                whatsappAccountId: account.id,
+                                name: template.name,
+                                language: template.language
+                            }
+                        },
+                        update: {
+                            metaTemplateId: template.id || null,
+                            category: template.category || null,
+                            status: template.status || "UNKNOWN",
+                            components: toPrismaJson(template.components || []),
+                            lastSyncedAt: syncedAt
+                        },
+                        create: {
+                            workspaceId,
+                            whatsappAccountId: account.id,
+                            metaTemplateId: template.id || null,
+                            name: template.name,
+                            language: template.language,
+                            category: template.category || null,
+                            status: template.status || "UNKNOWN",
+                            components: toPrismaJson(template.components || []),
+                            lastSyncedAt: syncedAt
+                        }
+                    });
+                }
+
+                const stored = await tx.template.findMany({
+                    where: { workspaceId, whatsappAccountId: account.id },
+                    select: { id: true, name: true, language: true, status: true }
+                });
+                const missing = stored.filter(
+                    (template) => !seen.has(`${template.name}\u0000${template.language}`) && template.status !== "NOT_FOUND"
+                );
+                if (missing.length) {
+                    await tx.template.updateMany({
+                        where: { id: { in: missing.map(({ id }) => id) } },
+                        data: { status: "NOT_FOUND", lastSyncedAt: syncedAt }
+                    });
+                }
+                return missing.length;
+            }, { maxWait: 10000, timeout: 30000 });
 
             await LogService.create({
                 workspaceId,
@@ -288,12 +332,14 @@ export class TemplateService {
                 action: "TEMPLATES_SYNC_SUCCESS",
                 message: "Plantillas sincronizadas correctamente desde Meta.",
                 payload: {
-                    count: templates.length
+                    count: syncable.length,
+                    removed
                 }
             });
 
             return {
-                count: templates.length
+                count: syncable.length,
+                removed
             };
         } catch (error) {
             const payload = axios.isAxiosError(error)
